@@ -6,8 +6,9 @@
 - Mobile-first foundation: renderer, quality presets, Android settings, plugin cleanup, terminal build script and test map.
 - Portrait orientation and the final package name.
 - Setup for AI-assisted development: instructions, agents, skills, automatic checks, standards and budgets.
-- C++ foundation: one runtime module, a default game mode without rules, and two automation tests.
+- C++ foundation: one runtime module, a default game mode, and automation tests.
 - First Development APK, inspected and run on one phone.
+- **First playable version:** one countryside level and endless mode, with the drill machine, three lanes, broken road, four obstacles, health, water, dust, stars, score, all screens, settings, sound and vibration. Measured and tuned on the phone. It waits for the owner to judge how it feels.
 - Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
 
 ## Checked on 2026-12-24
@@ -40,28 +41,46 @@
 | Android delivers touches to the game window | Pass |
 | Git guard, edit check, permission rules and pre-commit hook, with good and bad input | Pass |
 
+### First playable version, on 2026-12-24
+
+| Check | Result |
+|---|---|
+| Automation tests: 19 found, 19 passed. They include a safe route on 300 tracks in both modes, and a late-reacting player on 60 | Pass |
+| Asset validation: 88 assets, none invalid | Pass |
+| Play In Editor: every screen, keys, Back, all presets, 9:20 and 9:16 windows, 20 quick restarts, a run at 1,500 km | Pass |
+| APK: package name, portrait, ARM64, API 26 to 36, no ad or billing permission, 16 KB alignment, debug signature | Pass |
+| Phone, with simulated touches: buttons, swipes both ways, two quick swipes, a flick, Back, Home and return (the run pauses), Play Again | Pass |
+| Phone: finish, game over, damage, water, dust, settings, a preset kept after a restart, 30 quick starts in a row, no crash or engine error | Pass |
+| Medium holds 60 FPS for ten minutes of play | Pass, 59.7–59.9 |
+| Low holds 30 FPS | Pass |
+| High at full output holds 60 FPS on that phone | **Missed**, 54–60 |
+| `LogIoDispatcher` errors of the benchmark map | Do not happen in the game map |
+
 ## Not checked
 
-- Unreal's response to touch, because nothing in the test maps reacts to it, and turning the screen off during play.
+- **How it feels in a person's hands.** Touches were simulated and the runs steered themselves.
+- Sound and vibration by ear and hand. The log shows that sound plays, no more.
+- The new build in airplane mode. The build before it passed, and nothing uses the network.
+
+- Turning the screen off during play, a phone call, and headphones.
 - Any other phone, including a low-end one. The presets are tuned on one phone only.
 - A Shipping build: its speed, size and memory.
 - Battery use and heat while not charging. The long runs were on USB power.
 - Which preset other phones receive.
-- Export settings in [ASSET_PIPELINE.md](ASSET_PIPELINE.md), until the first real asset uses them.
-- The performance budgets, which are estimates.
-- Agents and skills that need Blender. Blender was closed during the check.
 - The Unreal EULA terms for AI tools; see [AI_WORKFLOW.md](AI_WORKFLOW.md#epics-terms-for-ai-tools).
 
 ## Known issues
 
 - The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
-- After about a minute without touches, the Nothing Phone (2a) lowers its screen to 60 Hz and frames have less time to spare.
+- The Nothing Phone (2a) lowers its screen to 60 Hz for a 60 FPS game, where frames have no time to spare. The game now asks for 120 Hz pacing; other phones may act differently.
+- After more than half an hour of tests while charging, that phone reported severe heat at 44 °C. The frame rate held.
+- Packaging needs 7 GB of free memory. With VS Code open, this computer is right at that limit.
 - The APK contains unused Google Play Games and sign-in libraries that Unreal adds; see [ANDROID_BUILD.md](ANDROID_BUILD.md#google-libraries).
-- The Development APK is 141 MB of the 200 MB budget, with almost no game content.
+- The Development APK is 140 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
 - C++ builds come close to the memory limit of a 16 GB computer. Close other programs first.
 
 ## Next
 
-1. Owner: answer the core questions in [GAME_DESIGN.md](GAME_DESIGN.md#open-questions).
-2. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each.
-3. Measure again with the first real road segment and character.
+1. Owner: play it on the phone and judge the feel: steering, speed, difficulty, dust, sound. Then answer the [open questions](GAME_DESIGN.md#open-questions).
+2. Tune the balance from that, in `DA_RunBalance`.
+3. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each.

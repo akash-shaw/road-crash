@@ -52,6 +52,7 @@ Decided on 2026-12-24 with the first playable version. How it works is in [ARCHI
 - **Low-water dust is height fog plus one screen layer.** Both are the same on every preset, because they decide how far the player can see.
 - **Colour comes from vertex colours and one shared material.** The only texture on 3D objects is one shared 512 surface mask, for road and grass.
 - **Screens are laid out in C++.** The layout can be reviewed and merged as text. A Blueprint sets font, icons and colours.
+- **On 120 Hz screens, frames are paced for 120 Hz while the game stays at 60 FPS.** Android would otherwise lower the screen to 60 Hz, where a slightly late frame waits for a whole frame. On the test phone this removed the last dips; see [PERFORMANCE.md](PERFORMANCE.md#gameplay).
 - **A graphics preset chosen by the player is set above the device profile's priority.** Otherwise the profile's own values would win.
 
 ## AI-assisted development
