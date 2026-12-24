@@ -1,6 +1,6 @@
 # Rendering and performance
 
-Unreal's desktop template settings were replaced with a setup for phones. **Nothing here has been measured on a phone yet.** The frame rates are targets, and the preset values are starting points to tune once a device is available.
+Unreal's desktop template settings were replaced with a setup for phones. The frame rates are targets, and the preset values are starting points. Only one phone has been [measured](#measurements), briefly, on High.
 
 ## Renderer
 
@@ -107,10 +107,13 @@ A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs 
 
 ## Measurements
 
-None yet. Add one row for each run on a phone:
+Add one row for each run on a phone:
 
 | Date | Commit | Phone, GPU, Android | Preset and API | Scene | Game / Draw / GPU ms | Memory | Notes |
 |---|---|---|---|---|---|---|---|
+| 2026-12-24 | `27b0e3c` | Nothing Phone (2a), Mali-G610 MC4, Android 16 | High, Vulkan, 1072×2400 | `L_DevRender`, still camera | 5.5–7.0 / 4.5–6.2 / 17.1–17.5 | 748 MB total PSS | Development build, three `stat unit` readings within about a minute. Whole frame 18.1–19.3 ms, about 52–55 FPS. Start to first scene about 4 seconds |
+
+**High misses 60 FPS on this phone**, even in the almost empty test scene, and the GPU is the limit. Unreal does not know this GPU by name, so it uses the `Android_Unknown_Vulkan` profile, which selects High. Compare Medium on this phone before the first real scene, then decide whether to make High cheaper or give this phone Medium.
 
 - Use a Development build for finding costs and a Test build for final numbers. Development builds are slower.
 - `stat unit` gives frame times, `stat scenerendering` gives draw calls, and Unreal Insights gives detail.

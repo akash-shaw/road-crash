@@ -24,13 +24,15 @@ Environment and variables do not survive between tool calls, so put the setup an
   -build -cook -stage -pak -package -archive "-archivedirectory=$PWD\Saved\Builds" -unattended -nop4 -utf8output
 ```
 
-This command has not been run in this project yet. Confirm its options against `RunUAT.bat BuildCookRun -help` on first use, and correct it here. Run it in the background; the first build is long. Judge it by the exit code and the APK, not by the last log line. On failure, use the `diagnose-failure` skill.
+The APK is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Run the command in the background; times are in `Docs/ANDROID_BUILD.md`. Judge it by the exit code and the APK, not by the last log line. On failure, use the `diagnose-failure` skill.
+
+After a change to plugins, permissions or Android settings, read the manifest with `aapt2.exe dump badging <apk>` and compare it with `Docs/ANDROID_BUILD.md`. The engine adds permissions of its own.
 
 Do not create signing keys or Shipping builds without the owner's request.
 
 ## Install and run
 
-The owner connects the phone and accepts USB debugging.
+The owner connects the phone, accepts USB debugging and unlocks it. The game does not draw behind the lock screen.
 
 ```powershell
 .\Scripts\Set-BuildEnv.ps1
@@ -46,11 +48,14 @@ Wait for the game to start and do the test. Only then save the log, or later err
 ```powershell
 .\Scripts\Set-BuildEnv.ps1
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
-& $adb logcat -d -s UE:V AndroidRuntime:E DEBUG:F | Out-File Saved\device.log -Encoding utf8
+& $adb pull /sdcard/Android/data/com.akashshaw.roadcrash/files/UnrealGame/RoadCrash/RoadCrash/Saved/Logs/RoadCrash.log Saved\device.log
+& $adb logcat -d -b crash   # Java and native crashes; engine lines do not appear in logcat
 & $adb shell screencap -p /sdcard/roadcrash.png
 & $adb pull /sdcard/roadcrash.png Saved\device.png
 & $adb shell rm /sdcard/roadcrash.png
 ```
+
+For frame times, `adb shell "am broadcast -a android.intent.action.RUN -e cmd 'stat unit'"` shows them on screen; send it again to hide them.
 
 Uninstalling deletes the game's saved data on the phone, so ask first. Do not touch other apps or phone settings.
 

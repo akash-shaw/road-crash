@@ -29,7 +29,7 @@ Unreal enables many plugins by default. `RoadCrash.uproject` keeps the editor to
 
 Consequences:
 
-- Packaging has to compile a game program for this project; see [the first APK build](ANDROID_BUILD.md#the-first-apk-build).
+- Packaging has to compile a game program for this project; see [building an APK](ANDROID_BUILD.md#building-an-apk).
 - **To use an editor-only plugin in the game**, for example Control Rig, PCG or Gameplay Cameras at runtime, remove its `TargetAllowList` in `RoadCrash.uproject`. Otherwise it works in the editor and is missing on the phone.
 - Google Play Asset Delivery stays available but unused.
 

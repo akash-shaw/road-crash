@@ -1,6 +1,6 @@
 # Android builds
 
-No APK has been built from this project yet. The settings below have been checked with Unreal's SDK verification, not on a phone.
+A Development APK builds, and runs on one phone. Results are in [PROGRESS.md](PROGRESS.md) and [PERFORMANCE.md](PERFORMANCE.md#measurements).
 
 ## Settings
 
@@ -19,7 +19,7 @@ These live in `Config/DefaultEngine.ini` and `Config/DefaultGame.ini`.
 | Screen shape | Up to 2.4:1 | The engine default. Android adds bars on longer screens |
 | Display | Fullscreen, drawing behind the camera cutout | In portrait the cutout is at the top and the gesture bar at the bottom, so UI must stay inside a Safe Zone widget |
 | Data inside the APK | On | One file to install, with no separate OBB |
-| AdMob, Google Play services | Off | Not used |
+| AdMob, Google Play support, in-app purchases | Off | Not used. See [Google libraries](#google-libraries) |
 | Default configuration | Development | Choose Shipping when making a release |
 
 On tablets and unfolded phones with Android 16, Unreal asks Android to respect the portrait lock. Android 17 ignores that request for apps targeting API 37, so raising the target API will need a layout that copes with wide screens.
@@ -31,6 +31,12 @@ Signing is not configured. Development builds use a debug key.
 The project adds no permissions. Unreal's own manifest includes `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS`, `VIBRATE` and `CHECK_LICENSE`. No project setting removes them.
 
 The Android File Server plugin, a development tool, also adds foreground service and notification permissions. Before the first release, check the merged manifest of a Shipping build and remove what the game does not need.
+
+### Google libraries
+
+- **Billing:** the engine asks for the Google Play billing permission by default, even with its Google Play plugin off. `bSupportsInAppPurchasing=False` in `Config/DefaultEngine.ini` removes it, and the project check keeps it that way.
+- **Play Games and Google sign-in:** the APK contains these libraries although Google Play support is off. Unreal's Android startup code imports them, so they cannot be removed without changing the engine. The project does not use them.
+- **Ads and tracking:** the APK contains no ad, analytics or attribution SDK. A few references to Firebase names come with Google's libraries; Firebase itself is not included.
 
 ### Frame pacing
 
@@ -67,6 +73,45 @@ Then verify the SDKs:
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" Turnkey -command=VerifySdk -platform=Android+Win64 "-project=$PWD\RoadCrash.uproject"
 ```
 
-## The first APK build
+## Building an APK
 
-Expect it to be slow. The project turns off some default plugins, so Unreal cannot use its prebuilt game program and will compile one for this project. That needs the NDK and the C++ tools listed in the [README](../README.md#prerequisites), even though the project has no C++ code.
+Close the Unreal Editor and Blender. In PowerShell, from the project root:
+
+```powershell
+.\Scripts\Set-BuildEnv.ps1
+.\Scripts\Test-MachineReady.ps1 -For Package
+& "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$PWD\RoadCrash.uproject" `
+  -platform=Android -cookflavor=Multi -clientconfig=Development `
+  -build -cook -stage -pak -package -archive "-archivedirectory=$PWD\Saved\Builds" -unattended -nop4 -utf8output
+```
+
+The result is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Git ignores it. The folder also holds install and uninstall scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
+
+On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. A rebuild with nothing new to compile took 1 minute 45 seconds.
+
+### What the APK contains
+
+Checked in the Development APK on 2026-12-24:
+
+| Item | Value |
+|---|---|
+| Size | 141 MB. The game library is 80 MB and the game data 53 MB. Vulkan validation layers, which are for development, add 8 MB |
+| Version | 1.0, version code 1, both engine defaults |
+| Signing | Android debug key. It cannot be uploaded to Google Play |
+| Textures | ASTC and ETC2 |
+| OpenGL ES | The manifest requires 3.2, although the setting is named ES 3.1 |
+
+## Installing on a phone
+
+1. On the phone, turn on **Developer options** and **USB debugging**, connect it by USB and accept the prompt.
+2. In PowerShell, from the project root:
+
+```powershell
+.\Scripts\Set-BuildEnv.ps1
+adb devices -l
+adb install -r Saved\Builds\Android_Multi\RoadCrash-arm64.apk
+adb logcat -c
+adb shell monkey -p com.akashshaw.roadcrash -c android.intent.category.LAUNCHER 1
+```
+
+`adb devices` must list the phone as `device`, not `unauthorized`. Keep the phone unlocked, because the game does not start drawing behind the lock screen. The game writes its log to a file on the phone; the `android-build` skill in `.claude/skills/` has the command to copy it, and what to check. The line `LogRoadCrash: RoadCrashGameMode started on L_DevRender` shows that the project's C++ runs.
