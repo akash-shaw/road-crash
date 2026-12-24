@@ -33,27 +33,17 @@ Consequences:
 - **To use an editor-only plugin in the game**, for example Control Rig, PCG or Gameplay Cameras at runtime, remove its `TargetAllowList` in `RoadCrash.uproject`. Otherwise it works in the editor and is missing on the phone.
 - Google Play Asset Delivery stays available but unused.
 
-## Content folders
-
-Create a folder when its first asset arrives.
-
-| Folder in `Content/` | Contents |
-|---|---|
-| `Core/` | Game mode, shared data and settings |
-| `Characters/`, `Vehicles/` | Meshes, animations and Blueprints, one subfolder each |
-| `Road/` | Road segments and markings |
-| `Obstacles/`, `Collectibles/` | Things the player hits or picks up |
-| `Environments/` | Scenery, one subfolder for each theme |
-| `Materials/` | Master materials and textures shared across folders |
-| `UI/`, `Audio/`, `VFX/` | Interface, sound and particles |
-| `Maps/` | Playable levels |
-| `Dev/` | Test maps and placeholders. The game must never depend on it |
-
-Keep an asset's own textures, materials and animations beside it. Blender sources go in `SourceArt/`, using the same folder names.
-
-Name assets with a type prefix: `SM_` static mesh, `SK_` skeletal mesh, `M_` material, `MI_` material instance, `T_` texture, `BP_` Blueprint, `L_` level, `NS_` Niagara system, `WBP_` widget.
-
 ## Input
 
 - Unreal's on-screen joysticks are off, because the game will use its own touch controls.
 - The mouse acts as a finger, so touch controls can be tested in the editor.
+
+## AI-assisted development
+
+Decided on 2026-12-24. How it works is in [AI_WORKFLOW.md](AI_WORKFLOW.md).
+
+- **A few broad agents instead of one for every job title.** Each agent's description is loaded into every session, and overlapping agents compete for the same files. Design, documentation, Git and integration stay with the main conversation, because they need the whole picture.
+- **Subagents, not agent teams.** Agent teams are experimental and cost more, and there is only one Unreal Editor and one Blender to share.
+- **Standards for binary assets are in skills.** Path rules load when Claude opens a file directly, but assets are changed through the editor, so a rule for `Content/` would never load.
+- **Exact checks are scripts.** They cost nothing to run and give the same answer each time.
+- **No extra MCP servers.** Unreal, Blender, Git, `gh`, ADB and web search cover the current needs.

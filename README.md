@@ -1,6 +1,6 @@
 # ROAD CRASH
 
-ROAD CRASH is a mobile game built with Unreal Engine. It is developed for Android first and designed to be playable offline.
+ROAD CRASH is a 3D road-drilling runner for Android phones, played in portrait and fully offline. It is built with Unreal Engine.
 
 **Status:** the project is set up for mobile, with one test map. There is no gameplay or game content yet. See [Docs/PROGRESS.md](Docs/PROGRESS.md).
 
@@ -11,6 +11,7 @@ ROAD CRASH is a mobile game built with Unreal Engine. It is developed for Androi
 | Unreal Engine | 5.9.0, with Android platform support |
 | Blender | 5.3.1 |
 | Git and Git LFS | Git LFS is required; assets do not load without it |
+| Python | 3.9 or later, available as `python`, for the commit checks |
 
 For Android builds:
 
@@ -51,9 +52,6 @@ Android builds started from a terminal do not read those paths. Run `.\Scripts\S
 
 Read [Docs/GIT_WORKFLOW.md](Docs/GIT_WORKFLOW.md) before making changes. It covers asset locking, branches and what must stay out of Git.
 
-| Document | Covers |
-|---|---|
-| [PROGRESS.md](Docs/PROGRESS.md) | What is done, what is untested and what comes next |
-| [DECISIONS.md](Docs/DECISIONS.md) | Open decisions, plugins, content folders and naming |
-| [PERFORMANCE.md](Docs/PERFORMANCE.md) | Renderer and quality presets |
-| [ANDROID_BUILD.md](Docs/ANDROID_BUILD.md) | Android settings and terminal builds |
+[Docs/PROJECT_MAP.md](Docs/PROJECT_MAP.md) lists every document, folder and script. Start with [PROGRESS.md](Docs/PROGRESS.md) and [GAME_DESIGN.md](Docs/GAME_DESIGN.md).
+
+The project is set up for Claude Code. [AI_WORKFLOW.md](Docs/AI_WORKFLOW.md) explains the agents, skills and automatic checks. Open the project folder itself in VS Code, so that Claude Code finds them.

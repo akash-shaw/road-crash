@@ -73,6 +73,50 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 - **Meshes:** give every repeated mesh LODs.
 - **Particles:** set Niagara scalability for levels 0, 1 and 2.
 
+## Budgets
+
+**Provisional.** These are starting points for a stylized game with one main character or vehicle and a repeating road. They are not hardware limits. Replace them with evidence once phones have been measured.
+
+| Per frame, in the busiest normal scene | Low | Medium | High |
+|---|---|---|---|
+| Target | 30 FPS | 60 FPS where possible | 60 FPS |
+| Frame time limit | 33.3 ms | 16.7 ms | 16.7 ms |
+| Working goal, leaving room for heat | 26 ms | 13 ms | 13 ms |
+| Draw calls | 150 | 250 | 350 |
+| Visible triangles | 100,000 | 200,000 | 350,000 |
+| Animated characters on screen | 3 | 5 | 8 |
+| Live particles | 100 | 300 | 600 |
+| Layers of translucency over most of the screen | 1 | 2 | 2 |
+
+The frame time goal applies to the game thread, the draw thread and the GPU separately, because they run at the same time.
+
+| For all presets | Budget |
+|---|---|
+| Material textures | Up to 3 for props and scenery, 4 for the main character |
+| Material shader | About 100 pixel instructions for common materials, 200 for the main character |
+| Main character | 12,000 triangles, 60 bones, 4 bone influences for each vertex, 2 materials |
+| Other animated objects | 4,000 triangles, 30 bones, 1 material |
+| Animation | 1 ms of game thread. Off-screen characters do not update |
+| Memory used by the app on the phone | 1.0 GB on Low, 1.5 GB on Medium, 2.0 GB on High |
+| Texture memory | The pool sizes in the preset table |
+| APK | 200 MB |
+| Cold start to a usable screen | 10 seconds on a Medium phone |
+| Restarting a run | 1 second, with no loading screen |
+
+A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs a short note on what players gain from it. Going over a budget is allowed if the whole frame still meets its target and the reason is recorded here.
+
+## Measurements
+
+None yet. Add one row for each run on a phone:
+
+| Date | Commit | Phone, GPU, Android | Preset and API | Scene | Game / Draw / GPU ms | Memory | Notes |
+|---|---|---|---|---|---|---|---|
+
+- Use a Development build for finding costs and a Test build for final numbers. Development builds are slower.
+- `stat unit` gives frame times, `stat scenerendering` gives draw calls, and Unreal Insights gives detail.
+- Memory: `adb shell dumpsys meminfo com.akashshaw.roadcrash`, total PSS.
+- Repeat each run three times. Also run once for ten minutes, because phones slow down as they heat up.
+
 ## Checking a preset in the editor
 
 In the level viewport toolbar, open **Preview Platform > Android** and choose Android Vulkan or Android OpenGL at Low, Mid or High. Test at a portrait size: new Play In Editor windows open at 432×960, unless your own editor settings already hold another size. Preview shows the look and most settings. It does not apply the output size, frame pacing or texture pool, and it says nothing about speed on a phone.

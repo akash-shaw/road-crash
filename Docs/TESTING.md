@@ -1,0 +1,51 @@
+# Testing
+
+Run the smallest set of checks that could show the change is wrong. Do not build an APK for every change.
+
+## What to run
+
+| Change | Checks |
+|---|---|
+| Documents, scripts, agent files | `python Scripts/check_project.py --all`. Run a changed script once, including a case that should fail |
+| Config | The same check, an editor restart with no new errors, and the value read back in the editor |
+| C++ logic | Compile, then its automation tests |
+| C++ or Blueprint gameplay | The above, then a Play In Editor smoke test |
+| Blueprint | Compiles with no warnings, then a smoke test |
+| Model, texture, animation | The list in [ASSET_PIPELINE.md](ASSET_PIPELINE.md#before-an-asset-is-finished) |
+| Material, lighting, effect | Android preview at Low and High, with screenshots |
+| UI or input | Screenshots at three portrait shapes, and every control used |
+| Plugins, modules, packaging, permissions, renderer | Android build, install and phone test |
+| Anything that could cost a lot | A before and after measurement; see [PERFORMANCE.md](PERFORMANCE.md#measurements) |
+
+A **milestone** needs all automation tests, a smoke test, and a phone run on Low and on the best preset the phone supports.
+
+## The checks
+
+- **Automation tests:** in `Source/RoadCrash/Tests/`, named `RoadCrash.<Area>.<Case>`. Use them for rules that can be tested without a level. In an open editor, use the Automation tab or its MCP toolset. Without one, in PowerShell:
+
+  ```powershell
+  .\Scripts\Set-BuildEnv.ps1
+  & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\RoadCrash.uproject" -AgentMode -nullrhi -ExitTimeout=600 "-ExecCmds=Automation RunTests RoadCrash; Quit"
+  ```
+
+  There are no tests yet, so this command has not been tried here. Confirm that the log shows the expected number of tests; zero tests is not a pass.
+- **Functional tests:** Functional Test actors in maps under `Content/Dev/Maps/`, for behaviour that needs a world.
+- **Smoke test:** start Play In Editor in a portrait window, play the affected part for a minute, restart it, stop, and read the log for new errors and warnings.
+- **Regression test:** when a bug is fixed, add an automation or functional test that fails without the fix, if it can be automated.
+- **Android preview** shows appearance only. It says nothing about speed.
+- **Phone test:** the steps are in the `android-build` skill in `.claude/skills/`.
+
+## Definition of done
+
+A task is finished when:
+
+1. The requested scope works, with nothing extra added.
+2. The checks above ran, and their real results are reported.
+3. Regressions it caused are fixed.
+4. Its cost on a phone was considered, and measured if it could be large.
+5. No secrets, unapproved dependencies or unlicensed material were added.
+6. The documents match the project.
+7. The Git changes were reviewed.
+8. Limits and untested parts are stated plainly.
+
+Never write that a test passed unless it ran and passed.

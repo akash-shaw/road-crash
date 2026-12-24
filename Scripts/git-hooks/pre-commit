@@ -1,5 +1,5 @@
 #!/bin/sh
-# Blocks commits that contain Unreal secrets or large files outside Git LFS.
+# Blocks commits that contain secrets, generated files, broken files or large files outside Git LFS.
 # Install: cp Scripts/git-hooks/pre-commit .git/hooks/pre-commit
 limit=5242880
 fail=0
@@ -21,5 +21,19 @@ if [ -n "$large" ]; then
 	echo "pre-commit: files over 5 MB are not in Git LFS:" >&2
 	echo "$large" >&2
 	fail=1
+fi
+# Exact checks shared with Claude Code: secrets, generated files, LFS, JSON, .ini, links.
+root=$(git rev-parse --show-toplevel)
+python=$(command -v python || command -v python3 || command -v py)
+if [ -z "$python" ]; then
+	echo "pre-commit: Python 3 is needed for Scripts/check_project.py." >&2
+	fail=1
+elif [ -f "$root/Scripts/check_project.py" ]; then
+	if ! report=$("$python" "$root/Scripts/check_project.py" --staged 2>&1); then
+		fail=1
+		echo "$report" >&2
+	else
+		case "$report" in *"warning:"*) echo "$report" >&2 ;; esac
+	fi
 fi
 exit $fail

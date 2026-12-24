@@ -17,7 +17,7 @@
 
 Some of these folders do not exist until they are needed.
 
-If a plugin ships prebuilt files in its `Binaries/` folder and has no source, add an exception for it in `.gitignore`.
+If a plugin ships prebuilt files in its `Binaries/` folder and has no source, add an exception for it in `.gitignore` and add the folder to `PREBUILT` in `Scripts/check_project.py`.
 
 ## Local settings
 
@@ -80,8 +80,7 @@ git config lfs.https://github.com/akash-shaw/road-crash.git/info/lfs.locksverify
 
 ## AI agents
 
-- Give each agent its own branch and a clear list of files it owns.
-- Only one agent at a time may control the Unreal Editor, and only one may control Blender.
+- [AI_WORKFLOW.md](AI_WORKFLOW.md) covers file ownership and who may use the editor.
 - Agents lock binary assets like everyone else. All agents on one GitHub account share the same locks, so a lock does not stop another agent on that account. Agree on ownership first.
 - Use a separate Git worktree for parallel code or documentation work. Avoid worktrees for asset work, because each one is a full copy of the checked-out assets.
 - Stage files by name and review `git diff --cached --stat` before committing. Do not use `git add -A` while the editor is open.
@@ -100,7 +99,7 @@ Unreal regenerates everything that is not tracked.
 
 ## Keeping files out of Git
 
-The pre-commit hook blocks Unreal secrets in `.ini` files and files over 5 MB that are not in LFS. Git does not install hooks when cloning, so each clone needs the copy step from the README.
+The pre-commit hook runs `Scripts/check_project.py`. It blocks files over 5 MB that are not in LFS, common kinds of secrets, generated files, assets that missed LFS, paths from a personal user folder, invalid JSON or `.ini` files, broken document links, and changes to confirmed Android settings. It needs Python 3.9 or later. Git does not install hooks when cloning, so each clone needs the copy step from the README. Copy it again when the hook changes.
 
 The hook does not catch every kind of secret. Before each commit:
 
