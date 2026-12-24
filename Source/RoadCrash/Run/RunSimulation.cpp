@@ -1,0 +1,277 @@
+#include "Run/RunSimulation.h"
+
+#include "Run/RunBalance.h"
+
+namespace
+{
+	/** Long frames are cut into steps of this length, so that a slow phone plays by the same rules as a fast one. */
+	constexpr double MaxStep = 1.0 / 60.0;
+
+	/** After a stall, such as returning to the app, the game does not try to catch up. */
+	constexpr double MaxFrame = 0.1;
+}
+
+void FRunSimulation::Reset(const URunBalance& InBalance, ERunMode InMode, int32 InSeed)
+{
+	Balance = &InBalance;
+	Mode = InMode;
+	Seed = InSeed;
+	State = ERunState::Menu;
+	Distance = 0.0;
+	Speed = 0.0;
+	Lane = RoadCrash::CentreLane;
+	Offset = Heading = 0.0;
+	ChangeFrom = ChangeElapsed = ChangeDuration = 0.0;
+	Health = Balance->MaxHealth;
+	Water = Balance->MaxWater;
+	Dust = 0.f;
+	Recovery = 0.0;
+	Stars = 0;
+	bInvulnerable = false;
+	Events.Reset();
+	Track.Reset(*Balance, Mode, Seed);
+	Track.GenerateTo(GenerateAhead);
+}
+
+void FRunSimulation::Start()
+{
+	if (Balance && State == ERunState::Menu)
+	{
+		State = ERunState::Running;
+		Speed = Balance->SpeedAt(Mode, 0.0);
+	}
+}
+
+bool FRunSimulation::Pause()
+{
+	if (State != ERunState::Running)
+	{
+		return false;
+	}
+	State = ERunState::Paused;
+	return true;
+}
+
+bool FRunSimulation::Resume()
+{
+	if (State != ERunState::Paused)
+	{
+		return false;
+	}
+	State = ERunState::Running;
+	return true;
+}
+
+void FRunSimulation::ReturnToMenu()
+{
+	if (Balance)
+	{
+		Reset(*Balance, Mode, Seed);
+	}
+}
+
+float FRunSimulation::GetHealthFraction() const
+{
+	return Balance ? Health / Balance->MaxHealth : 1.f;
+}
+
+float FRunSimulation::GetWaterFraction() const
+{
+	return Balance ? Water / Balance->MaxWater : 1.f;
+}
+
+int32 FRunSimulation::GetScore() const
+{
+	return Balance ? GetMetres() * Balance->PointsPerMetre + Stars * Balance->PointsPerStar : 0;
+}
+
+float FRunSimulation::GetLevelProgress() const
+{
+	return Balance && Mode == ERunMode::Level ? static_cast<float>(FMath::Clamp(Distance / Balance->LevelLength(), 0.0, 1.0)) : 0.f;
+}
+
+void FRunSimulation::SetWater(float Value)
+{
+	Water = FMath::Clamp(Value, 0.f, Balance->MaxWater);
+}
+
+void FRunSimulation::SkipTo(double NewDistance)
+{
+	Distance = NewDistance;
+	Track.SkipTo(NewDistance);
+	Track.GenerateTo(Distance + GenerateAhead);
+}
+
+void FRunSimulation::Announce(ERunEvent Type, const FTrackItem* Item, int32 Direction)
+{
+	FRunEvent& Event = Events.AddDefaulted_GetRef();
+	Event.Type = Type;
+	Event.Direction = Direction;
+	Event.Distance = Item ? Item->Distance : Distance;
+	Event.Offset = Item ? Item->Offset : Offset;
+	if (Item)
+	{
+		Event.Item = Item->Type;
+	}
+}
+
+bool FRunSimulation::ChangeLane(int32 Direction)
+{
+	const int32 NewLane = Lane + FMath::Clamp(Direction, -1, 1);
+	if (State != ERunState::Running || NewLane == Lane || NewLane < 0 || NewLane >= RoadCrash::NumLanes)
+	{
+		return false;
+	}
+	// Start from wherever the machine is now. A quick second swipe or a change of mind never has to wait.
+	Lane = NewLane;
+	ChangeFrom = Offset;
+	ChangeElapsed = 0.0;
+	const double LanesToGo = FMath::Abs(Balance->LaneOffset(Lane) - Offset) / Balance->LaneWidth;
+	ChangeDuration = Balance->LaneChangeTime * FMath::Clamp(LanesToGo, 0.4, 1.5);
+	Announce(ERunEvent::LaneChanged, nullptr, Direction);
+	return true;
+}
+
+void FRunSimulation::SteerSafely()
+{
+	for (const FTrackRow& Row : Track.GetRows())
+	{
+		if (Row.End + Balance->MachineHalfLength > Distance)
+		{
+			if (Row.SafeLane != Lane)
+			{
+				ChangeLane(Row.SafeLane > Lane ? 1 : -1);
+			}
+			return;
+		}
+	}
+}
+
+void FRunSimulation::Advance(double DeltaSeconds)
+{
+	double Left = FMath::Min(DeltaSeconds, MaxFrame);
+	while (Left > UE_DOUBLE_KINDA_SMALL_NUMBER && State == ERunState::Running)
+	{
+		const double Time = FMath::Min(Left, MaxStep);
+		Step(Time);
+		Left -= Time;
+	}
+}
+
+void FRunSimulation::Step(double DeltaSeconds)
+{
+	const double From = Distance;
+	const double Slowdown = Balance->RecoveryTime > 0.f ? FMath::Clamp(Recovery / Balance->RecoveryTime, 0.0, 1.0) : 0.0;
+	Recovery = FMath::Max(0.0, Recovery - DeltaSeconds);
+	Speed = Balance->SpeedAt(Mode, Distance) * FMath::Lerp(1.0, static_cast<double>(Balance->HitSpeedFactor), Slowdown);
+	Distance += Speed * DeltaSeconds;
+
+	MoveSideways(DeltaSeconds);
+	UseWater(DeltaSeconds);
+	TouchItems(From);
+
+	if (State == ERunState::Running && Mode == ERunMode::Level && Distance >= Balance->LevelLength())
+	{
+		Distance = Balance->LevelLength();
+		State = ERunState::Completed;
+	}
+	Track.RemoveBefore(Distance - KeepBehind);
+	Track.GenerateTo(Distance + GenerateAhead);
+}
+
+void FRunSimulation::MoveSideways(double DeltaSeconds)
+{
+	const double Before = Offset;
+	const double Target = Balance->LaneOffset(Lane);
+	ChangeElapsed += DeltaSeconds;
+	const double Alpha = ChangeDuration > 0.0 ? FMath::Min(ChangeElapsed / ChangeDuration, 1.0) : 1.0;
+	// Fast at first, so the machine answers the finger at once, then settles softly.
+	Offset = FMath::Lerp(ChangeFrom, Target, 1.0 - FMath::Square(1.0 - Alpha));
+	if (Alpha >= 1.0)
+	{
+		Offset = ChangeFrom = Target;
+		ChangeDuration = 0.0;
+	}
+	Heading = (Offset - Before) / FMath::Max(1.0, Speed * DeltaSeconds);
+}
+
+void FRunSimulation::UseWater(double DeltaSeconds)
+{
+	const float Before = Water;
+	Water = FMath::Max(0.f, Water - Balance->WaterPerSecond * static_cast<float>(DeltaSeconds));
+
+	const float LowWater = Balance->LowWaterFraction * Balance->MaxWater;
+	if (Before > LowWater && Water <= LowWater)
+	{
+		Announce(ERunEvent::LowWater);
+	}
+	if (Before > 0.f && Water <= 0.f)
+	{
+		Announce(ERunEvent::WaterEmpty);
+	}
+
+	const float Shortage = FMath::Clamp(1.f - GetWaterFraction() / Balance->DustStartsBelow, 0.f, 1.f);
+	const float Target = Water <= 0.f ? 1.f : Shortage * Balance->DustAtLastDrop;
+	const float Time = Target > Dust ? Balance->DustBuildTime : Balance->DustClearTime;
+	Dust = FMath::FInterpConstantTo(Dust, Target, static_cast<float>(DeltaSeconds), 1.f / Time);
+}
+
+void FRunSimulation::TouchItems(double From)
+{
+	const TArray<FTrackItem>& Items = Track.GetItems();
+	for (int32 Index = Items.Num() - 1; Index >= 0 && State == ERunState::Running; --Index)
+	{
+		const FTrackItem Item = Items[Index];
+		const bool bObstacle = IsObstacle(Item.Type);
+		const double HalfLength = Balance->MachineHalfLength + (bObstacle ? Balance->GetObstacle(Item.Type).HalfLength : Balance->PickupReach);
+		const double HalfWidth = Balance->MachineHalfWidth + (bObstacle ? Balance->GetObstacle(Item.Type).HalfWidth : Balance->PickupReach);
+		// The whole distance covered in this step counts, so nothing can be passed through.
+		if (Item.Distance + HalfLength <= From || Item.Distance - HalfLength >= Distance || FMath::Abs(Item.Offset - Offset) >= HalfWidth)
+		{
+			continue;
+		}
+		if (bObstacle)
+		{
+			// Taking it off the track first means one obstacle can never do damage twice.
+			Track.RemoveAt(Index);
+			if (Recovery > 0.0 || bInvulnerable)
+			{
+				Announce(ERunEvent::ObstacleSmashed, &Item);
+			}
+			else
+			{
+				Hit(Item);
+			}
+			continue;
+		}
+		Track.RemoveAt(Index);
+		if (Item.Type == ETrackItem::Star)
+		{
+			++Stars;
+			Announce(ERunEvent::StarCollected, &Item);
+		}
+		else
+		{
+			SetWater(Water + Balance->WaterPerBottle);
+			Announce(ERunEvent::WaterCollected, &Item);
+		}
+	}
+}
+
+void FRunSimulation::Hit(const FTrackItem& Item)
+{
+	const float Before = Health;
+	Health = FMath::Clamp(Health - Balance->GetObstacle(Item.Type).Damage, 0.f, Balance->MaxHealth);
+	Recovery = Balance->RecoveryTime;
+	Announce(ERunEvent::ObstacleHit, &Item);
+	if (Health <= 0.f)
+	{
+		State = ERunState::Failed;
+		return;
+	}
+	const float LowHealth = Balance->LowHealthFraction * Balance->MaxHealth;
+	if (Before > LowHealth && Health <= LowHealth)
+	{
+		Announce(ERunEvent::LowHealth);
+	}
+}

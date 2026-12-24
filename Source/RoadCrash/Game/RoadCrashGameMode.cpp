@@ -1,12 +1,225 @@
 #include "Game/RoadCrashGameMode.h"
 
+#include "Async/Async.h"
+#include "Engine/World.h"
+#include "Game/RoadCrashSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMemory.h"
+#include "Misc/CoreDelegates.h"
 #include "RoadCrash.h"
+#include "Run/RunBalance.h"
+#include "UObject/UObjectArray.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RoadCrashGameMode)
+
+#if !UE_BUILD_SHIPPING
+// Used by Scripts/phone_benchmark.py and for testing by hand. They do not exist in a Shipping build.
+static TAutoConsoleVariable<int32> CVarAutoplay(TEXT("RoadCrash.Autoplay"), 0, TEXT("1: the machine follows the safe route by itself."));
+static TAutoConsoleVariable<int32> CVarInvulnerable(TEXT("RoadCrash.Invulnerable"), 0, TEXT("1: obstacles break without doing damage."));
+static TAutoConsoleVariable<float> CVarWater(TEXT("RoadCrash.Water"), -1.f, TEXT("Holds the water at this value. -1: normal."));
+static TAutoConsoleVariable<int32> CVarSeed(TEXT("RoadCrash.Seed"), 0, TEXT("Track seed for the next run. 0: a new one each time."));
+
+static ARoadCrashGameMode* FindGameMode(UWorld* World) { return World ? World->GetAuthGameMode<ARoadCrashGameMode>() : nullptr; }
+
+static FAutoConsoleCommandWithWorldAndArgs StartCommand(TEXT("RoadCrash.Start"), TEXT("Starts a run: RoadCrash.Start Level|Endless [metres]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (ARoadCrashGameMode* GameMode = FindGameMode(World))
+		{
+			GameMode->StartRun(Args.Num() > 0 && Args[0] == TEXT("Level") ? ERunMode::Level : ERunMode::Endless);
+			if (Args.Num() > 1)
+			{
+				const_cast<FRunSimulation&>(GameMode->GetRun()).SkipTo(FCString::Atod(*Args[1]) * RoadCrash::CmPerMetre);
+			}
+		}
+	}));
+static FAutoConsoleCommandWithWorldAndArgs FlowCommand(TEXT("RoadCrash.Do"), TEXT("RoadCrash.Do Pause|Resume|Restart|Menu|Left|Right"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ARoadCrashGameMode* GameMode = FindGameMode(World);
+		if (!GameMode || Args.IsEmpty()) { return; }
+		if (Args[0] == TEXT("Pause")) { GameMode->PauseRun(); }
+		else if (Args[0] == TEXT("Resume")) { GameMode->ResumeRun(); }
+		else if (Args[0] == TEXT("Restart")) { GameMode->RestartRun(); }
+		else if (Args[0] == TEXT("Menu")) { GameMode->ReturnToMenu(); }
+		else if (Args[0] == TEXT("Left")) { GameMode->ChangeLane(-1); }
+		else if (Args[0] == TEXT("Right")) { GameMode->ChangeLane(1); }
+	}));
+#endif
+
+ARoadCrashGameMode::ARoadCrashGameMode()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+const URunBalance& ARoadCrashGameMode::GetBalance() const
+{
+	return Balance ? *Balance : *GetDefault<URunBalance>();
+}
 
 void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 
 	UE_LOG(LogRoadCrash, Log, TEXT("%s started on %s"), *GetClass()->GetName(), *MapName);
+	// Before any other actor begins play, so that they can all read a valid run.
+	SetUpRun(ERunMode::Level);
+}
+
+void ARoadCrashGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// These can arrive on another thread, and must not reach a game mode that is gone.
+	TWeakObjectPtr<ARoadCrashGameMode> WeakThis(this);
+	auto Hidden = [WeakThis]
+	{
+		AsyncTask(ENamedThreads::GameThread, [WeakThis]
+		{
+			if (ARoadCrashGameMode* GameMode = WeakThis.Get())
+			{
+				GameMode->OnAppHidden();
+			}
+		});
+	};
+	BackgroundHandle = FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddLambda(Hidden);
+#if PLATFORM_ANDROID
+	DeactivateHandle = FCoreDelegates::ApplicationWillDeactivateDelegate.AddLambda(Hidden);
+#endif
+}
+
+void ARoadCrashGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FCoreDelegates::ApplicationWillEnterBackgroundDelegate.Remove(BackgroundHandle);
+	FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(DeactivateHandle);
+	Super::EndPlay(EndPlayReason);
+}
+
+void ARoadCrashGameMode::OnAppHidden()
+{
+	PauseRun();
+}
+
+void ARoadCrashGameMode::SetUpRun(ERunMode Mode)
+{
+	int32 Seed = FMath::Rand32() & MAX_int32;
+#if !UE_BUILD_SHIPPING
+	if (CVarSeed.GetValueOnGameThread() != 0)
+	{
+		Seed = CVarSeed.GetValueOnGameThread();
+	}
+#endif
+	Run.Reset(GetBalance(), Mode, Seed);
+	bNewBest = false;
+	++RunNumber;
+}
+
+void ARoadCrashGameMode::StartRun(ERunMode Mode)
+{
+	SetUpRun(Mode);
+	Run.Start();
+	NextReport = 0.0;
+	UE_LOG(LogRoadCrash, Log, TEXT("Run started: %s, seed %d"), Mode == ERunMode::Level ? TEXT("level") : TEXT("endless"), Run.GetSeed());
+	SendState();
+}
+
+void ARoadCrashGameMode::RestartRun()
+{
+	StartRun(Run.GetMode());
+}
+
+void ARoadCrashGameMode::PauseRun()
+{
+	if (Run.Pause())
+	{
+		SendState();
+	}
+}
+
+void ARoadCrashGameMode::ResumeRun()
+{
+	if (Run.Resume())
+	{
+		SendState();
+	}
+}
+
+void ARoadCrashGameMode::ReturnToMenu()
+{
+	SetUpRun(Run.GetMode());
+	SendState();
+}
+
+void ARoadCrashGameMode::ChangeLane(int32 Direction)
+{
+	Run.ChangeLane(Direction);
+}
+
+void ARoadCrashGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Run.GetState() == ERunState::Running)
+	{
+		ApplyTestOptions();
+		Run.Advance(DeltaSeconds);
+	}
+	SendEvents();
+	if (Run.GetState() != SentState)
+	{
+		if (Run.GetState() == ERunState::Failed || Run.GetState() == ERunState::Completed)
+		{
+			if (URoadCrashSettings* Settings = GetGameInstance()->GetSubsystem<URoadCrashSettings>())
+			{
+				bNewBest = Settings->SubmitScore(Run.GetMode(), Run.GetScore());
+			}
+			UE_LOG(LogRoadCrash, Log, TEXT("Run ended: %s at %d m, %d stars, score %d"),
+				Run.GetState() == ERunState::Completed ? TEXT("completed") : TEXT("failed"), Run.GetMetres(), Run.GetStars(), Run.GetScore());
+		}
+		SendState();
+	}
+}
+
+void ARoadCrashGameMode::ApplyTestOptions()
+{
+#if !UE_BUILD_SHIPPING
+	Run.SetInvulnerable(CVarInvulnerable.GetValueOnGameThread() != 0);
+	if (CVarWater.GetValueOnGameThread() >= 0.f)
+	{
+		Run.SetWater(CVarWater.GetValueOnGameThread());
+	}
+	if (CVarAutoplay.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	Run.SteerSafely();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now >= NextReport)
+	{
+		NextReport = Now + 60.0;
+		UE_LOG(LogRoadCrash, Log, TEXT("Run report: %d m, %d actors, %d objects, %d track items, health %.0f, water %.0f, %.0f MB used"),
+			Run.GetMetres(), GetWorld()->GetActorCount(), GUObjectArray.GetObjectArrayNumMinusAvailable(), Run.GetTrack().GetItems().Num(),
+			Run.GetHealth(), Run.GetWater(), FPlatformMemory::GetStats().UsedPhysical / 1048576.0);
+	}
+#endif
+}
+
+void ARoadCrashGameMode::SendEvents()
+{
+	// Moved out first, because a listener may start a new run.
+	TArray<FRunEvent> Events = MoveTemp(Run.GetEvents());
+	for (const FRunEvent& Event : Events)
+	{
+		OnRunEvent.Broadcast(Event);
+	}
+	if (Run.GetEvents().IsEmpty())
+	{
+		Events.Reset();
+		Run.GetEvents() = MoveTemp(Events);   // keeps its memory for the next frame
+	}
+}
+
+void ARoadCrashGameMode::SendState()
+{
+	SentState = Run.GetState();
+	OnRunStateChanged.Broadcast(SentState);
 }
