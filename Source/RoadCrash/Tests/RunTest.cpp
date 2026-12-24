@@ -2,8 +2,11 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Feedback/Haptics.h"
 #include "Feedback/RunFeedback.h"
 #include "Game/RoadCrashGameMode.h"
+#include "Game/RoadCrashSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Player/SwipeDetector.h"
 #include "Road/RoadView.h"
 #include "Run/RunBalance.h"
@@ -497,6 +500,60 @@ bool FSegmentTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Each new segment is filled once"), Refilled, Num + 999);
 	TestTrue(TEXT("A jump back or far ahead fills everything"), ARoadView::FirstToFill(-1, 500, Num) == -1 && ARoadView::FirstToFill(900, 500, Num) == 900);
+	return true;
+}
+
+// Vibration
+
+RUN_TEST(FHapticsTest, "Feedback.Vibration")
+bool FHapticsTest::RunTest(const FString&)
+{
+	for (const ERunEvent Event : {ERunEvent::StarCollected, ERunEvent::WaterCollected, ERunEvent::ObstacleSmashed, ERunEvent::LaneChanged, ERunEvent::LowHealth, ERunEvent::LowWater, ERunEvent::WaterEmpty})
+	{
+		TestTrue(TEXT("Ordinary play does not vibrate"), Haptics::ForEvent(Event) == EHaptic::None);
+	}
+	for (const ERunState State : {ERunState::Menu, ERunState::Running, ERunState::Paused})
+	{
+		TestTrue(TEXT("Menus and pausing do not vibrate"), Haptics::ForState(State) == EHaptic::None);
+	}
+	TestTrue(TEXT("Nothing has no pattern"), Haptics::GetPattern(EHaptic::None).IsEmpty());
+
+	TArray<TArray<int64>> Seen;
+	for (const EHaptic Haptic : {Haptics::ForEvent(ERunEvent::ObstacleHit), Haptics::ForState(ERunState::Failed), Haptics::ForState(ERunState::Completed), EHaptic::SwitchedOn})
+	{
+		const TArray<int64> Pattern(Haptics::GetPattern(Haptic));
+		int64 Total = 0;
+		for (int32 Index = 0; Index < Pattern.Num(); ++Index)
+		{
+			Total += Pattern[Index];
+			TestTrue(TEXT("Every pulse is long enough to feel"), Index % 2 == 0 || Pattern[Index] >= 30);
+		}
+		TestTrue(TEXT("Pairs of pause and pulse that begin at once"), Pattern.Num() >= 2 && Pattern.Num() % 2 == 0 && Pattern[0] == 0);
+		TestTrue(TEXT("Short"), Total <= 500);
+		TestFalse(TEXT("Different from the others"), Seen.Contains(Pattern));
+		Seen.Add(Pattern);
+	}
+	return true;
+}
+
+RUN_TEST(FSaveTest, "Settings.AreKept")
+bool FSaveTest::RunTest(const FString&)
+{
+	// Through memory, so that the player's own save file is left alone.
+	for (const bool bVibration : {false, true})
+	{
+		URoadCrashSave* Save = NewObject<URoadCrashSave>();
+		Save->bVibration = bVibration;
+		Save->Quality = 2;
+		Save->VolumeStep = 1;
+		Save->BestEndlessScore = 1234;
+		TArray<uint8> Bytes;
+		TestTrue(TEXT("Saves"), UGameplayStatics::SaveGameToMemory(Save, Bytes));
+		const URoadCrashSave* Loaded = Cast<URoadCrashSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
+		if (!TestNotNull(TEXT("Loads"), Loaded)) { return false; }
+		TestEqual(TEXT("Vibration"), Loaded->bVibration, bVibration);
+		TestTrue(TEXT("Everything else"), Loaded->Quality == 2 && Loaded->VolumeStep == 1 && Loaded->BestEndlessScore == 1234);
+	}
 	return true;
 }
 

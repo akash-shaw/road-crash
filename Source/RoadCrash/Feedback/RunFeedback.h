@@ -11,6 +11,7 @@ class UInstancedStaticMeshComponent;
 class URoadCrashSettings;
 class USoundBase;
 class UStaticMesh;
+enum class EHaptic : uint8;
 
 /** A small solid mesh thrown into the air: rubble, a ball of dust, a drop or a spark. */
 USTRUCT(BlueprintType)
@@ -183,10 +184,11 @@ private:
 	void MoveBits(float DeltaSeconds);
 	void ShowAir();
 	void Play(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f);
-	void Vibrate(float Strength, float Seconds);
+	void Vibrate(EHaptic Haptic);
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 	TWeakObjectPtr<URoadCrashSettings> Settings;
+	bool bVibrationWasOn = true;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BitInstances;

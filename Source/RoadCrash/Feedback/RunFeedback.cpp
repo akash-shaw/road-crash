@@ -5,9 +5,9 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Feedback/Haptics.h"
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
-#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Run/RunBalance.h"
 
@@ -80,6 +80,7 @@ void ARunFeedback::BeginPlay()
 	};
 	DrillAudio = MakeLoop(DrillLoop);
 	CrumbleAudio = MakeLoop(CrumbleLoop);
+	bVibrationWasOn = Settings->GetVibration();
 	OnSettingsChanged();
 	ShowAir();
 }
@@ -91,6 +92,11 @@ void ARunFeedback::OnSettingsChanged()
 	const float Volume = FMath::Max(0.001f, Settings->GetVolume());
 	if (DrillAudio) { DrillAudio->SetVolumeMultiplier(DrillVolume * Volume); }
 	if (CrumbleAudio) { CrumbleAudio->SetVolumeMultiplier(CrumbleVolume * Volume); }
+	if (Settings->GetVibration() != bVibrationWasOn)
+	{
+		bVibrationWasOn = !bVibrationWasOn;
+		Vibrate(EHaptic::SwitchedOn);   // silent when it was switched off
+	}
 }
 
 void ARunFeedback::Play(USoundBase* Sound, float Volume, float Pitch)
@@ -101,12 +107,11 @@ void ARunFeedback::Play(USoundBase* Sound, float Volume, float Pitch)
 	}
 }
 
-void ARunFeedback::Vibrate(float Strength, float Seconds)
+void ARunFeedback::Vibrate(EHaptic Haptic)
 {
-	APlayerController* Player = Settings->GetVibration() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	if (Player)
+	if (Settings->GetVibration())
 	{
-		Player->PlayDynamicForceFeedback(Strength, Seconds, true, true, true, true, EDynamicForceFeedbackAction::Start);
+		Haptics::Play(Haptic);
 	}
 }
 
@@ -128,6 +133,7 @@ void ARunFeedback::OnRunStateChanged(ERunState State)
 			Audio->FadeOut(0.2f, 0.f);
 		}
 	}
+	Vibrate(Haptics::ForState(State));
 	if (State == ERunState::Failed)
 	{
 		Play(FailedSound);
@@ -151,6 +157,7 @@ void ARunFeedback::OnRunEvent(const FRunEvent& Event)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector At(Event.Distance, Event.Offset, 90.0);
+	Vibrate(Haptics::ForEvent(Event.Type));
 	switch (Event.Type)
 	{
 	case ERunEvent::StarCollected:
@@ -163,14 +170,12 @@ void ARunFeedback::OnRunEvent(const FRunEvent& Event)
 	case ERunEvent::WaterCollected:
 		Play(WaterSound);
 		Burst(EBit::Drop, 22, At, 330.f, 480.f);
-		Vibrate(0.4f, 0.05f);   // Android ignores strengths below 0.3
 		break;
 	case ERunEvent::ObstacleHit:
 		Play(CrashSound);
 		Burst(EBit::RubbleA, 14, At, 520.f, 620.f);
 		Burst(EBit::RubbleB, 14, At, 520.f, 620.f);
 		Burst(EBit::Dust, 14, At, 420.f, 160.f);
-		Vibrate(0.8f, 0.18f);
 		break;
 	case ERunEvent::ObstacleSmashed:
 		Play(CrashSound, 0.5f, 1.2f);
