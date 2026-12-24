@@ -9,7 +9,8 @@ Each kind of fact has one home. Other files link to it.
 | Document | Home for |
 |---|---|
 | [PROGRESS.md](PROGRESS.md) | What is done, checked, not checked and next |
-| [GAME_DESIGN.md](GAME_DESIGN.md) | Approved game requirements, art direction and open design questions |
+| [GAME_DESIGN.md](GAME_DESIGN.md) | Approved game requirements, provisional defaults and open design questions |
+| [ART_DIRECTION.md](ART_DIRECTION.md) | How everything looks: shapes, colours, machines, effects |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systems, boundaries and engineering principles |
 | [DECISIONS.md](DECISIONS.md) | Technical decisions, plugins, and decisions still open |
 | [ASSET_PIPELINE.md](ASSET_PIPELINE.md) | Blender to Unreal standards, naming and asset checks |
@@ -46,9 +47,10 @@ Each kind of fact has one home. Other files link to it.
 | `Scripts/Test-MachineReady.ps1` | Says whether there is enough memory and disk space for a heavy task |
 | `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
 | `Scripts/phone_heat_test.sh` | Runs on the phone by itself, also without a cable, and compares power, heat and frame times at 120 and 60 Hz; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery) |
-| `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-prototype-assets) |
+| `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets) |
 | `Scripts/make_audio_and_icons.py` | Computes the sounds, icons and surface texture |
-| `Scripts/unreal/build_slice_assets.py` | Imports all of these and builds materials, Blueprints and `L_Game`, inside the editor |
+| `Scripts/unreal/build_assets.py` | Imports all of these and builds materials, machines, Blueprints and `L_Game`, inside the editor |
+| `Scripts/unreal/capture_play.py` | Plays by itself inside the editor and saves pictures, for comparing before and after |
 | `Scripts/check_project.py` | Checks secrets, generated files, LFS, JSON, `.ini` files and document links |
 | `Scripts/git-hooks/pre-commit` | Runs the checks on each commit, once copied into `.git/hooks` |
 
@@ -58,11 +60,12 @@ Each kind of fact has one home. Other files link to it.
 |---|---|
 | `Maps/` | `L_Game`, the only map of the game |
 | `Core/` | `DA_RunBalance` (all gameplay numbers), `BP_GameMode`, `BP_PlayerController`, input actions in `Input/` |
-| `Vehicles/Drill/` | The machine's parts and `BP_DrillMachine` |
+| `Vehicles/Badger/`, `Jackrabbit/`, `Mammoth/` | Parts, skins and the `DA_Machine_*` asset of each machine |
+| `Vehicles/Drill/` | `BP_DrillMachine`, which shows any of them |
 | `Road/` | Road segment, broken pieces, finish arch, `BP_Road` |
 | `Obstacles/`, `Collectibles/` | Things the player hits or picks up |
 | `Environments/Countryside/` | Scenery. One subfolder for each theme |
-| `Materials/` | `M_Stylized`, its instances, sky, blob shadow, the shared surface texture |
+| `Materials/` | `M_Palette` with `T_Palette`, `M_Stylized`, shared instances, sky, blob shadow, the shared surface texture |
 | `UI/`, `Audio/`, `VFX/` | Screens and icons, sounds, flying bits and `BP_RunFeedback` |
 | `Dev/` | Test maps and placeholders. The game must never depend on it |
 

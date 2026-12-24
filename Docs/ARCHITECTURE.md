@@ -15,10 +15,11 @@ The first playable version: one map, two modes, everything from the menu to the 
 | Rules of a run | `Run/RunSimulation`, a plain class | Position, speed, health, water, dust, stars, score, run state | A list of `FRunEvent` | Balance, track |
 | Track | `Run/TrackGenerator`, a plain class | Obstacles and collectibles on the road, and the safe lane of each row | A revision number | Balance |
 | Balance | `Run/RunBalance`, asset `Core/DA_RunBalance` | Every gameplay number | | |
-| Run control | `Game/RoadCrashGameMode`, `Core/BP_GameMode` | The current run. Moves it each frame; start, pause, restart, menu | `OnRunEvent`, `OnRunStateChanged` | Rules, options |
+| Run control | `Game/RoadCrashGameMode`, `Core/BP_GameMode` | The list of machines and the chosen one. The current run. Moves it each frame; start, pause, restart, menu | `OnRunEvent`, `OnRunStateChanged` | Rules, options |
 | Options and best scores | `Game/RoadCrashSettings` | The save file, graphics preset, volume, vibration | `OnChanged` | |
 | Input | `Player/RoadCrashPlayerController`, `Player/SwipeDetector` | Swipes and keys. Also puts the screens on the display | | Run control |
-| Machine and camera | `Player/DrillMachine`, `Vehicles/Drill/BP_DrillMachine` | Moving parts, camera | | Run control (reads) |
+| Machines | `Player/MachineDefinition`, assets `DA_Machine_*` | What a machine is: stats, parts, skins | | |
+| Machine on screen, camera | `Player/DrillMachine`, `Vehicles/Drill/BP_DrillMachine` | Moving parts, camera | `OnDrillStrike` | Run control (reads), machines |
 | Road | `Road/RoadView`, `Road/BP_Road` | Road, scenery, broken track, items on the road, sky, finish | | Run control (reads) |
 | Feedback | `Feedback/RunFeedback`, `Feedback/Haptics`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, sound, vibration | | Run control (reads) |
 | Screens | `UI/RunScreens`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
@@ -33,12 +34,26 @@ C++ paths are inside `Source/RoadCrash/`, asset paths inside `Content/`.
 
 A pause stops step 1. The engine itself is not paused.
 
+### How machines work
+
+A `UMachineDefinition` asset holds four separate things: **stats**, as factors on `DA_RunBalance`; **parts**, a list of meshes with a place and a kind of motion; **skins**, each a name and one material; and how lively it moves.
+
+- `MakeBalance` applies the factors to a copy of the balance. The rules and the track generator read that copy, so a slower machine also gets more room. A factor of 1 changes nothing.
+- `ADrillMachine` builds itself from the parts and animates them by kind: wheel, drill, hammer, drum or water level. Tracks are one link repeated along a closed path. There are no skeletons.
+- When a drill strikes, it announces the place, and `ARunFeedback` throws rubble from there.
+- The choice of machine lasts until the game closes. It is not saved yet, because unlocking is not designed.
+
+**A new skin:** paint a row in `Scripts/blender/palette.py`, add it to `PALETTE` and `MACHINES` in `Scripts/unreal/build_assets.py`, and run the steps `palette`, `materials` and `machines`. No model, texture memory or draw call is added.
+
+**A new machine:** model its parts in `Scripts/blender/machines.py`, add its stats and skins to `MACHINES`, and add it to the list in that script. The tests then check its fairness, water supply, size and skins by themselves.
+
 ### How the road works
 
 - The machine really drives along +X, with lanes along Y. Positions are 64-bit, and the picture was still exact 1,500 km into a run, so the origin is never shifted.
 - `ARoadView` keeps 8 segments of 30 m. Each kind of mesh is one instanced component with a fixed number of instances. When the machine leaves a segment, its instances move to the front. A run creates no actors, components or instances.
+- Items on the road are two groups of each kind: the nearest few use the full model and cast shadows, and the rest use the simplest LOD. Colour variants are a number for each instance, which moves the material to another row of the palette.
 - Collisions are arithmetic in `FRunSimulation`: lanes and lengths against the distance covered in the step. No physics, and no collision shapes on meshes.
-- The broken track is a ring of 32 pieces, laid every metre along the path that the drills really took.
+- The broken track is a ring of 32 pieces, one for each metre of road. The material `MI_Broken` bends each piece along the path that the drills really took, from two numbers per instance, so that neighbours meet in a curve.
 - Scenery comes from a random stream for each segment. A lower preset removes objects without moving the others.
 
 ### The C++ module
@@ -53,6 +68,7 @@ Not in Shipping builds. They work in the editor's console, and on a phone throug
 |---|---|
 | `RoadCrash.Start Level` or `Endless`, with an optional distance in metres | Starts a run, further along if wanted |
 | `RoadCrash.Do Pause`, `Resume`, `Restart`, `Menu`, `Left`, `Right` | The same as the buttons and swipes |
+| `RoadCrash.Machine 0`, `1` or `2`, with an optional skin number | Changes the machine, for the next run |
 | `RoadCrash.Autoplay 1` | Drives along the safe route, and logs counts and memory each minute |
 | `RoadCrash.Invulnerable 1` | Obstacles break without damage |
 | `RoadCrash.Water 0` to `100`, `-1` to stop | Holds the water at a value. 0 gives full dust |
