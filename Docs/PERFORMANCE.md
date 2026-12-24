@@ -1,0 +1,80 @@
+# Rendering and performance
+
+Unreal's desktop template settings were replaced with a setup for phones. **Nothing here has been measured on a phone yet.** The frame rates are targets, and the preset values are starting points to tune once a device is available.
+
+## Renderer
+
+The game uses Unreal's **mobile forward renderer**, with one movable sun, a fixed sky cubemap for ambient light, and no baked lighting. Forward rendering behaves the same on Vulkan and OpenGL ES, and allows MSAA. Road segments will be spawned while playing, so baked lighting does not suit them.
+
+These settings are in `[/Script/Engine.RendererSettings]` in `Config/DefaultEngine.ini`. Changing most of them needs an editor restart and recompiles shaders.
+
+| Turned off | Why |
+|---|---|
+| Lumen, hardware ray tracing, path tracing, MegaLights translucency | Desktop features; the mobile renderer does not need them |
+| Virtual shadow maps | Mobile uses cascaded shadow maps |
+| Nanite | Meshes use ordinary LODs, which every target phone supports |
+| Mesh distance fields | They cost memory and build time, and nothing uses them |
+| Substrate | More shader cost than simple stylized materials need |
+| Virtual textures, including mesh paint | Ordinary texture streaming is enough |
+| Volumetric fog light functions, heterogeneous volumes, local fog volumes | Too expensive. Use height fog |
+| Sky atmosphere | Replaced by a simple unlit sky dome |
+| DBuffer decals, skin cache shaders, whole-scene point light shadows | Not needed yet, and each adds shaders or memory |
+| Stationary skylight, low-quality lightmaps, static lighting | No baked lighting |
+| Occlusion queries | With 4× MSAA they hid distant objects that should be visible, in both Android previews. An open road also has little to hide |
+| Auto exposure, motion blur, lens flare, ambient occlusion | Cost or readability; these were already off |
+
+| Kept on | Why |
+|---|---|
+| Mobile HDR | Needed for bloom and tone mapping |
+| Local lights | Available for a few small effects; use sparingly |
+| Custom depth | Available for outlines or highlights |
+| Texture streaming | Limits memory use |
+| All material quality levels (`r.DiscardUnusedQuality=False`) | Lets a phone switch preset while running |
+
+Some engine controls, such as `r.Nanite` and `r.VolumetricFog`, still read `1`. They have no effect while the project setting is off or nothing in the scene uses them.
+
+## Quality presets
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Quality level | 0 | 1 | 2 (3 is identical) |
+| Target frame rate | 30 | 60 where possible | 60 |
+| Output size, 16:9 | 1280×720 | 1600×900 | 1920×1080 |
+| 3D render scale | 70% | 85% | 100% |
+| Anti-aliasing | None | FXAA | 4× MSAA |
+| Sun shadows | None | 1024, one cascade | 2048, two cascades |
+| View distance | 60% | 80% | 100% |
+| Mesh LOD switching | 1.5× earlier | 1.2× earlier | Normal |
+| Material quality | Low | Medium | High |
+| Particles (Niagara level) | 0 | 1 | 2 |
+| Texture detail | One mip lower | Full | Full |
+| Texture memory pool | 200 MB | 400 MB | 700 MB |
+| Bloom quality | Off | 1 | 3 |
+| Depth of field, light shafts, refraction | Off | Off | Allowed, only if a scene uses them |
+
+Level 3 repeats High because Unreal gives the newest GPUs level 3.
+
+**Low has no real-time shadows**, so characters and obstacles will need a cheap blob shadow to look grounded.
+
+### Where the values live
+
+- `Config/Android/AndroidScalability.ini`: what each level means.
+- `Config/DefaultDeviceProfiles.ini`: resolution for each GPU tier, and the Low tier's 30 FPS pacing.
+- Unreal's `BaseDeviceProfiles.ini`: which GPU gets which tier. Unrecognized GPUs get Medium, except unrecognized Adreno and Mali GPUs with Vulkan on Android 10 or later, which get High.
+
+Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`. They would override every preset.
+
+### For later work
+
+- **Settings menu:** call `SetOverallScalabilityLevel` on Game User Settings with 0, 1 or 2, then apply and save. Output size and 30 FPS pacing come from the device profile and do not change with it, so a manual preset also needs to set the frame rate limit.
+- **Materials:** use a Quality Switch node where a cheaper Low version is worthwhile.
+- **Meshes:** give every repeated mesh LODs.
+- **Particles:** set Niagara scalability for levels 0, 1 and 2.
+
+## Checking a preset in the editor
+
+In the level viewport toolbar, open **Preview Platform > Android** and choose Android Vulkan or Android OpenGL at Low, Mid or High. Preview shows the look and most settings. It does not apply the output size, frame pacing or texture pool, and it says nothing about speed on a phone.
+
+In preview, the log warns that some `Engine/Content/BufferVisualization` materials failed to compile. They are engine debug views that forward rendering does not support, so these warnings are safe to ignore.
+
+`/Game/Dev/Maps/L_DevRender` is the test scene: a road, sun, sky and fog, with objects of known size.

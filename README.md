@@ -2,7 +2,7 @@
 
 ROAD CRASH is a mobile game built with Unreal Engine. It is developed for Android first and designed to be playable offline.
 
-**Status:** project setup. The repository holds the Unreal project and its configuration. There is no gameplay or game content yet.
+**Status:** the project is set up for mobile, with one test map. There is no gameplay or game content yet. See [Docs/PROGRESS.md](Docs/PROGRESS.md).
 
 ## Prerequisites
 
@@ -45,8 +45,15 @@ Open `RoadCrash.uproject` with Unreal Engine 5.9. The first launch is slow becau
 
 For Android, set the SDK, NDK and Java paths in **Project Settings > Platforms > Android SDK**. Unreal stores them per user, outside this repository.
 
-Android builds started from a terminal do not read those paths. Set `ANDROID_HOME` and `JAVA_HOME` in that terminal first.
+Android builds started from a terminal do not read those paths. Run `.\Scripts\Set-BuildEnv.ps1` in that terminal first; see [Docs/ANDROID_BUILD.md](Docs/ANDROID_BUILD.md).
 
 ## Working on the project
 
 Read [Docs/GIT_WORKFLOW.md](Docs/GIT_WORKFLOW.md) before making changes. It covers asset locking, branches and what must stay out of Git.
+
+| Document | Covers |
+|---|---|
+| [PROGRESS.md](Docs/PROGRESS.md) | What is done, what is untested and what comes next |
+| [DECISIONS.md](Docs/DECISIONS.md) | Open decisions, plugins, content folders and naming |
+| [PERFORMANCE.md](Docs/PERFORMANCE.md) | Renderer and quality presets |
+| [ANDROID_BUILD.md](Docs/ANDROID_BUILD.md) | Android settings and terminal builds |
