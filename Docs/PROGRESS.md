@@ -8,6 +8,7 @@
 - Setup for AI-assisted development: instructions, agents, skills, automatic checks, standards and budgets.
 - C++ foundation: one runtime module, a default game mode without rules, and two automation tests.
 - First Development APK, inspected and run on one phone.
+- Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
 
 ## Checked on 2026-12-24
 
@@ -29,17 +30,23 @@
 | Android build, cook and package for ARM64 | Pass |
 | APK integrity, package name, portrait, API levels, permissions, debug signing, 16 KB alignment | Pass |
 | Nothing Phone (2a), Android 16: install, start, portrait and full screen, rendering, C++ game mode, home and resume, no crash or engine error | Pass |
-| 60 FPS on that phone with the High preset, in the test scene | **Missed**, about 52–55 FPS; see [PERFORMANCE.md](PERFORMANCE.md#measurements) |
+| Low, Medium and High on that phone, each with its own output size and settings | Pass |
+| Low holds its 30 FPS limit | Pass on average; some frames arrive late |
+| Medium, that phone's default, holds 60 FPS for ten minutes in the benchmark scene | Mostly: 59.1 FPS on average, with two short dips; see [PERFORMANCE.md](PERFORMANCE.md#ten-minutes) |
+| High holds 60 FPS on that phone | **Missed**, about 55 FPS |
+| Particles on High, which a wrong preset value had hidden | Fixed, seen on the phone |
+| Start with no network, in airplane mode | Pass |
+| Picture fills the screen, including behind the camera cutout | Pass |
+| Android delivers touches to the game window | Pass |
 | Git guard, edit check, permission rules and pre-commit hook, with good and bad input | Pass |
 
 ## Not checked
 
-- Touch input, turning the screen off during play, and running with no network. Nothing in the test map reacts to touch.
-- Any other phone, a low-end phone, OpenGL ES, and the Low and Medium presets on a phone.
-- A Shipping build.
-- Heat, battery and frame rate over a long run.
+- Unreal's response to touch, because nothing in the test maps reacts to it, and turning the screen off during play.
+- Any other phone, including a low-end one. The presets are tuned on one phone only.
+- A Shipping build: its speed, size and memory.
+- Battery use and heat while not charging. The long runs were on USB power.
 - Which preset other phones receive.
-- Display behind camera cutouts, and frame pacing.
 - Export settings in [ASSET_PIPELINE.md](ASSET_PIPELINE.md), until the first real asset uses them.
 - The performance budgets, which are estimates.
 - Agents and skills that need Blender. Blender was closed during the check.
@@ -47,7 +54,8 @@
 
 ## Known issues
 
-- High is too heavy for the Nothing Phone (2a), which receives it by default.
+- The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
+- After about a minute without touches, the Nothing Phone (2a) lowers its screen to 60 Hz and frames have less time to spare.
 - The APK contains unused Google Play Games and sign-in libraries that Unreal adds; see [ANDROID_BUILD.md](ANDROID_BUILD.md#google-libraries).
 - The Development APK is 141 MB of the 200 MB budget, with almost no game content.
 - C++ builds come close to the memory limit of a 16 GB computer. Close other programs first.
@@ -55,5 +63,5 @@
 ## Next
 
 1. Owner: answer the core questions in [GAME_DESIGN.md](GAME_DESIGN.md#open-questions).
-2. Compare the Medium preset on the Nothing Phone (2a), then tune High or the preset choice.
-3. Test a low-end phone and one that uses OpenGL ES.
+2. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each.
+3. Measure again with the first real road segment and character.

@@ -1,6 +1,6 @@
 # Rendering and performance
 
-Unreal's desktop template settings were replaced with a setup for phones. The frame rates are targets, and the preset values are starting points. Only one phone has been [measured](#measurements), briefly, on High.
+Unreal's desktop template settings were replaced with a setup for phones. The frame rates are targets. The presets have been [measured](#measurements) on one phone, so they are still provisional for every other phone.
 
 ## Renderer
 
@@ -40,13 +40,13 @@ Some engine controls, such as `r.Nanite` and `r.VolumetricFog`, still read `1`. 
 | Quality level | 0 | 1 | 2 (3 is identical) |
 | Target frame rate | 30 | 60 where possible | 60 |
 | Largest output size on a 20:9 phone | 720×1600 | 864×1920 | 1080×2400 |
-| 3D render scale | 70% | 85% | 100% |
+| 3D render scale | 70% | 75% | 100% |
 | Anti-aliasing | None | FXAA | 4× MSAA |
 | Sun shadows | None | 1024, one cascade | 2048, two cascades |
 | View distance | 60% | 80% | 100% |
 | Mesh LOD switching | 1.5× earlier | 1.2× earlier | Normal |
 | Material quality | Low | Medium | High |
-| Particles (Niagara level) | 0 | 1 | 2 |
+| Particles (Niagara level) | 0 | 1 | 1 |
 | Texture detail | One mip lower | Full | Full |
 | Texture memory pool | 200 MB | 400 MB | 700 MB |
 | Bloom quality | Off | 1 | 3 |
@@ -62,7 +62,7 @@ Output never exceeds the phone's own resolution. In portrait, `r.MobileContentSc
 
 - `Config/Android/AndroidScalability.ini`: what each level means.
 - `Config/DefaultDeviceProfiles.ini`: resolution for each GPU tier, and the Low tier's 30 FPS pacing.
-- Unreal's `BaseDeviceProfiles.ini`: which GPU gets which tier. Unrecognized GPUs get Medium, except unrecognized Adreno and Mali GPUs with Vulkan on Android 10 or later, which get High.
+- Unreal's `BaseDeviceProfiles.ini`: which GPU gets which tier. The engine would give High to unrecognized GPUs with Vulkan on Android 10 or later. The project's `Android_Unknown_Vulkan` profile gives them Medium instead, because they include many mid-range and budget phones.
 
 Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`. They would override every preset.
 
@@ -71,7 +71,7 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 - **Settings menu:** call `SetOverallScalabilityLevel` on Game User Settings with 0, 1 or 2, then apply and save. Output size and 30 FPS pacing come from the device profile and do not change with it, so a manual preset also needs to set the frame rate limit.
 - **Materials:** use a Quality Switch node where a cheaper Low version is worthwhile.
 - **Meshes:** give every repeated mesh LODs.
-- **Particles:** set Niagara scalability for levels 0, 1 and 2.
+- **Particles:** set Niagara scalability for levels 0 and 1. The engine cooks only those levels for Android (`fx.Niagara.QualityLevel.Max=1`). With a higher level, every particle effect disappears without an error.
 
 ## Budgets
 
@@ -82,6 +82,7 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 | Target | 30 FPS | 60 FPS where possible | 60 FPS |
 | Frame time limit | 33.3 ms | 16.7 ms | 16.7 ms |
 | Working goal, leaving room for heat | 26 ms | 13 ms | 13 ms |
+| GPU time of the almost empty test scene, [at full speed](#why-gpu-time-misleads) | 8 ms | 10 ms | 12.5 ms |
 | Draw calls | 150 | 250 | 350 |
 | Visible triangles | 100,000 | 200,000 | 350,000 |
 | Animated characters on screen | 3 | 5 | 8 |
@@ -107,18 +108,122 @@ A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs 
 
 ## Measurements
 
-Add one row for each run on a phone:
+All results are from one phone on 2026-12-24: a Nothing Phone (2a) with a MediaTek MT6886, Mali-G610 MC4 GPU, 8 GB of memory, a 1084×2412 screen at 120 Hz, and Android 16. The Development build ran with a 60 FPS limit, VSync and frame pacing on, charging over USB, with the battery at 38–41 °C. The camera stood still.
 
-| Date | Commit | Phone, GPU, Android | Preset and API | Scene | Game / Draw / GPU ms | Memory | Notes |
+"1% low" is the average of the slowest 1% of frames. A 60 FPS frame takes 16.7 ms.
+
+### Presets at the normal frame rate limit
+
+These are 12-second recordings, started within half a minute of launch. Medium had an 85% render scale here; it is now 75%, for the reason [below](#ten-minutes).
+
+| Scene | Preset, API | Output | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms | Memory (RSS) |
 |---|---|---|---|---|---|---|---|
-| 2026-12-24 | `27b0e3c` | Nothing Phone (2a), Mali-G610 MC4, Android 16 | High, Vulkan, 1072×2400 | `L_DevRender`, still camera | 5.5–7.0 / 4.5–6.2 / 17.1–17.5 | 748 MB total PSS | Development build, three `stat unit` readings within about a minute. Whole frame 18.1–19.3 ms, about 52–55 FPS. Start to first scene about 4 seconds |
+| `L_DevRender` | Low, Vulkan | 712×1600 | 30.0 (its limit) | 24 | 37.3 ms | 8.2 / 6.0 / 7.4 | 667–691 MB |
+| `L_DevRender` | Medium, Vulkan | 856×1920 | 59.7 | 43 | 16.8 ms | 6.3 / 6.6 / 13.8 | 713–730 MB |
+| `L_DevRender` | High, Vulkan | 1072×2400 | 54.3 | 28 | 31.3 ms | 5.4 / 5.9 / 17.0 | 740 MB |
+| `L_DevRender` | Medium, OpenGL ES | 856×1920 | 59.8 | 53 | 16.9 ms | 4.9 / 6.6 / 8.4 | 632 MB |
+| `L_DevRender` | High, OpenGL ES | 1072×2400 | 57.7–59.9 | 35–53 | 16.8–19.8 ms | 5.4 / 6.3 / 14.4 | 690 MB |
+| `L_DevBenchmark` | Low, Vulkan | 712×1600 | 30.0 (its limit) | 24 | 36.1 ms | 12.1 / 6.5 / 10.6 | 711 MB |
+| `L_DevBenchmark` | Medium, Vulkan | 856×1920 | 59.9 | 53 | 16.8 ms | 6.6 / 8.2 / 16.6 | 739 MB |
+| `L_DevBenchmark` | High, Vulkan | 1072×2400 | 55.0 | 26 | 30.1 ms | 7.6 / 6.7 / 17.1 | 776 MB |
+| `L_DevBenchmark` | Medium, OpenGL ES | 856×1920 | 59.8 | 48 | 16.8 ms | 7.4 / 6.8 / 10.4 | 673 MB |
 
-**High misses 60 FPS on this phone**, even in the almost empty test scene, and the GPU is the limit. Unreal does not know this GPU by name, so it uses the `Android_Unknown_Vulkan` profile, which selects High. Compare Medium on this phone before the first real scene, then decide whether to make High cheaper or give this phone Medium.
+The game starts in 4 to 7 seconds on every preset. Low averages exactly 30 FPS, but some frames arrive a few milliseconds late, although its GPU has plenty of room.
+
+The final Medium, with a 75% render scale, recorded right after starting:
+
+| Scene | FPS | 1% low | 95th percentile frame | GPU ms |
+|---|---|---|---|---|
+| `L_DevRender` | 59.9 | 56 | 16.9 ms | 11.0 |
+| `L_DevBenchmark`, twice | 59.7, 60.0 | 45, 56 | 16.7 ms | 15.4 |
+
+### Ten minutes
+
+Medium in `L_DevBenchmark`, with 8 seconds recorded each minute. Minutes 1 to 10:
+
+| Render scale | Average FPS | Lowest minute | Typical 1% low | Typical 95th percentile frame | Skin temperature |
+|---|---|---|---|---|---|
+| 85% (before) | 55.6 | 51.1 | 28 | 28 ms | 42.6 to 43.5 °C |
+| 75% (now) | 59.1 | 55.8 | 41 | 17 ms | 43.3 to 41.2 °C |
+
+At 85%, the first minute ran at 59.7 FPS and then frames started arriving late, with no clear rise in temperature. By then the phone had lowered its screen from 120 to 60 Hz, as it does when nobody touches it, and Medium had no time to spare. Turning off anti-aliasing, bloom or shadows also cured it. A lower render scale was chosen because it keeps all three, and in screenshots edges are only slightly softer. A smaller shadow map, a different frame limit and turning Swappy off did not help. OpenGL ES at 85% held 59.9 FPS.
+
+At 75%, two of the ten minutes still dipped, to 55.8 and 58.6 FPS. The CPU threads were slower in the first of them, which suggests other work on the phone. The very first recording after installing the APK ran at 37 FPS and is left out; two repeats ran normally, so do not measure right after installing.
+
+The phone reported light to moderate heat, and there was no crash. It was charging, which adds heat.
+
+**Conclusion:** Medium suits this phone, which now gets it by default. It got High before, at 52–55 FPS. High misses 60 FPS here even in the almost empty scene, and stays for faster phones. Lowering one High setting at a time did not bring it to 60, and raising one Medium setting at a time did not break 60 in the first half minute. Only the combination is too heavy.
+
+OpenGL ES used less GPU time and memory than Vulkan here. Vulkan stays the default, because one phone is too little evidence to change the API for all of them. Compare both on the next phones.
+
+### Why GPU time misleads
+
+With a 60 FPS limit, the phone slows its GPU down to save power until the work just fits. "GPU 16.6 ms" at a steady 60 FPS therefore does **not** mean the GPU is full. To compare costs, remove the limit so the GPU runs at full speed:
+
+| At full speed, Vulkan | FPS | GPU ms |
+|---|---|---|
+| Medium, `L_DevRender` | 94 | 10.0 |
+| Medium, `L_DevBenchmark` | 91 | 10.2 |
+| Medium at 75% render scale, `L_DevBenchmark` | 94 | 10.0 |
+| High, `L_DevRender` | 76–82 | 12.0–12.5 |
+| High, `L_DevBenchmark`, without particles | 70 | 14.2 |
+
+Most of the GPU cost comes from filling the screen, not from the objects in the scene. Game, draw and RHI threads each took 3 to 9 ms, so the CPU is not the limit.
+
+### Cost of each feature
+
+GPU time saved on High at full speed, changing one thing at a time. Differences under about 0.3 ms are within the variation between runs.
+
+| Change | `L_DevRender` | `L_DevBenchmark` |
+|---|---|---|
+| All post-processing off | 2.4 ms | Not measured |
+| Anti-aliasing off | 1.8 ms | Not measured |
+| 2× MSAA instead of 4× | 1.7 ms | Not measured |
+| FXAA instead of 4× MSAA | 1.4 ms | 1.6 ms |
+| Bloom off | 1.5 ms | Not measured |
+| Bloom quality 1 or 2 instead of 3 | 0.7–0.8 ms | Not measured |
+| Render scale 85% | 1.4 ms | Not measured |
+| Shadows off | 0.3 ms | 0.5 ms |
+| One 1024 cascade | 0.2 ms | About 0.1 ms, one cascade only |
+| Fog, tone mapper quality, low material quality | None | Not measured |
+
+On Medium at full speed, turning off anti-aliasing, bloom, shadows, particles, characters or better materials made no difference larger than the variation.
+
+Not tested: Mobile HDR and local light shader variants, which need a new cook. HDR can cost at most about what post-processing does. Custom depth and local lights are not used by any scene, and occlusion queries stay off because they hid visible objects. The phone's driver reports no draw calls and no GPU time per pass.
+
+### The benchmark scene
+
+`L_DevBenchmark` stands in for a busy moment until real assets exist. It is `L_DevRender` plus 228 simple meshes (85,000 triangles) as trees, buildings, cones and barriers, 12 of them moving, 5 walking template characters of about 3,900 vertices each, and 2 small particle fountains. Its material uses three textures. It has no gameplay, interface, sound or spawning, and the still camera hides the cost of streaming. Expect the real game to cost more.
+
+### Memory
+
+Medium used 666 MB (total PSS) in the test scene: 276 MB graphics, 170 MB Unreal's own allocations, 159 MB the game library, and the rest Java, native and system memory. Almost none of it is game content. A Shipping build should need less, but none has been measured.
+
+### Measuring on a phone
+
+1. Install a Development build that contains the map. For the benchmark map, see [building an APK](ANDROID_BUILD.md#building-an-apk).
+2. Unlock the phone and leave it alone. The script stops if another app comes to the front.
+3. Run the script from the project root. Results, frame data and screenshots go to `Saved/Benchmarks/<name>/`. Keep them out of Git, because the frame data contains device identifiers.
+
+```powershell
+# The preset the phone gets by default
+python Scripts/phone_benchmark.py --map /Game/Dev/Maps/L_DevBenchmark --seconds 12 --screenshots --name medium
+# Another preset. Forcing a profile also selects OpenGL ES unless Vulkan is allowed
+python Scripts/phone_benchmark.py --profile Android_High --cvar r.Android.DisableVulkanSupport=0 --name high
+# Compare features at full GPU speed
+python Scripts/phone_benchmark.py --console "t.MaxFPS 0" --console "r.SetFramePace 120" --case "no bloom: r.BloomQuality=0|1" --name bloom
+# Ten minutes, for heat
+python Scripts/phone_benchmark.py --map /Game/Dev/Maps/L_DevBenchmark --minutes 10 --name sustained
+```
+
+Short runs flatter the phone: for a decision, add `--warmup 70` to measure after the first minute.
+
+Look at the screenshots too. They showed that High had no particles, which no number revealed.
 
 - Use a Development build for finding costs and a Test build for final numbers. Development builds are slower.
 - `stat unit` gives frame times, `stat scenerendering` gives draw calls, and Unreal Insights gives detail.
 - Memory: `adb shell dumpsys meminfo com.akashshaw.roadcrash`, total PSS.
-- Repeat each run three times. Also run once for ten minutes, because phones slow down as they heat up.
+- Repeat a run when a decision depends on a small difference. Also run once for ten minutes, because phones slow down as they heat up.
 
 ## Checking a preset in the editor
 
@@ -126,4 +231,4 @@ In the level viewport toolbar, open **Preview Platform > Android** and choose An
 
 In preview, the log warns that some `Engine/Content/BufferVisualization` materials failed to compile. They are engine debug views that forward rendering does not support, so these warnings are safe to ignore.
 
-`/Game/Dev/Maps/L_DevRender` is the test scene: a road, sun, sky and fog, with objects of known size.
+`/Game/Dev/Maps/L_DevRender` is the test scene: a road, sun, sky and fog, with objects of known size. `/Game/Dev/Maps/L_DevBenchmark` is the [busy scene](#the-benchmark-scene).

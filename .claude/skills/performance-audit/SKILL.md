@@ -8,7 +8,7 @@ description: Measures frame time, draw calls, memory, loading and APK size again
 Budgets, presets and how to measure are in `Docs/PERFORMANCE.md`.
 
 1. **Fix the conditions.** Same map, camera, preset, build and device for every run. Write them down. Phone numbers count; editor numbers only compare one version with another.
-2. **Find the limit.** Compare Game, Draw, RHI and GPU time with `stat unit`. The largest one is the limit, so work on that. A phone at exactly 33.3 or 16.7 ms may be waiting for the screen, not slow.
+2. **Find the limit.** Compare Game, Draw, RHI and GPU time with `stat unit`. The largest one is the limit, so work on that. On a phone, use `Scripts/phone_benchmark.py`, and compare GPU costs with the frame limit removed, because a phone slows its GPU down when there is time to spare. A phone at exactly 33.3 or 16.7 ms may be waiting for the screen, not slow.
 3. **Look closer.**
    - Game thread: `stat game`, then Unreal Insights. Suspect Tick, spawning, collision, garbage collection and widgets.
    - Draw thread: `stat scenerendering`. Suspect too many meshes, materials or shadow casters.

@@ -89,6 +89,12 @@ The result is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Git ignores it. 
 
 On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. A rebuild with nothing new to compile took 1 minute 45 seconds.
 
+To measure performance, also include the benchmark map. Add this argument before `-build`. Leave it out of normal builds:
+
+```powershell
+"-map=/Game/Dev/Maps/L_DevRender+/Game/Dev/Maps/L_DevBenchmark"
+```
+
 ### What the APK contains
 
 Checked in the Development APK on 2026-12-24:
@@ -100,6 +106,21 @@ Checked in the Development APK on 2026-12-24:
 | Signing | Android debug key. It cannot be uploaded to Google Play |
 | Textures | ASTC and ETC2 |
 | OpenGL ES | The manifest requires 3.2, although the setting is named ES 3.1 |
+
+### Where the size comes from
+
+The game has almost no content yet, so nearly all of the APK is a fixed cost of the engine. These sizes use 1 MB = 1,000,000 bytes, which makes the 141 MB APK 148 MB:
+
+| Part, compressed in the APK | Size | Notes |
+|---|---|---|
+| Game library, `libUnreal.so` | 80 MB | Mostly engine code. Expect it to shrink in a Shipping build; not measured |
+| Shaders | About 20 MB | Two sets, for Vulkan and OpenGL ES |
+| Vulkan validation layer | 8 MB | Development builds only |
+| Fonts and text support | About 14 MB | Includes a 5.4 MB debug font, interface fonts, translations of engine text, and language data |
+| Android and Google Java code | 4 MB | See [Google libraries](#google-libraries) |
+| Everything else | About 21 MB | Engine content, configuration and the test maps |
+
+No size cuts were made, because the APK is inside its 200 MB budget and a Shipping build should remove part of this. Measure a Shipping build first. After that, the safest savings are engine translations and debug fonts, then supporting only one graphics API if testing on more phones allows it.
 
 ## Installing on a phone
 

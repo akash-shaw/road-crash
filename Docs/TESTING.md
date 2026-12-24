@@ -34,6 +34,13 @@ A **milestone** needs all automation tests, a smoke test, and a phone run on Low
 - **Regression test:** when a bug is fixed, add an automation or functional test that fails without the fix, if it can be automated.
 - **Android preview** shows appearance only. It says nothing about speed.
 - **Phone test:** the steps are in the `android-build` skill in `.claude/skills/`.
+- **Phone performance:** use `Scripts/phone_benchmark.py`; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone).
+- **Offline start:** with the owner's agreement, turn on airplane mode, start the game, confirm that it draws and that the log has no errors, then turn airplane mode off again at once:
+
+  ```powershell
+  adb shell cmd connectivity airplane-mode enable
+  adb shell cmd connectivity airplane-mode disable
+  ```
 
 ## Definition of done
 

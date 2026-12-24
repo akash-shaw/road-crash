@@ -3,7 +3,7 @@
 ## What exists
 
 - One C++ runtime module, `RoadCrash`. There is **no gameplay code, Blueprint or UI**.
-- One test map, `/Game/Dev/Maps/L_DevRender`, with placeholder materials in `/Game/Dev/Materials`.
+- Two test maps in `/Game/Dev/Maps`, `L_DevRender` and the busier `L_DevBenchmark`, with placeholder materials in `/Game/Dev/Materials`.
 - Settings for rendering ([PERFORMANCE.md](PERFORMANCE.md)), Android ([ANDROID_BUILD.md](ANDROID_BUILD.md)) and input ([DECISIONS.md](DECISIONS.md#input)).
 
 ### The C++ module

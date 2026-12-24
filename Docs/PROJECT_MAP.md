@@ -44,6 +44,7 @@ Each kind of fact has one home. Other files link to it.
 |---|---|
 | `Scripts/Set-BuildEnv.ps1` | Prepares one PowerShell window for Android and engine commands |
 | `Scripts/Test-MachineReady.ps1` | Says whether there is enough memory and disk space for a heavy task |
+| `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
 | `Scripts/check_project.py` | Checks secrets, generated files, LFS, JSON, `.ini` files and document links |
 | `Scripts/git-hooks/pre-commit` | Runs the checks on each commit, once copied into `.git/hooks` |
 
