@@ -6,7 +6,6 @@ Why the project is set up the way it is. Rendering choices are explained in [PER
 
 | Decision | Current state | Needed by |
 |---|---|---|
-| Camera field of view | Unreal's default keeps the vertical angle, so portrait shows a narrow strip of road (a 90° camera shows about 28° across on a 20:9 phone). Choose the angle and the `AspectRatioAxisConstraint` together | With the gameplay camera |
 | Minimum Android version | API 26 | Before device testing |
 
 ## Product
@@ -37,6 +36,23 @@ Consequences:
 
 - Unreal's on-screen joysticks are off, because the game will use its own touch controls.
 - The mouse acts as a finger, so touch controls can be tested in the editor.
+
+- Swipes are read from raw touches in the player controller, because Enhanced Input has no swipe. Keys and Android's back action use Enhanced Input.
+- The camera keeps its **horizontal** angle on every screen shape (`AspectRatio_MaintainXFOV`). Unreal's default keeps the vertical one, which would cut off the outer lanes on tall phones.
+
+## Gameplay
+
+Decided on 2026-12-24 with the first playable version. How it works is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+- **Rules are plain C++ classes without a world.** Whole runs can be played in a test in milliseconds, which is how fairness is checked on hundreds of tracks.
+- **Collisions are arithmetic, not physics.** The result is the same at every frame rate and on every preset, and costs almost nothing.
+- **Instanced meshes with fixed counts instead of an actor pool.** Nothing is created during a run, and each kind of object is one draw call.
+- **Broken road is laid as pieces of mesh.** Real-time fracture and changing the road mesh cost too much on phones, and decals are off in the renderer. Pieces give real edges and follow the exact path.
+- **Dust, rubble and sparks are small solid meshes moved by code, not Niagara.** They suit the toy-like style and avoid layers of transparency, the usual cost of dust on phones. Niagara stays on for later effects.
+- **Low-water dust is height fog plus one screen layer.** Both are the same on every preset, because they decide how far the player can see.
+- **Colour comes from vertex colours and one shared material.** The only texture on 3D objects is one shared 512 surface mask, for road and grass.
+- **Screens are laid out in C++.** The layout can be reviewed and merged as text. A Blueprint sets font, icons and colours.
+- **A graphics preset chosen by the player is set above the device profile's priority.** Otherwise the profile's own values would win.
 
 ## AI-assisted development
 
