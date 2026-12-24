@@ -1,6 +1,6 @@
 # Game design
 
-What the game is. Sections marked **Approved** are the owner's decisions of 2026-12-24. **Provisional** choices were made while building the first playable version; the owner allowed them, and they are easy to change. **Tentative** ideas come from the original concept and are not approved for building. Agents must not fill gaps with guesses.
+What the game is. Sections marked **Approved** are the owner's decisions of 2026-12-24. **Provisional** choices were made while building the first playable version; the owner played and accepted them on the same day, and they are easy to change. **Tentative** ideas come from the original concept and are not approved for building. Agents must not fill gaps with guesses.
 
 > The original concept document, `Road_Drill_Game_Project.pdf`, is not in the repository. This page uses the owner's written summary of it. Compare the two when the file is available.
 

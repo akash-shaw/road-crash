@@ -8,7 +8,7 @@
 - Setup for AI-assisted development: instructions, agents, skills, automatic checks, standards and budgets.
 - C++ foundation: one runtime module, a default game mode, and automation tests.
 - First Development APK, inspected and run on one phone.
-- **First playable version:** one countryside level and endless mode, with the drill machine, three lanes, broken road, four obstacles, health, water, dust, stars, score, all screens, settings, sound and vibration. Measured and tuned on the phone. The owner played it and accepted gameplay, controls, balance and presentation.
+- **First playable vertical slice: completed and accepted by the owner on 2026-12-24**, tagged `v0.1.0-vertical-slice`. One countryside level and endless mode, with the drill machine, three lanes, broken road, four obstacles, health, water, dust, stars, score, all screens, settings, sound and vibration. Measured and tuned on the phone. The owner played it on the phone and accepted the current gameplay, controls, balance, presentation and vibration.
 - Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
 
 ## Checked on 2026-12-24
@@ -72,6 +72,7 @@
 
 ## Known issues
 
+- **Unexplained drop:** one 10-second recording on Medium averaged 50 FPS, with every thread slower, while the phone was charging and its heat status rose to 2. It did not happen again in seven later recordings of that kind, three of them at the same heat status. Watch for it in later measurements.
 - The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
 - The Nothing Phone (2a) lowers its screen to 60 Hz for a 60 FPS game, where frames have no time to spare. The game now asks for 120 Hz pacing; other phones may act differently.
 - After more than half an hour of tests while charging, that phone reported severe heat at 44 °C. The frame rate held. A later 15-minute run reached moderate heat at most.
@@ -82,6 +83,6 @@
 
 ## Next
 
-1. Owner: approve merging `feat/vertical-slice` into `main`.
-2. Owner: answer the [open questions](GAME_DESIGN.md#open-questions) before production assets begin.
-3. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each.
+1. Owner: answer the [open questions](GAME_DESIGN.md#open-questions) and approve the start of production assets, which has not begun.
+2. Measure heat and battery use with the cable unplugged, including a run of over half an hour, and look for the unexplained drop.
+3. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each. Check vibration, 120 Hz pacing and the preset they receive.
