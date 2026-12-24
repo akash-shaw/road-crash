@@ -44,6 +44,8 @@ public:
 	/** The quality preset in use now: 0 Low, 1 Medium, 2 High. */
 	int32 GetQuality() const;
 	void SetQuality(int32 Quality);
+	/** Which level of detail machines and things on the road use. Low uses the simpler one. */
+	int32 GetMeshLod() const { return GetQuality() == 0 ? 1 : 0; }
 
 	int32 GetVolumeStep() const { return Save->VolumeStep; }
 	void SetVolumeStep(int32 Step);

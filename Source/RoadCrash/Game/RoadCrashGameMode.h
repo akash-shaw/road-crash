@@ -4,6 +4,7 @@
 #include "Run/RunSimulation.h"
 #include "RoadCrashGameMode.generated.h"
 
+class UMachineDefinition;
 class URunBalance;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnRunEvent, const FRunEvent&);
@@ -35,7 +36,15 @@ public:
 	void ChangeLane(int32 Direction);
 
 	const FRunSimulation& GetRun() const { return Run; }
+	/** The rules for the chosen machine. */
 	const URunBalance& GetBalance() const;
+
+	const TArray<TObjectPtr<UMachineDefinition>>& GetMachines() const { return Machines; }
+	/** The chosen machine, or null if the game mode has none. */
+	const UMachineDefinition* GetMachine() const { return Machines.IsValidIndex(Machine) ? Machines[Machine].Get() : nullptr; }
+	int32 GetSkin() const { return Skin; }
+	/** Ends the current run and returns to the menu with this machine. */
+	void ChooseMachine(int32 Index, int32 NewSkin);
 	/** Changes with every new run and every return to the menu. */
 	int32 GetRunNumber() const { return RunNumber; }
 	/** Whether the run that just ended set a new best score. */
@@ -49,6 +58,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Road Crash")
 	TObjectPtr<URunBalance> Balance;
 
+	/** The first one is the machine the game starts with. */
+	UPROPERTY(EditDefaultsOnly, Category = "Road Crash")
+	TArray<TObjectPtr<UMachineDefinition>> Machines;
+
 private:
 	void SetUpRun(ERunMode Mode);
 	void SendEvents();
@@ -56,7 +69,13 @@ private:
 	void OnAppHidden();
 	void ApplyTestOptions();
 
+	/** The balance with the statistics of the chosen machine. */
+	UPROPERTY(Transient)
+	TObjectPtr<URunBalance> MachineBalance;
+
 	FRunSimulation Run;
+	int32 Machine = 0;
+	int32 Skin = 0;
 	ERunState SentState = ERunState::Menu;
 	int32 RunNumber = 0;
 	bool bNewBest = false;

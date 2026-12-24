@@ -68,6 +68,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	const TMap<ETrackItem, TObjectPtr<UStaticMesh>>& GetItemMeshes() const { return ItemMeshes; }
+
 	/** The first road segment to show for a machine at this distance. */
 	static int64 FirstSegment(double Distance, double SegmentLength) { return FMath::FloorToInt64(Distance / SegmentLength) - 1; }
 	/** Where to begin filling when First becomes the first segment and Shown was: only the new ones, or all after a jump. MIN_int64: nothing was shown. */
@@ -94,6 +96,17 @@ public:
 		case ETrackItem::Barrier: return 16;
 		case ETrackItem::Van: return 12;
 		case ETrackItem::Pipes: return 6;
+		default: return 4;
+		}
+	}
+
+	/** How many of them, the nearest, get the full model. The others are drawn as a separate group with the simplest one. */
+	static constexpr int32 NearShown(ETrackItem Item)
+	{
+		switch (Item)
+		{
+		case ETrackItem::Star: return 10;
+		case ETrackItem::Pipes: return 2;
 		default: return 4;
 		}
 	}
@@ -144,6 +157,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Items")
 	TMap<ETrackItem, TObjectPtr<UStaticMesh>> ItemMeshes;
 
+	/** How many colour variants an item has. The material adds the number of the variant to its row of the palette. */
+	UPROPERTY(EditDefaultsOnly, Category = "Items")
+	TMap<ETrackItem, int32> ItemVariants;
+
 	/** Height of the middle of stars and bottles above the road. */
 	UPROPERTY(EditDefaultsOnly, Category = "Items", meta = (Units = "cm"))
 	float CollectibleHeight = 95.f;
@@ -180,7 +197,7 @@ protected:
 	float SkyScale = 600.f;
 
 private:
-	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow);
+	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, bool bVariants = false);
 	UStaticMeshComponent* AddBackdrop(UStaticMesh* Mesh);
 	void OnRunStateChanged(ERunState State);
 	void OnQualityChanged();
@@ -190,6 +207,7 @@ private:
 	void LayDamage();
 	void PlaceDamage(const FVector2D& Position, double Yaw);
 	void ShowItems(bool bChanged);
+	void ShowVariants(ETrackItem Item) const;
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 
@@ -206,7 +224,11 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> DamageInstances;
 
 	UPROPERTY(Transient)
-	TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>> ItemInstances;
+	TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>> NearItems;
+
+	/** Continues where NearItems is full. */
+	UPROPERTY(Transient)
+	TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>> FarItems;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> ShadowInstances;

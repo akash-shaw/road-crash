@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
 #include "Misc/CoreDelegates.h"
+#include "Player/MachineDefinition.h"
 #include "RoadCrash.h"
 #include "Run/RunBalance.h"
 #include "UObject/UObjectArray.h"
@@ -45,6 +46,12 @@ static FAutoConsoleCommandWithWorldAndArgs FlowCommand(TEXT("RoadCrash.Do"), TEX
 		else if (Args[0] == TEXT("Left")) { GameMode->ChangeLane(-1); }
 		else if (Args[0] == TEXT("Right")) { GameMode->ChangeLane(1); }
 	}));
+static FAutoConsoleCommandWithWorldAndArgs MachineCommand(TEXT("RoadCrash.Machine"), TEXT("Chooses a machine and a skin: RoadCrash.Machine 0|1|2 [skin]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ARoadCrashGameMode* GameMode = FindGameMode(World);
+		if (GameMode && Args.Num() > 0) { GameMode->ChooseMachine(FCString::Atoi(*Args[0]), Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 0); }
+	}));
 #endif
 
 ARoadCrashGameMode::ARoadCrashGameMode()
@@ -54,7 +61,23 @@ ARoadCrashGameMode::ARoadCrashGameMode()
 
 const URunBalance& ARoadCrashGameMode::GetBalance() const
 {
-	return Balance ? *Balance : *GetDefault<URunBalance>();
+	return MachineBalance ? *MachineBalance : Balance ? *Balance : *GetDefault<URunBalance>();
+}
+
+void ARoadCrashGameMode::ChooseMachine(int32 Index, int32 NewSkin)
+{
+	if (!Machines.IsValidIndex(Index) || !Machines[Index])
+	{
+		return;
+	}
+	Machine = Index;
+	Skin = NewSkin;
+	const ERunMode Mode = Run.GetMode();
+	const URunBalance& Base = Balance ? *Balance : *GetDefault<URunBalance>();
+	MachineBalance = Machines[Index]->MakeBalance(Base, this);
+	// At once, because the run still points at the balance it was started with.
+	SetUpRun(Mode);
+	SendState();
 }
 
 void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -63,6 +86,10 @@ void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options
 
 	UE_LOG(LogRoadCrash, Log, TEXT("%s started on %s"), *GetClass()->GetName(), *MapName);
 	// Before any other actor begins play, so that they can all read a valid run.
+	if (const UMachineDefinition* First = GetMachine())
+	{
+		MachineBalance = First->MakeBalance(GetBalance(), this);
+	}
 	SetUpRun(ERunMode::Level);
 }
 

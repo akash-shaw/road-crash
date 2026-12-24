@@ -8,6 +8,7 @@
 #include "Game/RoadCrashSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Player/MachineDefinition.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RoadView)
@@ -30,7 +31,7 @@ ARoadView::ARoadView()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
-UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow)
+UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, bool bVariants)
 {
 	UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(this);
 	Component->SetStaticMesh(Mesh);
@@ -40,6 +41,10 @@ UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 
 	Component->SetCanEverAffectNavigation(false);
 	Component->SetCastShadow(bShadow);
 	Component->SetupAttachment(RootComponent);
+	if (bVariants)
+	{
+		Component->SetNumCustomDataFloats(1);
+	}
 	TArray<FTransform> Start;
 	Start.Init(HiddenAt(0.0), Count);
 	Component->AddInstances(Start, false);
@@ -90,7 +95,12 @@ void ARoadView::BeginPlay()
 	}
 	for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : ItemMeshes)
 	{
-		ItemInstances.Add(Pair.Key, AddInstances(Pair.Value, MaxShown(Pair.Key), Pair.Key != ETrackItem::Pothole));
+		const bool bVariants = ItemVariants.Contains(Pair.Key);
+		NearItems.Add(Pair.Key, AddInstances(Pair.Value, NearShown(Pair.Key), Pair.Key != ETrackItem::Pothole, bVariants));
+		if (MaxShown(Pair.Key) > NearShown(Pair.Key))
+		{
+			FarItems.Add(Pair.Key, AddInstances(Pair.Value, MaxShown(Pair.Key) - NearShown(Pair.Key), false, bVariants));
+		}
 	}
 	if (ShadowMesh)
 	{
@@ -146,6 +156,15 @@ void ARoadView::OnQualityChanged()
 	{
 		// All instances are drawn again for shadows, however far away they are. Only High can afford that beside the road.
 		Component->SetCastShadow(Quality >= 2);
+	}
+	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : NearItems)
+	{
+		Pair.Value->SetForcedLodModel(Settings ? Settings->GetMeshLod() + 1 : 1);   // 0 would let the engine choose
+	}
+	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : FarItems)
+	{
+		Pair.Value->SetForcedLodModel(Pair.Value->GetStaticMesh()->GetNumLODs());
+		Pair.Value->SetCastShadow(Quality >= 2 && Pair.Key != ETrackItem::Pothole);
 	}
 	ShownFirst = MIN_int64;
 }
@@ -291,8 +310,10 @@ void ARoadView::PlaceDamage(const FVector2D& Position, double Yaw)
 	// Half of the pieces are turned around, and heights differ slightly, which also stops overlapping pieces flickering.
 	const double Turned = (Round * 5 + Kind * 3) % 2 == 0 ? 0.0 : 180.0;
 	const double Height = 0.35 * (NextDamage % 3);
+	const UMachineDefinition* Machine = GameMode->GetMachine();
+	const FVector Size(1.0, Machine ? Machine->TrackWidth : 1.0, 1.0);
 	DamageInstances[Kind]->UpdateInstanceTransform(Round % PiecesOfEachDamageMesh,
-		FTransform(FRotator(0.0, Yaw + Turned, 0.0), FVector(Position.X, Position.Y, Height)), false, false, true);
+		FTransform(FRotator(0.0, Yaw + Turned, 0.0), FVector(Position.X, Position.Y, Height), Size), false, false, true);
 	NextDamage = (NextDamage + 1) % (Kinds * PiecesOfEachDamageMesh * 2);
 }
 
@@ -304,14 +325,16 @@ void ARoadView::ShowItems(bool bChanged)
 	const double Time = GetWorld()->GetTimeSeconds();
 	const double End = RoadEnd(Run.GetDistance(), SegmentLength, NumSegments);
 
-	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : ItemInstances)
+	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : NearItems)
 	{
 		const bool bObstacle = IsObstacle(Pair.Key);
 		if (bObstacle && !bChanged)
 		{
 			continue;
 		}
-		const int32 Count = Pair.Value->GetInstanceCount();
+		const TObjectPtr<UInstancedStaticMeshComponent>* Far = FarItems.Find(Pair.Key);
+		const int32 Near = Pair.Value->GetInstanceCount();
+		const int32 Count = Near + (Far ? (*Far)->GetInstanceCount() : 0);
 		Scratch.Reset();
 		for (const FTrackItem& Item : Items)
 		{
@@ -336,7 +359,17 @@ void ARoadView::ShowItems(bool bChanged)
 		{
 			Scratch.Add(HiddenAt(Run.GetDistance()));
 		}
-		Pair.Value->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
+		// Rows are in order of distance, so the nearest things come first, give or take one line of stars.
+		const TArrayView<const FTransform> Placed(Scratch);
+		Pair.Value->BatchUpdateInstancesTransforms(0, Placed.Left(Near), false, false, true);
+		if (Far)
+		{
+			(*Far)->BatchUpdateInstancesTransforms(0, Placed.RightChop(Near), false, false, true);
+		}
+		if (bChanged && ItemVariants.Contains(Pair.Key))
+		{
+			ShowVariants(Pair.Key);
+		}
 	}
 
 	if (!bBlobShadows || !ShadowInstances)
@@ -366,4 +399,28 @@ void ARoadView::ShowItems(bool bChanged)
 	}
 	ShownShadows = Used;
 	ShadowInstances->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
+}
+
+void ARoadView::ShowVariants(ETrackItem Item) const
+{
+	// The same order as in ShowItems. The variant comes from the item's number, so it never changes while it is in view.
+	const FRunSimulation& Run = GameMode->GetRun();
+	const double End = RoadEnd(Run.GetDistance(), SegmentLength, NumSegments);
+	const int32 Near = NearShown(Item);
+	int32 Index = 0;
+	for (const FTrackItem& Shown : Run.GetTrack().GetItems())
+	{
+		if (Shown.Type != Item || Shown.Distance >= End || Index >= MaxShown(Item))
+		{
+			continue;
+		}
+		const float Variant = static_cast<float>(GetTypeHash(Shown.Id * 7919) % FMath::Max(1, ItemVariants[Item]));
+		UInstancedStaticMeshComponent& Component = *(Index < Near ? NearItems : FarItems)[Item];
+		const int32 Place = Index < Near ? Index : Index - Near;
+		if (Component.PerInstanceSMCustomData[Place] != Variant)
+		{
+			Component.SetCustomDataValue(Place, 0, Variant, false);
+		}
+		++Index;
+	}
 }

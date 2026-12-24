@@ -4,6 +4,7 @@
 #include "Run/RunTypes.h"
 #include "RunFeedback.generated.h"
 
+class ADrillMachine;
 class ARoadCrashGameMode;
 class UAudioComponent;
 class UExponentialHeightFogComponent;
@@ -43,9 +44,14 @@ struct FBitKind
 UENUM()
 enum class EBit : uint8
 {
+	/** Asphalt, gravel and earth. */
 	RubbleA,
 	RubbleB,
+	RubbleC,
+	/** A large flat piece of the road. */
+	Slab,
 	Dust,
+	Smoke,
 	Drop,
 	Spark,
 	Count UMETA(Hidden)
@@ -84,7 +90,17 @@ protected:
 	FBitKind RubbleB;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits")
+	FBitKind RubbleC;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Bits")
+	FBitKind Slab;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Bits")
 	FBitKind Dust;
+
+	/** Rises from a machine that has broken down. */
+	UPROPERTY(EditDefaultsOnly, Category = "Bits")
+	FBitKind Smoke;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits")
 	FBitKind Drop;
@@ -93,7 +109,11 @@ protected:
 	FBitKind Spark;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (ClampMin = 0))
-	float RubblePerSecond = 34.f;
+	float RubblePerStrike = 3.4f;
+
+	/** Chance that a stroke of a drill also throws up a slab. */
+	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (ClampMin = 0, ClampMax = 1))
+	float SlabChance = 0.3f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (ClampMin = 0))
 	float DustPerSecond = 34.f;
@@ -101,10 +121,6 @@ protected:
 	/** Part of the bits shown on Low, Medium and High. */
 	UPROPERTY(EditDefaultsOnly, Category = "Bits")
 	FVector BitDensity = FVector(0.45, 0.8, 1.0);
-
-	/** Where the two drills meet the road, seen from the middle of the machine. The second is mirrored. */
-	UPROPERTY(EditDefaultsOnly, Category = "Bits")
-	FVector DrillTip = FVector(110.f, 68.f, 5.f);
 
 	// Air. The same on every quality preset, because it decides how far the player can see.
 
@@ -180,7 +196,12 @@ private:
 	const FBitKind& GetKind(EBit Bit) const;
 	void Throw(EBit Bit, const FVector& From, const FVector& Velocity, float Size = 1.f);
 	void Burst(EBit Bit, int32 Count, const FVector& From, float Speed, float Up);
+	void Ring(EBit Bit, int32 Count, const FVector& From, float Speed);
+	/** Finds the machine, which appears after this actor. */
+	void FollowMachine();
+	void OnDrillStrike(const FVector& Tip);
 	void ThrowFromDrills(float DeltaSeconds);
+	void Smoulder(float DeltaSeconds);
 	void MoveBits(float DeltaSeconds);
 	void ShowAir();
 	void Play(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f);
@@ -188,6 +209,7 @@ private:
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 	TWeakObjectPtr<URoadCrashSettings> Settings;
+	TWeakObjectPtr<ADrillMachine> Machine;
 	bool bVibrationWasOn = true;
 
 	UPROPERTY(Transient)
@@ -206,6 +228,9 @@ private:
 	float RubbleDue = 0.f;
 	float DustDue = 0.f;
 	float DropsDue = 0.f;
+	float SmokeDue = 0.f;
+	/** Seconds of smoke still to come after breaking down. */
+	float SmokeLeft = 0.f;
 	float Density = 1.f;
 	float ShownDust = -1.f;
 	double LastStarTime = -10.0;

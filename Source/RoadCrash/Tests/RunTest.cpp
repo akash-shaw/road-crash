@@ -6,7 +6,12 @@
 #include "Feedback/RunFeedback.h"
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/DrillMachine.h"
+#include "Player/MachineDefinition.h"
 #include "Player/SwipeDetector.h"
 #include "Road/RoadView.h"
 #include "Run/RunBalance.h"
@@ -28,6 +33,23 @@ namespace
 			checkf(GameModeClass.IsValid(), TEXT("BP_GameMode is missing"));
 		}
 		return GameModeClass->GetDefaultObject<ARoadCrashGameMode>()->GetBalance();
+	}
+
+	const ARoadCrashGameMode& ShippedMode()
+	{
+		Shipped();
+		return *LoadClass<ARoadCrashGameMode>(nullptr, TEXT("/Game/Core/BP_GameMode.BP_GameMode_C"))->GetDefaultObject<ARoadCrashGameMode>();
+	}
+
+	/** The rules of every machine in the game, each with its name. Fairness has to hold for all of them. */
+	TArray<TPair<FString, URunBalance*>> AllBalances()
+	{
+		TArray<TPair<FString, URunBalance*>> All;
+		for (const UMachineDefinition* Machine : ShippedMode().GetMachines())
+		{
+			if (Machine) { All.Emplace(Machine->Name.ToString(), Machine->MakeBalance(Shipped(), GetTransientPackage())); }
+		}
+		return All;
 	}
 
 	FRunSimulation StartedRun(const URunBalance& Balance, ERunMode Mode = ERunMode::Endless, int32 Seed = 1)
@@ -248,19 +270,22 @@ bool FWaterTest::RunTest(const FString&)
 RUN_TEST(FWaterSupplyTest, "Water.SafeRouteHasEnough")
 bool FWaterSupplyTest::RunTest(const FString&)
 {
-	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
 	{
-		FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, Seed);
-		float Lowest = Shipped().MaxWater;
-		for (double Time = 0.0; Time < 240.0; Time += Frame)
+		for (int32 Seed = 1; Seed <= 40; ++Seed)
 		{
-			Run.SteerSafely();
-			Run.Advance(Frame);
-			Lowest = FMath::Min(Lowest, Run.GetWater());
-		}
-		if (Lowest <= 0.f || CountEvents(Run, ERunEvent::WaterCollected) < 10)
-		{
-			AddError(FString::Printf(TEXT("Seed %d: the safe route ran down to %.0f water"), Seed, Lowest));
+			FRunSimulation Run = StartedRun(*Machine.Value, ERunMode::Endless, Seed);
+			float Lowest = Machine.Value->MaxWater;
+			for (double Time = 0.0; Time < 240.0; Time += Frame)
+			{
+				Run.SteerSafely();
+				Run.Advance(Frame);
+				Lowest = FMath::Min(Lowest, Run.GetWater());
+			}
+			if (Lowest <= 0.f || CountEvents(Run, ERunEvent::WaterCollected) < 10)
+			{
+				AddError(FString::Printf(TEXT("%s, seed %d: the safe route ran down to %.0f water"), *Machine.Key, Seed, Lowest));
+			}
 		}
 	}
 	return true;
@@ -318,37 +343,40 @@ bool FDeterministicTest::RunTest(const FString&)
 RUN_TEST(FFairnessTest, "Track.AlwaysASafeRoute")
 bool FFairnessTest::RunTest(const FString&)
 {
-	const URunBalance& Balance = Shipped();
-	for (int32 Seed = 1; Seed <= 300; ++Seed)
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
 	{
-		for (const ERunMode Mode : {ERunMode::Level, ERunMode::Endless})
+		const URunBalance& Balance = *Machine.Value;
+		for (int32 Seed = 1; Seed <= 300; ++Seed)
 		{
-			FTrackGenerator Track;
-			Track.Reset(Balance, Mode, Seed);
-			Track.GenerateTo(500000.0);
-			const TArray<FTrackRow>& Rows = Track.GetRows();
-			FTrackRow Previous{0.0, 0.0, RoadCrash::CentreLane};
-			for (const FTrackRow& Row : Rows)
+			for (const ERunMode Mode : {ERunMode::Level, ERunMode::Endless})
 			{
-				const int32 Changes = FMath::Abs(Row.SafeLane - Previous.SafeLane);
-				const double Room = Row.Start - Previous.End - 2.0 * Balance.MachineHalfLength;
-				const double Speed = Balance.SpeedAt(Mode, Row.Start);
-				if (Room / Speed < Balance.ReactionTime * 0.98 + Changes * Balance.LaneChangeTime)
+				FTrackGenerator Track;
+				Track.Reset(Balance, Mode, Seed);
+				Track.GenerateTo(500000.0);
+				const TArray<FTrackRow>& Rows = Track.GetRows();
+				FTrackRow Previous{0.0, 0.0, RoadCrash::CentreLane};
+				for (const FTrackRow& Row : Rows)
 				{
-					AddError(FString::Printf(TEXT("Seed %d: only %.2f s for %d lane changes at %.0f cm"), Seed, Room / Speed, Changes, Row.Start));
+					const int32 Changes = FMath::Abs(Row.SafeLane - Previous.SafeLane);
+					const double Room = Row.Start - Previous.End - 2.0 * Balance.MachineHalfLength;
+					const double Speed = Balance.SpeedAt(Mode, Row.Start);
+					if (Room / Speed < Balance.ReactionTime * 0.98 + Changes * Balance.LaneChangeTime)
+					{
+						AddError(FString::Printf(TEXT("%s, seed %d: only %.2f s for %d lane changes at %.0f cm"), *Machine.Key, Seed, Room / Speed, Changes, Row.Start));
+					}
+					Previous = Row;
 				}
-				Previous = Row;
-			}
-			// Nothing may reach into the safe lane.
-			int32 RowIndex = 0;
-			for (const FTrackItem& Item : Track.GetItems())
-			{
-				if (!IsObstacle(Item.Type)) { continue; }
-				while (RowIndex < Rows.Num() - 1 && Rows[RowIndex].End < Item.Distance) { ++RowIndex; }
-				const double Side = FMath::Abs(Item.Offset - Balance.LaneOffset(Rows[RowIndex].SafeLane));
-				if (Side < Balance.GetObstacle(Item.Type).HalfWidth + Balance.MachineHalfWidth)
+				// Nothing may reach into the safe lane.
+				int32 RowIndex = 0;
+				for (const FTrackItem& Item : Track.GetItems())
 				{
-					AddError(FString::Printf(TEXT("Seed %d: the safe lane is blocked at %.0f cm"), Seed, Item.Distance));
+					if (!IsObstacle(Item.Type)) { continue; }
+					while (RowIndex < Rows.Num() - 1 && Rows[RowIndex].End < Item.Distance) { ++RowIndex; }
+					const double Side = FMath::Abs(Item.Offset - Balance.LaneOffset(Rows[RowIndex].SafeLane));
+					if (Side < Balance.GetObstacle(Item.Type).HalfWidth + Balance.MachineHalfWidth)
+					{
+						AddError(FString::Printf(TEXT("%s, seed %d: the safe lane is blocked at %.0f cm"), *Machine.Key, Seed, Item.Distance));
+					}
 				}
 			}
 		}
@@ -361,33 +389,36 @@ bool FPlayableTest::RunTest(const FString&)
 {
 	// Plays by the real rules, as someone who sees a row only after passing the one before, and needs most of the
 	// promised reaction time to move. If the track were unfair at any speed, this player would be hit.
-	const URunBalance& Balance = Shipped();
-	for (int32 Seed = 1; Seed <= 60; ++Seed)
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
 	{
-		FRunSimulation Run = StartedRun(Balance, ERunMode::Endless, Seed);
-		double RowStart = -1.0;
-		double Waited = 0.0;
-		for (double Time = 0.0; Time < 240.0; Time += Frame)
+		const URunBalance& Balance = *Machine.Value;
+		for (int32 Seed = 1; Seed <= 60; ++Seed)
 		{
-			for (const FTrackRow& Row : Run.GetTrack().GetRows())
+			FRunSimulation Run = StartedRun(Balance, ERunMode::Endless, Seed);
+			double RowStart = -1.0;
+			double Waited = 0.0;
+			for (double Time = 0.0; Time < 240.0; Time += Frame)
 			{
-				if (Row.End + Balance.MachineHalfLength > Run.GetDistance())
+				for (const FTrackRow& Row : Run.GetTrack().GetRows())
 				{
-					Waited = Row.Start == RowStart ? Waited + Frame : 0.0;
-					RowStart = Row.Start;
-					break;
+					if (Row.End + Balance.MachineHalfLength > Run.GetDistance())
+					{
+						Waited = Row.Start == RowStart ? Waited + Frame : 0.0;
+						RowStart = Row.Start;
+						break;
+					}
 				}
+				if (Waited >= Balance.ReactionTime * 0.9) { Run.SteerSafely(); }
+				Run.Advance(Frame);
 			}
-			if (Waited >= Balance.ReactionTime * 0.9) { Run.SteerSafely(); }
-			Run.Advance(Frame);
-		}
-		if (Run.GetHealth() < Balance.MaxHealth)
-		{
-			AddError(FString::Printf(TEXT("Seed %d: hit after %d m"), Seed, Run.GetMetres()));
-		}
-		if (Run.GetMetres() < static_cast<int32>(Balance.EndlessRampMetres))
-		{
-			AddError(FString::Printf(TEXT("Seed %d: top speed was never reached"), Seed));
+			if (Run.GetHealth() < Balance.MaxHealth)
+			{
+				AddError(FString::Printf(TEXT("%s, seed %d: hit after %d m"), *Machine.Key, Seed, Run.GetMetres()));
+			}
+			if (Run.GetMetres() < static_cast<int32>(Balance.EndlessRampMetres))
+			{
+				AddError(FString::Printf(TEXT("%s, seed %d: top speed was never reached"), *Machine.Key, Seed));
+			}
 		}
 	}
 	return true;
@@ -399,6 +430,10 @@ bool FSightTest::RunTest(const FString&)
 	const URunBalance& Balance = Shipped();
 	TestTrue(TEXT("Sight at full dust covers reaction and two lane changes at top speed"),
 		Balance.FullDustSight >= Balance.MaxSpeed * (Balance.ReactionTime + 2.0 * Balance.LaneChangeTime));
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
+	{
+		TestTrue(Machine.Key + TEXT(" too"), Machine.Value->FullDustSight >= Machine.Value->MaxSpeed * (Machine.Value->ReactionTime + 2.0 * Machine.Value->LaneChangeTime));
+	}
 	double Last = MAX_dbl;
 	for (float Dust = 0.f; Dust <= 1.f; Dust += 0.1f)
 	{
@@ -500,6 +535,106 @@ bool FSegmentTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Each new segment is filled once"), Refilled, Num + 999);
 	TestTrue(TEXT("A jump back or far ahead fills everything"), ARoadView::FirstToFill(-1, 500, Num) == -1 && ARoadView::FirstToFill(900, 500, Num) == 900);
+	return true;
+}
+
+// Machines
+
+RUN_TEST(FRosterTest, "Machines.Roster")
+bool FRosterTest::RunTest(const FString&)
+{
+	const TArray<TObjectPtr<UMachineDefinition>>& Machines = ShippedMode().GetMachines();
+	TestTrue(TEXT("There are machines to choose from"), Machines.Num() >= 3);
+	TSet<FString> Names;
+	for (const UMachineDefinition* Machine : Machines)
+	{
+		if (!TestNotNull(TEXT("Machine"), Machine)) { return false; }
+		const FString Name = Machine->Name.ToString();
+		Names.Add(Name);
+		TestTrue(Name + TEXT(" has at least two skins"), Machine->Skins.Num() >= 2);
+		const URunBalance& Own = *Machine->MakeBalance(Shipped(), GetTransientPackage());
+		// A better machine in every respect would make the others pointless.
+		const int32 Better = (Own.MaxHealth > Shipped().MaxHealth) + (Own.MaxWater / Own.WaterPerSecond > 1.01f * Shipped().MaxWater / Shipped().WaterPerSecond) + (Own.LaneChangeTime < Shipped().LaneChangeTime);
+		const int32 Worse = (Own.MaxHealth < Shipped().MaxHealth) + (Own.MaxWater / Own.WaterPerSecond < 0.99f * Shipped().MaxWater / Shipped().WaterPerSecond) + (Own.LaneChangeTime > Shipped().LaneChangeTime);
+		TestTrue(Name + TEXT(" has strengths and weaknesses"), (Better > 0) == (Worse > 0));
+		TestTrue(Name + TEXT(" keeps speed, damage and size"), Own.StartSpeed == Shipped().StartSpeed && Own.MaxSpeed == Shipped().MaxSpeed && Own.Van.Damage == Shipped().Van.Damage
+			&& Own.MachineHalfWidth == Shipped().MachineHalfWidth && Own.MachineHalfLength == Shipped().MachineHalfLength);
+	}
+	TestEqual(TEXT("Names are different"), Names.Num(), Machines.Num());
+	const FMachineStats& First = Machines[0]->Stats;
+	TestTrue(TEXT("The first machine plays exactly like the accepted game"), First.Health == 1.f && First.WaterTank == 1.f && First.WaterUse == 1.f && First.LaneChangeTime == 1.f);
+	return true;
+}
+
+RUN_TEST(FBeltTest, "Machines.TracksCloseUp")
+bool FBeltTest::RunTest(const FString&)
+{
+	const FMachineBelt Belt;
+	const double Step = Belt.Length() / 500.0;
+	for (int32 Index = 0; Index < 500; ++Index)
+	{
+		const FTransform Here = Belt.At(Index * Step);
+		const FTransform Next = Belt.At((Index + 1) * Step);
+		const FVector Way = Next.GetLocation() - Here.GetLocation();
+		if (FMath::Abs(Way.Size() - Step) > 0.05 * Step || FVector::DotProduct(Way.GetSafeNormal(), Here.GetRotation().GetForwardVector()) < 0.99)
+		{
+			AddError(FString::Printf(TEXT("The path jumps, or a link does not lie along it, at %.1f cm"), Index * Step));
+		}
+	}
+	TestTrue(TEXT("It repeats"), Belt.At(Belt.Length() + 5.0).Equals(Belt.At(5.0), 0.01) && Belt.At(-5.0).Equals(Belt.At(Belt.Length() - 5.0), 0.01));
+	return true;
+}
+
+RUN_TEST(FShowMachineTest, "Machines.PartsAndSkins")
+bool FShowMachineTest::RunTest(const FString&)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	ADrillMachine* Shown = World->SpawnActor<ADrillMachine>();
+	auto Count = [Shown] { TInlineComponentArray<UStaticMeshComponent*> All(Shown); return All.Num(); };
+	const int32 Empty = Count();
+	TArray<int32> Counts;
+	for (int32 Round = 0; Round < 3; ++Round)
+	{
+		int32 Index = 0;
+		for (const UMachineDefinition* Machine : ShippedMode().GetMachines())
+		{
+			for (int32 Skin = 0; Skin < Machine->Skins.Num(); ++Skin, ++Index)
+			{
+				Shown->ShowMachine(Machine, Skin);
+				const TArray<UStaticMeshComponent*> Pieces = Shown->GetPieces();
+				TestEqual(TEXT("Every part is there"), Pieces.Num(), Machine->Parts.Num() + (Machine->Belt.Link ? 1 : 0));
+				double HalfWidth = 0.0;
+				for (const UStaticMeshComponent* Piece : Pieces)
+				{
+					TestTrue(TEXT("Every part wears the skin"), Piece->GetMaterial(0) == Machine->Skins[Skin].Material);
+					TestTrue(TEXT("No part can collide"), Piece->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+					HalfWidth = FMath::Max(HalfWidth, FMath::Abs(Piece->GetRelativeLocation().Y) + Piece->GetStaticMesh()->GetBoundingBox().GetExtent().Y * Piece->GetRelativeScale3D().Y);
+				}
+				TestTrue(TEXT("Fits into its lane"), HalfWidth > Shipped().MachineHalfWidth && HalfWidth < 0.5 * Shipped().LaneWidth);
+				if (Round == 0) { Counts.Add(Count()); }
+				TestEqual(TEXT("Changing machines leaves nothing behind"), Count(), Counts[Index]);
+			}
+		}
+	}
+	Shown->ShowMachine(nullptr, 0);
+	TestEqual(TEXT("All parts go away"), Count(), Empty);
+	World->DestroyWorld(false);
+	return true;
+}
+
+RUN_TEST(FObstacleSizeTest, "Track.ObstaclesLookLikeTheyCollide")
+bool FObstacleSizeTest::RunTest(const FString&)
+{
+	const UClass* Road = LoadClass<ARoadView>(nullptr, TEXT("/Game/Road/BP_Road.BP_Road_C"));
+	if (!TestNotNull(TEXT("Road"), Road)) { return false; }
+	for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : Road->GetDefaultObject<ARoadView>()->GetItemMeshes())
+	{
+		if (!IsObstacle(Pair.Key)) { continue; }
+		const FObstacleBalance& Rules = Shipped().GetObstacle(Pair.Key);
+		const FVector Half = Pair.Value->GetBoundingBox().GetExtent();
+		TestTrue(Pair.Value->GetName() + TEXT(" is about as wide as its collision"), FMath::Abs(Half.Y - Rules.HalfWidth) < 15.0);
+		TestTrue(Pair.Value->GetName() + TEXT(" is about as long as its collision"), FMath::Abs(Half.X - Rules.HalfLength) < 15.0);
+	}
 	return true;
 }
 

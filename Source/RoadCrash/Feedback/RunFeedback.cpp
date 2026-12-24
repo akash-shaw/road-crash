@@ -9,6 +9,7 @@
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/DrillMachine.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RunFeedback)
@@ -19,11 +20,14 @@ ARunFeedback::ARunFeedback()
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
 	SetRootComponent(Fog);
 
-	RubbleA = {nullptr, 32, 0.75f, 1500.f, 1.f, 1.f};
-	RubbleB = {nullptr, 32, 0.75f, 1500.f, 1.f, 1.f};
-	Dust = {nullptr, 48, 0.6f, -120.f, 0.3f, 1.25f};
+	RubbleA = {nullptr, 28, 0.75f, 1500.f, 1.f, 1.f};
+	RubbleB = {nullptr, 24, 0.7f, 1500.f, 1.f, 1.f};
+	RubbleC = {nullptr, 24, 0.7f, 1500.f, 1.f, 1.f};
+	Slab = {nullptr, 12, 0.85f, 1500.f, 1.f, 1.f};
+	Dust = {nullptr, 40, 0.6f, -120.f, 0.3f, 1.25f};
+	Smoke = {nullptr, 14, 1.3f, -260.f, 0.4f, 1.9f};
 	Drop = {nullptr, 32, 0.6f, 1300.f, 1.f, 1.f};
-	Spark = {nullptr, 24, 0.55f, 500.f, 1.f, 1.f};
+	Spark = {nullptr, 32, 0.55f, 500.f, 1.f, 1.f};
 }
 
 const FBitKind& ARunFeedback::GetKind(EBit Bit) const
@@ -32,7 +36,10 @@ const FBitKind& ARunFeedback::GetKind(EBit Bit) const
 	{
 	case EBit::RubbleA: return RubbleA;
 	case EBit::RubbleB: return RubbleB;
+	case EBit::RubbleC: return RubbleC;
+	case EBit::Slab: return Slab;
 	case EBit::Dust: return Dust;
+	case EBit::Smoke: return Smoke;
 	case EBit::Drop: return Drop;
 	default: return Spark;
 	}
@@ -134,15 +141,17 @@ void ARunFeedback::OnRunStateChanged(ERunState State)
 		}
 	}
 	Vibrate(Haptics::ForState(State));
+	SmokeLeft = 0.f;
 	if (State == ERunState::Failed)
 	{
 		Play(FailedSound);
+		SmokeLeft = 3.f;
 	}
 	else if (State == ERunState::Completed)
 	{
 		Play(CompletedSound);
 		const FRunSimulation& Run = GameMode->GetRun();
-		Burst(EBit::Spark, 24, FVector(Run.GetDistance() + 100.0, Run.GetOffset(), 200.0), 450.f, 500.f);
+		Burst(EBit::Spark, 32, FVector(Run.GetDistance() + 100.0, Run.GetOffset(), 220.0), 500.f, 620.f);
 	}
 	else if (State == ERunState::Menu)
 	{
@@ -165,17 +174,19 @@ void ARunFeedback::OnRunEvent(const FRunEvent& Event)
 		StarsInARow = Now - LastStarTime < 0.6 ? FMath::Min(StarsInARow + 1, 7) : 0;
 		LastStarTime = Now;
 		Play(StarSound, 0.7f, FMath::Pow(2.f, StarsInARow * 2.f / 12.f));
-		Burst(EBit::Spark, 6, At, 260.f, 320.f);
+		Ring(EBit::Spark, 8, At, 300.f);
 		break;
 	case ERunEvent::WaterCollected:
 		Play(WaterSound);
-		Burst(EBit::Drop, 22, At, 330.f, 480.f);
+		Ring(EBit::Drop, 12, At, 360.f);
+		Burst(EBit::Drop, 12, At, 260.f, 520.f);
 		break;
 	case ERunEvent::ObstacleHit:
 		Play(CrashSound);
-		Burst(EBit::RubbleA, 14, At, 520.f, 620.f);
-		Burst(EBit::RubbleB, 14, At, 520.f, 620.f);
-		Burst(EBit::Dust, 14, At, 420.f, 160.f);
+		Burst(EBit::RubbleA, 12, At, 520.f, 620.f);
+		Burst(EBit::RubbleB, 10, At, 560.f, 680.f);
+		Burst(EBit::Slab, 6, At, 420.f, 560.f);
+		Ring(EBit::Dust, 14, At, 380.f);
 		break;
 	case ERunEvent::ObstacleSmashed:
 		Play(CrashSound, 0.5f, 1.2f);
@@ -217,23 +228,72 @@ void ARunFeedback::Burst(EBit Bit, int32 Count, const FVector& From, float Speed
 	}
 }
 
+void ARunFeedback::Ring(EBit Bit, int32 Count, const FVector& From, float Speed)
+{
+	// Evenly around, as seen by the player, which reads as one clean pop even when it is small.
+	const FVector Along(GameMode->GetRun().GetSpeed() * 0.8, 0.0, 0.0);
+	const int32 Shown = FMath::CeilToInt32(Count * Density);
+	const float Start = Random.FRand();
+	for (int32 Index = 0; Index < Shown; ++Index)
+	{
+		const float Angle = UE_TWO_PI * (Index + Start) / Shown;
+		Throw(Bit, From, Along + FVector(0.0, FMath::Cos(Angle), FMath::Sin(Angle) + 0.35f) * Speed);
+	}
+}
+
+void ARunFeedback::FollowMachine()
+{
+	if (!Machine.IsValid())
+	{
+		Machine = Cast<ADrillMachine>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (Machine.IsValid())
+		{
+			Machine->OnDrillStrike.AddUObject(this, &ARunFeedback::OnDrillStrike);
+		}
+	}
+}
+
+void ARunFeedback::OnDrillStrike(const FVector& Tip)
+{
+	const FRunSimulation& Run = GameMode->GetRun();
+	const double Speed = Run.GetSpeed();
+	const double Side = Tip.Y > Run.GetOffset() ? 1.0 : -1.0;
+	RubbleDue += RubblePerStrike * Density;
+	for (; RubbleDue >= 1.f; RubbleDue -= 1.f)
+	{
+		static constexpr EBit Kinds[] = {EBit::RubbleA, EBit::RubbleA, EBit::RubbleB, EBit::RubbleC};
+		Throw(Kinds[Random.RandHelper(UE_ARRAY_COUNT(Kinds))], Tip,
+			FVector(Speed * Random.FRandRange(0.45f, 0.95f), Side * Random.FRandRange(60.f, 340.f), Random.FRandRange(260.f, 560.f)), 0.8f);
+	}
+	if (Random.FRand() < SlabChance * Density)
+	{
+		// Slabs leave to the side and stay low, so they never cover the road ahead.
+		Throw(EBit::Slab, Tip, FVector(Speed * Random.FRandRange(0.4f, 0.65f), Side * Random.FRandRange(180.f, 330.f), Random.FRandRange(300.f, 430.f)), 0.85f);
+	}
+}
+
+void ARunFeedback::Smoulder(float DeltaSeconds)
+{
+	SmokeLeft -= DeltaSeconds;
+	SmokeDue += 9.f * DeltaSeconds;
+	for (; SmokeDue >= 1.f; SmokeDue -= 1.f)
+	{
+		const FRunSimulation& Run = GameMode->GetRun();
+		Throw(EBit::Smoke, FVector(Run.GetDistance() + Random.FRandRange(-60.f, 20.f), Run.GetOffset() + Random.FRandRange(-40.f, 40.f), 120.0),
+			FVector(Random.FRandRange(-60.f, 60.f), Random.FRandRange(-60.f, 60.f), Random.FRandRange(40.f, 110.f)));
+	}
+}
+
 void ARunFeedback::ThrowFromDrills(float DeltaSeconds)
 {
 	const FRunSimulation& Run = GameMode->GetRun();
 	const double Speed = Run.GetSpeed();
-	auto Tip = [this, &Run](bool bRight)
+	const UMachineDefinition* Definition = GameMode->GetMachine();
+	const FVector DrillTip = Definition ? Definition->DrillTip : FVector(110.0, 60.0, 5.0);
+	auto Tip = [&DrillTip, &Run](bool bRight)
 	{
 		return FVector(Run.GetDistance(), Run.GetOffset(), 0.0) + DrillTip * FVector(1.0, bRight ? 1.0 : -1.0, 1.0);
 	};
-
-	RubbleDue += RubblePerSecond * Density * DeltaSeconds;
-	for (; RubbleDue >= 1.f; RubbleDue -= 1.f)
-	{
-		const bool bRight = Random.FRand() < 0.5f;
-		const double Outwards = (bRight ? 1.0 : -1.0) * Random.FRandRange(60.f, 340.f);
-		Throw(Random.FRand() < 0.5f ? EBit::RubbleA : EBit::RubbleB, Tip(bRight),
-			FVector(Speed * Random.FRandRange(0.45f, 0.95f), Outwards, Random.FRandRange(260.f, 560.f)), 0.8f);
-	}
 
 	// Water keeps the dust down. A dry drill makes more of it.
 	const float Dryness = Run.GetDust();
@@ -322,6 +382,7 @@ void ARunFeedback::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
 	ShowAir();
+	FollowMachine();
 	if (Run.GetState() == ERunState::Paused)
 	{
 		return;
@@ -331,6 +392,10 @@ void ARunFeedback::Tick(float DeltaSeconds)
 		ThrowFromDrills(DeltaSeconds);
 		const float SpeedPart = static_cast<float>(Run.GetSpeed() / GameMode->GetBalance().StartSpeed);
 		if (DrillAudio) { DrillAudio->SetPitchMultiplier(FMath::Lerp(0.82f, 1.f, FMath::Clamp(SpeedPart, 0.f, 1.8f))); }
+	}
+	else if (SmokeLeft > 0.f)
+	{
+		Smoulder(DeltaSeconds);
 	}
 	MoveBits(DeltaSeconds);
 }

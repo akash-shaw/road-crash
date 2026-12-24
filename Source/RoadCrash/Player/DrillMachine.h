@@ -1,16 +1,23 @@
 #pragma once
 
 #include "GameFramework/Pawn.h"
+#include "Player/MachineDefinition.h"
 #include "Run/RunTypes.h"
 #include "DrillMachine.generated.h"
 
 class ARoadCrashGameMode;
 class UCameraComponent;
+class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
+
+/** One drill hits the road at this place. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnDrillStrike, const FVector&);
 
 /**
  * The look of the drilling machine, and the camera behind it. It follows the run and decides nothing.
- * The Blueprint chooses the meshes and places them, so new art needs no change here.
+ *
+ * It builds the machine that the game mode has chosen from its definition. All movement is computed here, without
+ * skeletons: every part is rigid. Wheels and tracks stay on the road, and the body swings above them.
  */
 UCLASS(Blueprintable)
 class ROADCRASH_API ADrillMachine : public APawn
@@ -23,35 +30,26 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Replaces the machine. The run does not notice. */
+	void ShowMachine(const UMachineDefinition* NewMachine, int32 NewSkin);
+	const UMachineDefinition* GetMachine() const { return Machine; }
+	/** Everything the machine is made of now, without the broken road around the drills. */
+	TArray<UStaticMeshComponent*> GetPieces() const;
+
+	FOnDrillStrike OnDrillStrike;
+
 protected:
-	/** Moves with the machine; everything that is part of it hangs below. */
+	/** On the road under the machine. Wheels and tracks hang below it. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
+	TObjectPtr<USceneComponent> Ground;
+
+	/** The body, which swings above the wheels. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
 	TObjectPtr<USceneComponent> Chassis;
 
+	/** Broken road around the drills. It moves along with them and jumps at every stroke. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> Body;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> LeftDrill;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> RightDrill;
-
-	/** Its height shows how much water is left. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> Water;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> FrontLeftWheel;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> FrontRightWheel;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> RearLeftWheel;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
-	TObjectPtr<UStaticMeshComponent> RearRightWheel;
+	TObjectPtr<UStaticMeshComponent> Impact;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> Camera;
@@ -95,20 +93,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Camera", meta = (Units = "cm", ClampMin = 0))
 	float HitShake = 14.f;
 
-	// Movement of the parts
+	// Movement
 
-	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (ClampMin = 0))
-	float DrillTurnsPerSecond = 3.f;
-
-	/** How far the drills pound up and down, one after the other. */
-	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 0))
-	float DrillStroke = 9.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (ClampMin = 0))
-	float StrokesPerSecond = 5.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 1))
-	float WheelRadius = 38.f;
+	/**
+	 * How fast wheels and tracks turn, as a part of the real speed. At the real speed a tyre moves on by a whole tread
+	 * block in each frame, and the eye then sees it standing still or turning backwards.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (ClampMin = 0.05, ClampMax = 1))
+	float ShownRolling = 0.28f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "deg", ClampMin = 0))
 	float TurnIntoLane = 16.f;
@@ -116,26 +108,71 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "deg", ClampMin = 0))
 	float LeanInLane = 7.f;
 
+	/** Extra turn of the front wheels. */
+	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "deg", ClampMin = 0))
+	float SteerInLane = 14.f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 0))
 	float Vibration = 0.8f;
 
+	/** The drills are lifted by this much while they do not work. */
+	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 0))
+	float LiftedDrills = 16.f;
+
 private:
+	/** Swings back to zero after a push, like a body on springs. */
+	struct FSpring
+	{
+		float Value = 0.f;
+		float Speed = 0.f;
+		void Move(float DeltaSeconds, float Limit);
+	};
+
 	void OnRunEvent(const FRunEvent& Event);
 	void OnRunStateChanged(ERunState State);
+	void OnQualityChanged();
+	UStaticMeshComponent* AddPart(UStaticMeshComponent* Part, UStaticMesh* Mesh, USceneComponent* Parent, UMaterialInterface* Material);
 	void MoveParts(float DeltaSeconds);
+	void MoveBody(float DeltaSeconds);
+	void MoveBelt();
+	void ShowFlash();
 	void MoveCamera(float DeltaSeconds);
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
-	FVector LeftDrillHome = FVector::ZeroVector;
-	FVector RightDrillHome = FVector::ZeroVector;
-	FVector WaterScale = FVector::OneVector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<const UMachineDefinition> Machine;
+
+	/** In the order of the definition's parts. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Pieces;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> Belt;
+
+	TArray<FTransform> Links;
+	int32 Skin = 0;
 	double Clock = 0.0;
-	float WheelAngle = 0.f;
+	/** Distance shown by wheels and tracks. */
+	double Rolled = 0.0;
+	double DrillAngle = 0.0;
+	/** Counts strokes; each drill strikes once in every whole number. */
+	double Strokes = 0.0;
+	/** 0 stands still, 1 works at full power. */
+	float Power = 0.f;
 	float Turn = 0.f;
+	FSpring Pitch;
+	FSpring Heave;
+	/** 0 is intact, 1 has collapsed after losing all health. */
+	float Broken = 0.f;
+	float NextHop = 0.f;
+	int32 HopsLeft = 0;
+	float StrikePulse = 0.f;
 	float CameraSide = 0.f;
 	/** 0 is the menu view, 1 the view during a run. */
 	float CameraBlend = 0.f;
-	float Impact = 0.f;
+	/** 1 at a hit, then falls. Shakes the camera. */
+	float HitPulse = 0.f;
 	float ShownFlash = 0.f;
 	int32 ShownRun = -1;
 };
