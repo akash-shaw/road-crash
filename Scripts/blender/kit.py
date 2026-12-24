@@ -17,7 +17,7 @@ from mathutils.bvhtree import BVHTree
 # Palette, sRGB
 YELLOW, ORANGE, CHARCOAL = "#FFB81C", "#F2711C", "#2F3542"
 TEAL, CREAM = "#18B5A6", "#FFF4DC"
-ASPHALT, LINE = "#5B6172", "#FFF6E0"
+ASPHALT, LINE = "#646C84", "#FFF8E8"
 SOIL, SOIL_LIGHT = "#5A3B28", "#8A5C3B"
 GRASS_A, GRASS_B = "#7CC644", "#5FAE3A"
 TRUNK, ROCK = "#8B5A3C", "#A9B0BD"
@@ -347,21 +347,12 @@ class Kit:
                 nz = normals[lp].z
                 s *= 1 + top * nz if nz > 0 else 1 + top * 1.6 * nz
                 s *= 1 - grade * (1 - smoothstep(0, .75, (lp.vert.co.z - z0) / max(z1 - z0, 1e-6)))
-                # shadows stay saturated: warm colours turn redder, cold ones bluer
-                warm = max(0, base.x - base.z)
-                c3 = (base.x * s ** (1 - .2 * warm), base.y * s ** (1.06 + .3 * warm), base.z * s ** .95)
-                lp[self.col] = (*[min(1, max(0, q)) for q in c3], 1)
+                lp[self.col] = (*self.shade(base, s, f), 1)
 
         me = bpy.data.meshes.new(self.name)
         order = [normals[lp][:] for f in bm.faces for lp in f.loops]
         cols = [lp[self.col][:] for f in bm.faces for lp in f.loops]
-        uv = bm.loops.layers.uv.new("UVMap")
-        for f in bm.faces:
-            n = f.normal
-            ax = max(range(3), key=lambda i: abs(n[i]) + (.15 if i == 2 else 0))
-            for lp in f.loops:
-                p = lp.vert.co
-                lp[uv].uv = ((p.x, p.y), (p.x, p.z), (p.y, p.z))[2 - ax]
+        self.unwrap(bm, bm.loops.layers.uv.new("UVMap"))
         bm.loops.layers.float_color.remove(bm.loops.layers.float_color["base"])
         bm.faces.layers.int.remove(bm.faces.layers.int["glow"])
         bm.to_mesh(me)
@@ -371,10 +362,30 @@ class Kit:
         me.color_attributes.active_color = a
         me.color_attributes.render_color_index = 0
         me.normals_split_custom_set(order)
-        me.materials.append(stylized())
+        me.materials.append(self.material())
         ob = bpy.data.objects.new(self.name, me)
         (collection or bpy.context.scene.collection).objects.link(ob)
         return ob
+
+
+    # ---- what a PaletteKit does differently ------------------------------
+    def shade(self, base, s, face):
+        """Shadows stay saturated: warm colours turn redder, cold ones bluer."""
+        warm = max(0, base.x - base.z)
+        c = (base.x * s ** (1 - .2 * warm), base.y * s ** (1.06 + .3 * warm), base.z * s ** .95)
+        return [min(1, max(0, q)) for q in c]
+
+    def unwrap(self, bm, uv):
+        """A box projection of 1 m, for the shared surface texture."""
+        for f in bm.faces:
+            n = f.normal
+            ax = max(range(3), key=lambda i: abs(n[i]) + (.15 if i == 2 else 0))
+            for lp in f.loops:
+                p = lp.vert.co
+                lp[uv].uv = ((p.x, p.y), (p.x, p.z), (p.y, p.z))[2 - ax]
+
+    def material(self):
+        return stylized()
 
 
 def stylized():

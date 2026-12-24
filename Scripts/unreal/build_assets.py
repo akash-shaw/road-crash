@@ -1,11 +1,12 @@
-"""Builds the vertical slice's Unreal assets from SourceArt/ and Saved/Export/. Run it inside the Unreal Editor:
+"""Builds the game's Unreal assets from SourceArt/ and Saved/Export/. Run it inside the Unreal Editor:
 
   import sys; sys.path.insert(0, unreal.Paths.project_dir() + "Scripts/unreal")
-  import build_slice_assets as b; b.run("meshes")      # then "textures", "materials", "sounds", "blueprints", "map"
+  import build_assets as b; b.run("palette", "materials", "meshes", "machines")      # also "textures", "screen_dust", "sounds", "blueprints", "map"
 
 Each step can run again. It replaces what it made before, so hand edits to these assets are lost: change the values here,
 or stop using the step. Make the .fbx files first with Scripts/blender/run_group.py.
 """
+import ast
 import math
 import os
 
@@ -17,18 +18,38 @@ library = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 
 MESHES = {   # mesh name: (folder, material)
-    **{f"SM_Drill_{n}": ("/Game/Vehicles/Drill", "MI_Machine") for n in ("Body", "Wheel", "Auger", "Tank")},
+    **{f"SM_Badger_{n}": ("/Game/Vehicles/Badger", "MI_Badger") for n in ("Body", "Wheel", "Auger", "Water")},
+    **{f"SM_Jackrabbit_{n}": ("/Game/Vehicles/Jackrabbit", "MI_Jackrabbit") for n in ("Body", "Wheel", "Hammer", "Water")},
+    **{f"SM_Mammoth_{n}": ("/Game/Vehicles/Mammoth", "MI_Mammoth") for n in ("Body", "Drum", "Link", "Water")},
     "SM_Road_Segment": ("/Game/Road", "MI_Road"),
     **{f"SM_Road_Damage_{n}": ("/Game/Road", "MI_Prop") for n in "ABCD"},
+    "SM_Road_Impact": ("/Game/Road", "MI_Prop"),
     "SM_Finish_Arch": ("/Game/Road", "MI_Prop"),
-    **{f"SM_Obs_{n}": ("/Game/Obstacles", "MI_Prop") for n in ("Pothole", "Barrier", "Pipes", "Van")},
-    **{n: ("/Game/Collectibles", "MI_Collectible") for n in ("SM_Star", "SM_Bottle")},
-    **{f"SM_FX_{n}": ("/Game/VFX", "MI_Prop") for n in ("Rubble_A", "Rubble_B", "Drop", "Spark")},
+    **{f"SM_Obs_{n}": ("/Game/Obstacles", "MI_" + n) for n in ("Pothole", "Barrier", "Pipes", "Van")},
+    **{f"SM_{n}": ("/Game/Collectibles", "MI_" + n) for n in ("Star", "Bottle", "Crown", "Toolbox")},
+    **{f"SM_FX_{n}": ("/Game/VFX", "MI_Prop") for n in ("Rubble_A", "Rubble_B", "Rubble_C", "Rubble_D", "Smoke", "Drop")},
+    "SM_FX_Spark": ("/Game/VFX", "MI_Spark"),
     "SM_FX_Puff": ("/Game/VFX", "MI_Dust"),
     "SM_Ground_Segment": ("/Game/Environments/Countryside", "MI_Ground"),
     **{f"SM_Env_{n}": ("/Game/Environments/Countryside", "MI_Prop") for n in (
         "Tree_Round", "Tree_Tall", "Bush", "Rock", "Fence", "Sign", "HayBale", "Barn", "Windmill", "Hills")},
     "SM_Env_Cloud": ("/Game/Environments/Countryside", "MI_Cloud"),
+}
+PALETTE = {  # instances of M_Palette: (folder, row in Scripts/blender/palette.py)
+    "MI_Badger": ("/Game/Vehicles/Badger", 0), "MI_Badger_Polar": ("/Game/Vehicles/Badger", 1), "MI_Badger_NightShift": ("/Game/Vehicles/Badger", 2),
+    "MI_Jackrabbit": ("/Game/Vehicles/Jackrabbit", 3), "MI_Jackrabbit_Bubblegum": ("/Game/Vehicles/Jackrabbit", 4),
+    "MI_Mammoth": ("/Game/Vehicles/Mammoth", 6), "MI_Mammoth_Jungle": ("/Game/Vehicles/Mammoth", 7),
+    "MI_Van": ("/Game/Obstacles", 10), "MI_Barrier": ("/Game/Obstacles", 13), "MI_Pothole": ("/Game/Obstacles", 13), "MI_Pipes": ("/Game/Obstacles", 14),
+    "MI_Star": ("/Game/Collectibles", 18), "MI_Bottle": ("/Game/Collectibles", 19), "MI_Crown": ("/Game/Collectibles", 20), "MI_Toolbox": ("/Game/Collectibles", 21),
+}
+SIMPLER = {name: (.45, .18) if name.startswith("SM_Obs") else (.45,)      # triangles kept in each LOD. Low uses LOD 1; things far down the road use the last one
+           for name in MESHES if name.startswith(("SM_Badger", "SM_Jackrabbit", "SM_Mammoth", "SM_Obs", "SM_Star"))}
+MACHINES = {  # provisional numbers; see Docs/GAME_DESIGN.md. parts come from Scripts/blender/machines.py
+    "Badger": dict(stats={}, skins={"Sunflower": "MI_Badger", "Polar": "MI_Badger_Polar", "Night Shift": "MI_Badger_NightShift"}),
+    "Jackrabbit": dict(stats=dict(health=.75, water_tank=.8, water_use=.9, lane_change_time=.8), skins={"Mint": "MI_Jackrabbit", "Bubblegum": "MI_Jackrabbit_Bubblegum"},
+                       wheel_radius=48, drill_tip=(106, 34, 5), track_width=.8, strokes_per_second=7, stroke=14, liveliness=1.35),
+    "Mammoth": dict(stats=dict(health=1.5, water_tank=1.3, water_use=1.2, lane_change_time=1.25), skins={"Amethyst": "MI_Mammoth", "Jungle": "MI_Mammoth_Jungle"},
+                    drill_tip=(112, 55, 5), track_width=1.05, turns_per_second=1.6, strokes_per_second=6, stroke=0, liveliness=.55),
 }
 SKY_HORIZON = (.36, .68, .95)   # equals the clear air colour of ARunFeedback, so the hills melt into the sky
 SKY_TOP = (.03, .22, .78)
@@ -67,7 +88,9 @@ def import_files(files, folder, options=None):
             raise RuntimeError(f"Import failed: {task.filename}")
 
 
-def meshes():
+def meshes(*prefixes):
+    """All meshes, or those whose names start with one of the prefixes."""
+    chosen = {n: v for n, v in MESHES.items() if not prefixes or n.startswith(prefixes)}
     options = unreal.FbxImportUI()
     options.import_mesh, options.import_as_skeletal = True, False
     options.import_materials = options.import_textures = options.import_animations = False
@@ -79,15 +102,38 @@ def meshes():
     data.build_nanite = False
     data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
     data.vertex_color_import_option = unreal.VertexColorImportOption.REPLACE
-    for folder in {f for f, _ in MESHES.values()}:
-        import_files([os.path.join(ROOT, "Saved", "Export", n + ".fbx") for n, (f, _) in MESHES.items() if f == folder], folder, options)
-    for name in MESHES:
+    for folder in {f for f, _ in chosen.values()}:
+        import_files([os.path.join(ROOT, "Saved", "Export", n + ".fbx") for n, (f, _) in chosen.items() if f == folder], folder, options)
+    for name in chosen:
         m = mesh(name)
         box = m.get_bounding_box()
         size = box.max.subtract(box.min)
         print(f"MESH {name}: {size.x:.0f} x {size.y:.0f} x {size.z:.0f} cm, from ({box.min.x:.0f}, {box.min.y:.0f}, {box.min.z:.0f}), "
               f"{m.get_num_triangles(0)} triangles, {len(m.static_materials)} materials")
+        m.set_material(0, load(material_path(MESHES[name][1])))
+        if name in SIMPLER:
+            options = unreal.EditorScriptingMeshReductionOptions()
+            options.set_editor_property("auto_compute_lod_screen_size", False)
+            options.set_editor_property("reduction_settings", [unreal.EditorScriptingMeshReductionSettings(1, 1)]
+                                        + [unreal.EditorScriptingMeshReductionSettings(kept, .001 / (n + 1)) for n, kept in enumerate(SIMPLER[name])])
+            if unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lods(m, options) != 1 + len(SIMPLER[name]):
+                raise RuntimeError(f"Missing LODs for {name}")
+            print(f"LOD {name}: {[m.get_num_triangles(n + 1) for n in range(len(SIMPLER[name]))]} triangles")
         save(m)
+
+
+def material_path(name):
+    return f"{PALETTE[name][0] if name in PALETTE else '/Game/Materials'}/{name}"
+
+
+def palette():
+    import_files([os.path.join(ROOT, "SourceArt", "Materials", "T_Palette.png")], "/Game/Materials")
+    texture = load("/Game/Materials/T_Palette")
+    # Every pixel is one paint. Compression, filtering or mipmaps would mix neighbours.
+    for key, value in dict(srgb=False, compression_settings=unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS,
+                           filter=unreal.TextureFilter.TF_NEAREST, never_stream=True, address_x=unreal.TextureAddress.TA_CLAMP, address_y=unreal.TextureAddress.TA_CLAMP).items():
+        texture.set_editor_property(key, value)
+    save(texture)
 
 
 def textures():
@@ -149,8 +195,8 @@ class Graph:
 
 
 def instance(name, parent, scalars=None, switches=None):
-    path = f"/Game/Materials/{name}"
-    mi = library.load_asset(path) if library.does_asset_exist(path) else tools.create_asset(name, "/Game/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    path = material_path(name)
+    mi = library.load_asset(path) if library.does_asset_exist(path) else tools.create_asset(name, path.rsplit("/", 1)[0], unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, parent)
     mel.clear_all_material_instance_parameters(mi)
     for key, value in (scalars or {}).items():
@@ -185,6 +231,38 @@ def master():
     g.out(glow, "EMISSIVE_COLOR")
     g.out(g.scalar("Roughness", .8), "ROUGHNESS")
     g.out(g.scalar("Specular", .25), "SPECULAR")
+    return g.finish()
+
+
+def palette_master():
+    """Paint from one row of the palette, times the shading in the vertex colours. Slots are along U, see palette.py."""
+    g = Graph("/Game/Materials/M_Palette")
+    g.material.set_editor_property("used_with_instanced_static_meshes", True)
+    rows = 32
+    # Items with colour variants add the number of their variant to the row.
+    row = g.node("Add", {"A": g.scalar("Row", 0), "B": g.node("VertexInterpolator", {"VS": g.node("PerInstanceCustomData", data_index=0, const_default_value=0)})})
+    v = g.node("Divide", {"A": g.node("Add", {"A": row}, const_b=.5)}, const_b=rows)
+    u = g.node("ComponentMask", {"": g.node("TextureCoordinate")}, r=True, g=False, b=False, a=False)
+
+    def look(offset):
+        at = g.node("AppendVector", {"A": g.node("Add", {"A": u}, const_b=offset) if offset else u, "B": v})
+        return g.node("TextureSampleParameter2D", {"UVs": at}, parameter_name="Palette", texture=load("/Game/Materials/T_Palette"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    paint, surface = look(0), look(.5)
+    shaded = g.node("Multiply", {"A": g.node("Multiply", {"A": paint, "B": g.node("VertexColor")}), "B": g.number(1.11)})     # the meshes keep 10% in reserve for light edges
+    base = g.node("Power", {"Base": g.node("Saturate", {"": shaded})}, const_exponent=2.2)
+    # A soft light along the outline lifts the object off the road. Low goes without it.
+    fresnel = g.node("Fresnel", exponent=3.5, base_reflect_fraction=0)
+    rim = g.node("Multiply", {"A": g.node("Multiply", {"A": fresnel, "B": g.scalar("Rim", .22)}), "B": g.color("RimColor", (.62, .82, 1.0))})
+    rim = g.node("QualitySwitch", {"Default": rim, "Low": g.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 1))})
+    flash = g.node("ScalarParameter", parameter_name="Flash", default_value=0, use_custom_primitive_data=True, primitive_data_index=0)
+    # A hit lights the machine up in its own colours, so its shape stays readable.
+    hit = g.node("Multiply", {"A": flash, "B": g.node("Add", {"A": base}, const_b=.22)})
+    glow = g.node("Multiply", {"A": g.node("Multiply", {"A": base, "B": (surface, "B")}), "B": g.scalar("GlowStrength", 1)})
+    g.out(base, "BASE_COLOR")
+    g.out(g.node("Add", {"A": g.node("Add", {"A": glow, "B": rim}), "B": hit}), "EMISSIVE_COLOR")
+    g.out((surface, "R"), "ROUGHNESS")
+    g.out((surface, "G"), "METALLIC")
+    g.out(g.scalar("Specular", .45), "SPECULAR")
     return g.finish()
 
 
@@ -242,19 +320,16 @@ def materials():
     parent = master()
     detail = {"SurfaceDetail": True}
     instance("MI_Prop", parent)
-    instance("MI_Machine", parent, {"Roughness": .5, "Specular": .4})
-    instance("MI_Collectible", parent, {"Roughness": .45, "Specular": .4, "Glow": .3})
+    instance("MI_Spark", parent, {"Roughness": .4, "Specular": .4, "Glow": .8})
     instance("MI_Cloud", parent, {"Glow": .5, "Specular": 0})
     instance("MI_Dust", parent, {"Glow": .55, "Specular": 0, "Roughness": 1})
-    instance("MI_Road", parent, {"DetailTiling": .4, "DetailStrength": 1.0, "PatchStrength": .35, "Roughness": .85, "Specular": .15}, detail)
+    instance("MI_Road", parent, {"DetailTiling": .4, "DetailStrength": .75, "PatchStrength": .22, "Roughness": .85, "Specular": .15}, detail)
     instance("MI_Ground", parent, {"DetailTiling": .22, "DetailStrength": 1.1, "PatchTiling": .037, "PatchStrength": .8, "Specular": .1}, {**detail, "Grass": True})
     blob = shadow()
     sky()
-    screen_dust()
-    for name, (_, material) in MESHES.items():
-        m = mesh(name)
-        m.set_material(0, load(f"/Game/Materials/{material}"))
-        save(m)
+    painted = palette_master()
+    for name, (_, row) in PALETTE.items():
+        instance(name, painted, {"Row": row})
     if not library.does_asset_exist("/Game/VFX/SM_FX_Shadow"):
         library.duplicate_asset("/Engine/BasicShapes/Plane", "/Game/VFX/SM_FX_Shadow")
     plane = load("/Game/VFX/SM_FX_Shadow")
@@ -315,24 +390,88 @@ def ground_heights(step=2.5, half_width=60):
     return [100 * space["ground_height"](row * step, -(column * step - half_width)) for row in range(int(30 / step)) for column in range(columns)]
 
 
+def plan():
+    """The lists of parts in machines.py, which cannot be imported here because it needs Blender."""
+    with open(os.path.join(ROOT, "Scripts", "blender", "machines.py")) as f:
+        tree = ast.parse(f.read())
+    names = ("BADGER", "JACKRABBIT", "MAMMOTH", "BELT")
+    found = [n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id in names]
+    space = {}
+    exec(compile(ast.Module(found, []), "machines.py", "exec"), {"dict": dict}, space)
+    return space
+
+
+def machines():
+    layout = plan()
+    made = []
+    for name, spec in MACHINES.items():
+        path = f"/Game/Vehicles/{name}/DA_Machine_{name}"
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.MachineDefinition)
+        asset = library.load_asset(path) if library.does_asset_exist(path) else tools.create_asset(path.rsplit("/", 1)[1], path.rsplit("/", 1)[0], unreal.MachineDefinition, factory)
+        parts = []
+        for part_mesh, at, yaw, scale, kind in [(f"SM_{name}_Body", (0, 0, 0), 0, 1, "fixed")] + [p[1:] for p in layout[name.upper()]]:
+            part = unreal.MachinePart()
+            for key, value in dict(mesh=mesh(part_mesh), location=unreal.Vector(*(100 * v for v in at)), yaw=yaw, scale=scale).items():
+                part.set_editor_property(key, value)
+            part.import_text(f"(Type={kind.capitalize()})")      # Python gives the enum and the struct the same name, so the enum is out of reach
+            if f"Type={kind.capitalize()}" not in part.export_text() and kind != "fixed":
+                raise RuntimeError(f"{part_mesh} did not become a {kind}")
+            parts.append(part)
+        skins = []
+        for title, material in spec["skins"].items():
+            skin = unreal.MachineSkin()
+            skin.set_editor_property("name", title)
+            skin.set_editor_property("material", load(material_path(material)))
+            skins.append(skin)
+        stats = unreal.MachineStats()
+        for key, value in spec["stats"].items():
+            stats.set_editor_property(key, value)
+        belt = unreal.MachineBelt()
+        if name == "Mammoth":
+            b = layout["BELT"]
+            belt.set_editor_property("link", mesh(b["mesh"]))
+            belt.set_editor_property("links_on_each_side", b["links"])
+            for key in ("side", "front", "back", "height", "radius"):
+                belt.set_editor_property(key, 100 * b[key])
+        values = {k: unreal.Vector(*v) if k == "drill_tip" else v for k, v in spec.items() if k not in ("stats", "skins")}
+        for key, value in dict(name=title_of(name), parts=parts, skins=skins, stats=stats, belt=belt, **values).items():
+            asset.set_editor_property(key, value)
+        save(asset)
+        made.append(asset)
+
+    pawn = blueprint("BP_DrillMachine", "/Game/Vehicles/Drill", unreal.DrillMachine)
+    unreal.get_default_object(pawn.generated_class()).get_editor_property("impact").set_editor_property("static_mesh", mesh("SM_Road_Impact"))
+    finish(pawn)
+    mode = blueprint("BP_GameMode", "/Game/Core", unreal.RoadCrashGameMode)
+    defaults(mode, machines=made)
+    finish(mode)
+    road = blueprint("BP_Road", "/Game/Road", unreal.RoadView)
+    defaults(road, item_variants={unreal.TrackItem.VAN: 3})
+    finish(road)
+    feedback = blueprint("BP_RunFeedback", "/Game/VFX", unreal.RunFeedback)
+    bits(unreal.get_default_object(feedback.generated_class()))
+    finish(feedback)
+
+
+def title_of(name):
+    return unreal.TextLibrary.conv_string_to_text(name)
+
+
+def bits(cdo):
+    """Meshes and limits of everything that flies. The limits come from the C++ class."""
+    fresh = unreal.get_default_object(unreal.RunFeedback)
+    for key, n in dict(rubble_a="Rubble_A", rubble_b="Rubble_B", rubble_c="Rubble_C", slab="Rubble_D", dust="Puff", smoke="Smoke", drop="Drop", spark="Spark").items():
+        kind = fresh.get_editor_property(key).copy()
+        kind.set_editor_property("mesh", mesh("SM_FX_" + n))
+        cdo.set_editor_property(key, kind)
+
+
 def blueprints():
     if not library.does_asset_exist("/Game/Core/DA_RunBalance"):   # never replaced: designers tune this one
         factory = unreal.DataAssetFactory()
         factory.set_editor_property("data_asset_class", unreal.RunBalance)
         save(tools.create_asset("DA_RunBalance", "/Game/Core", unreal.RunBalance, factory))
-
-    machine = blueprint("BP_DrillMachine", "/Game/Vehicles/Drill", unreal.DrillMachine)
-    cdo = defaults(machine, drill_stroke=4)
-    parts = {"body": ("Body", (0, 0, 0)), "left_drill": ("Auger", (110, -65.5, -8)), "right_drill": ("Auger", (110, 65.5, -8)),
-             "water": ("Tank", (-80, 0, 100)), "front_left_wheel": ("Wheel", (38, -57, 38)), "front_right_wheel": ("Wheel", (38, 57, 38)),
-             "rear_left_wheel": ("Wheel", (-78, -57, 38)), "rear_right_wheel": ("Wheel", (-78, 57, 38))}
-    for part, (name, at) in parts.items():
-        component = cdo.get_editor_property(part)
-        component.set_editor_property("static_mesh", mesh("SM_Drill_" + name))
-        component.set_editor_property("relative_location", unreal.Vector(*at))
-        if part.startswith(("front_left", "rear_left")):
-            component.set_editor_property("relative_rotation", unreal.Rotator(0, 0, 180))
-    finish(machine)
 
     road = blueprint("BP_Road", "/Game/Road", unreal.RoadView)
     item = unreal.TrackItem
@@ -343,6 +482,7 @@ def blueprints():
              item_meshes={item.POTHOLE: mesh("SM_Obs_Pothole"), item.BARRIER: mesh("SM_Obs_Barrier"), item.PIPES: mesh("SM_Obs_Pipes"),
                           item.VAN: mesh("SM_Obs_Van"), item.STAR: mesh("SM_Star"), item.WATER: mesh("SM_Bottle")},
              ground_heights=ground_heights(),
+             item_variants={item.VAN: 3},
              finish_mesh=mesh("SM_Finish_Arch"), shadow_mesh=load("/Game/VFX/SM_FX_Shadow"),
              hills_mesh=mesh("SM_Env_Hills"), cloud_mesh=mesh("SM_Env_Cloud"),
              clouds=[unreal.Transform(unreal.Vector(*at), unreal.Rotator(0, 0, i * 70), unreal.Vector(s, s, s)) for i, (at, s) in enumerate(clouds)],
@@ -363,10 +503,7 @@ def blueprints():
     cdo = defaults(feedback, **{key: load(f"/Game/Audio/SW_{n}") for key, n in dict(
         drill_loop="Drill_Loop", crumble_loop="Crumble_Loop", star_sound="Star", water_sound="Water", crash_sound="Crash",
         low_health_sound="LowHealth", low_water_sound="LowWater", failed_sound="Failed", completed_sound="Completed").items()})
-    for key, n in dict(rubble_a="Rubble_A", rubble_b="Rubble_B", dust="Puff", drop="Drop", spark="Spark").items():
-        kind = cdo.get_editor_property(key)
-        kind.set_editor_property("mesh", mesh("SM_FX_" + n))
-        cdo.set_editor_property(key, kind)
+    bits(cdo)
     fog = cdo.get_editor_property("fog")
     fog.set_editor_property("fog_height_falloff", .001)
     fog.set_editor_property("fog_cutoff_distance", 28000)   # the sky has its own dust colour
@@ -397,7 +534,7 @@ def blueprints():
     finish(controller)
 
     mode = blueprint("BP_GameMode", "/Game/Core", unreal.RoadCrashGameMode)
-    defaults(mode, balance=load("/Game/Core/DA_RunBalance"), default_pawn_class=machine.generated_class(),
+    defaults(mode, balance=load("/Game/Core/DA_RunBalance"), default_pawn_class=load("/Game/Vehicles/Drill/BP_DrillMachine").generated_class(),
              player_controller_class=controller.generated_class())
     finish(mode)
 
@@ -441,7 +578,10 @@ def game_map():
         raise RuntimeError("Could not save the map")
 
 
-def run(step):
-    {"meshes": meshes, "textures": textures, "materials": materials, "sounds": sounds, "blueprints": blueprints, "map": game_map}[step]()
-    print(f"BUILD STEP {step} finished")
-    return f"{step} finished"
+def run(*steps):
+    known = {"palette": palette, "meshes": meshes, "textures": textures, "screen_dust": screen_dust, "materials": materials, "machines": machines, "sounds": sounds, "blueprints": blueprints, "map": game_map}
+    for step in steps:
+        name, _, choice = step.partition(":")      # "meshes:SM_Obs,SM_Star" builds only those
+        known[name](*filter(None, choice.split(",")))
+        print(f"BUILD STEP {step} finished")
+    return "finished"
