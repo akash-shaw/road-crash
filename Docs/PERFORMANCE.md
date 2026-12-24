@@ -70,7 +70,7 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 ### For later work
 
 - **Settings menu:** `URoadCrashSettings` sets the quality levels and the frame rate limit itself, and saves the choice in the game's own save file. Output size comes from the device profile and does not change with it.
-- **Instances cost triangles even when hidden.** `ARoadView` hides unused ones with zero scale, and all of them are still sent to the GPU, twice with shadows. Keep `ARoadView::MaxShown` close to what is really needed; a test prints the numbers.
+- **Instances cost triangles even when hidden.** `ARoadView` hides unused ones with zero scale, and all of them are still sent to the GPU, twice with shadows. Things on the road are therefore split into a near group with the full model and a far group with the simplest LOD and, below High, no shadow. For the production models this counts about 91,000 triangles on Medium instead of 232,000. Keep `ARoadView::MaxShown` close to what is really needed; a test prints the numbers.
 - **Moving instances:** pass `bMarkRenderStateDirty = false` to the instance update functions. With `true` the engine rebuilds the whole component each time.
 - **Materials:** use a Quality Switch node where a cheaper Low version is worthwhile.
 - **Meshes:** give every repeated mesh LODs.
@@ -98,7 +98,7 @@ The frame time goal applies to the game thread, the draw thread and the GPU sepa
 |---|---|
 | Material textures | Up to 3 for props and scenery, 4 for the main character |
 | Material shader | About 100 pixel instructions for common materials, 200 for the main character |
-| Main character | 12,000 triangles, 60 bones, 4 bone influences for each vertex, 2 materials |
+| Main character | 17,000 triangles in all its parts, 1 material. Raised from 12,000 for the production machines. If it ever has a skeleton: 60 bones, 4 bone influences for each vertex |
 | Other animated objects | 4,000 triangles, 30 bones, 1 material |
 | Animation | 1 ms of game thread. Off-screen characters do not update |
 | Memory used by the app on the phone | 1.0 GB on Low, 1.5 GB on Medium, 2.0 GB on High |
@@ -110,6 +110,30 @@ The frame time goal applies to the game thread, the draw thread and the GPU sepa
 A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs a short note on what players gain from it. Going over a budget is allowed if the whole frame still meets its target and the reason is recorded here.
 
 ## Measurements
+
+### Production assets
+
+Commit `25f6702`, measured on 2026-12-25 on the same phone, with Vulkan, at top speed in endless mode, steering itself and driving with Badger unless noted. The phone was on USB power and warm throughout: 43 to 46 °C, heat status 1 to 3. Recordings of 10 seconds, at least 20 seconds after the start of a run.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium | 856×1920 | Normal | 59.7–59.8 | 47–50 | 17.0 ms | 6.3 / 6.3 / 12.2 |
+| | | Dust | 59.9 | 55 | 16.8 ms | 6.3 / 6.2 / 12.3 |
+| | | Jackrabbit | 59.8–59.9 | 53–54 | 16.8–16.9 ms | 6.3 / 6.2 / 12.2 |
+| Low | 712×1600 | Normal | 28.6–30.1 | 8–19 | 37.9–48.7 ms | 14.1 / 11.6 / 12.5 |
+| | | Dust | 30.1 | 25 | 37.4 ms | 12.0 / 10.2 / 13.9 |
+| High, chosen in the settings | 856×1920 | Normal | 59.7 | 48–52 | 17.1–17.3 ms | 6.1 / 6.3 / 13.9 |
+| | | Dust | 59.1 | 38 | 17.8 ms | 6.6 / 6.8 / 14.3 |
+| | | Mammoth | 59.8 | 52 | 16.9 ms | 6.2 / 6.6 / 13.4 |
+| High, full output | 1072×2400 | Normal | 55.2–58.9 | 37–40 | 18.7–24.9 ms | 6.7 / 6.6 / 17.5 |
+| | | Dust | 54.6 | 30 | 24.7 ms | 7.1 / 6.9 / 18.2 |
+
+- **Compared with the prototype assets:** Medium and both kinds of High are level with the results [below](#gameplay). The old build, recorded again half an hour earlier on High at 856×1920, gave 58.9 FPS in normal play and 59.3 in dust, at 14.0–14.2 ms of GPU time.
+- **Low is a little less even than before.** It averages 30 FPS, but its 95th percentile rose from about 34 to 38 ms, and one recording had a short stall. Its GPU has plenty of room; the game and draw threads were slower. The cause is not known: the phone was warmer than in the earlier test, and its processor runs slowly at 30 FPS.
+- **Ten minutes on High at 856×1920:** 59.7 to 59.9 FPS in all eleven recordings, with 1% lows of 46 to 54. The skin went from 43.4 to 45.6 °C and the phone reported severe heat (status 3) from the second minute, without slowing the game. Memory (RSS) rose from 776 to 804 MB.
+- **Ten minutes on Medium were not measured:** the screen locked itself first. High draws more at the same output size.
+- **The first 10 seconds after starting a run from a cooled, idle phone are uneven,** 45 to 59 FPS on every preset. The old build did the same (49.8).
+- Memory (total PSS): 633 MB on Medium, and 753 MB on High after ten minutes. The APK is 141.9 MB, 1.6 MB more than before.
 
 ### Gameplay
 
@@ -270,7 +294,8 @@ Medium used 666 MB (total PSS) in the test scene: 276 MB graphics, 170 MB Unreal
 ### Measuring on a phone
 
 1. Install a Development build that contains the map. For the benchmark map, see [building an APK](ANDROID_BUILD.md#building-an-apk).
-2. Unlock the phone and leave it alone. The script stops if another app comes to the front.
+2. Unlock the phone and leave it alone. The script stops if another app comes to the front. Add `--touch` if the screen would switch itself off.
+   **A graphics preset saved in the game wins over `--profile`.** The log line `Quality preset 2 applied` shows it. Copy the save file to the computer, rename it on the phone for the test, and put it back afterwards.
 3. Run the script from the project root. Results, frame data and screenshots go to `Saved/Benchmarks/<name>/`. Keep them out of Git, because the frame data contains device identifiers.
 
 ```powershell
@@ -286,7 +311,7 @@ python Scripts/phone_benchmark.py --warmup 40 --console "RoadCrash.Autoplay 1" -
 python Scripts/phone_benchmark.py --map /Game/Dev/Maps/L_DevBenchmark --minutes 10 --name sustained
 ```
 
-Short runs flatter the phone: for a decision, add `--warmup 70` to measure after the first minute.
+The first seconds of a run are uneven, so add a case that changes nothing, with `--settle 12`, and use its numbers. Short runs also flatter the phone: for a decision, add `--warmup 70` to measure after the first minute.
 
 Look at the screenshots too. They showed that High had no particles, which no number revealed.
 

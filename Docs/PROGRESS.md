@@ -10,6 +10,7 @@
 - First Development APK, inspected and run on one phone.
 - **First playable vertical slice: completed and accepted by the owner on 2026-12-24**, tagged `v0.1.0-vertical-slice`. One countryside level and endless mode, with the drill machine, three lanes, broken road, four obstacles, health, water, dust, stars, score, all screens, settings, sound and vibration. Measured and tuned on the phone. The owner played it on the phone and accepted the current gameplay, controls, balance, presentation and vibration.
 - Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
+- **Production assets, on the branch `feat/production-assets`, not merged and not yet accepted by the owner.** Game design completed with provisional defaults, and an [art direction](ART_DIRECTION.md). Three machines with seven skins and their own stats and motion; new pothole, barrier, pipes, van, star, bottle, broken road, finish, rubble, dust and smoke. Models only: crown and repair toolbox. The scenery keeps its prototype models. Machines can be changed only with a console command.
 
 ## Checked on 2026-12-24
 
@@ -61,8 +62,25 @@
 | Start and play in airplane mode | Pass, on the build before the vibration fix |
 | Independent regression review in the editor | Pass, no gameplay defects |
 
+### Production assets, on 2026-12-24 and 25
+
+| Check | Result |
+|---|---|
+| Automation tests: 25 found, 25 passed. Fairness, water, drawing limits and size are tested for every machine | Pass |
+| Every machine, skin, lane change, pause, restart, breaking down and finishing, by an independent tester in the editor | Pass; its findings are fixed or listed below |
+| Independent code review | No fault in the rules; seven findings, all fixed |
+| Pictures of the same moments before and after, on High and Low | Pass |
+| Android build: package name, permissions and API level as before, 141.9 MB | Pass |
+| Phone: installed over the old build, settings and best scores kept, all three machines draw correctly, no crash or engine error | Pass |
+| Phone: Medium holds 60 FPS | Pass, 59.7–59.9 |
+| Phone: ten minutes on High quality at Medium's output size | Pass, 59.7–59.9 |
+| Phone: Low holds 30 FPS | Pass on average; slightly less even than before, see [PERFORMANCE.md](PERFORMANCE.md#production-assets) |
+| Phone: High at full output holds 60 FPS | **Missed**, 55–59, as before |
+| Temporary night, cloud and sunset light | Pass by eye. The sky stayed blue, because nothing for it is built |
+
 ## Not checked
 
+- Production assets: ten minutes on Medium itself, playing by hand on the phone, and sound and vibration after the change to the effects.
 - A phone call during play, and headphones.
 - Any other phone, including a low-end one. The presets are tuned on one phone only.
 - A Shipping build: its speed, size and memory.
@@ -72,17 +90,19 @@
 
 ## Known issues
 
+- Pausing within about 0.1 s of a start freezes the camera in the menu view until the run resumes.
+- Dust balls and smoke are lit from within, so they will look too bright once night exists.
 - **Unexplained drop:** one 10-second recording on Medium averaged 50 FPS, with every thread slower, while the phone was charging and its heat status rose to 2. It did not happen again in seven later recordings of that kind, three of them at the same heat status. Watch for it in later measurements.
 - The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
 - The Nothing Phone (2a) lowers its screen to 60 Hz for a 60 FPS game, where frames have no time to spare. The game now asks for 120 Hz pacing; other phones may act differently.
 - After more than half an hour of tests while charging, that phone reported severe heat at 44 °C. The frame rate held. A later 15-minute run reached moderate heat at most.
 - Packaging needs 7 GB of free memory. With VS Code open, this computer is right at that limit.
 - The APK contains unused Google Play Games and sign-in libraries that Unreal adds; see [ANDROID_BUILD.md](ANDROID_BUILD.md#google-libraries).
-- The Development APK is 140 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
+- The Development APK is 142 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
 - C++ builds come close to the memory limit of a 16 GB computer. Close other programs first.
 
 ## Next
 
-1. Owner: answer the [open questions](GAME_DESIGN.md#open-questions) and approve the start of production assets, which has not begun.
+1. Owner: play the production assets, and confirm or change the [machines and provisional defaults](GAME_DESIGN.md#open-questions). Then merge the branch.
 2. Measure heat and battery use with the cable unplugged, including a run of over half an hour, and look for the unexplained drop.
 3. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each. Check vibration, 120 Hz pacing and the preset they receive.
