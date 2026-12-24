@@ -6,14 +6,15 @@ Why the project is set up the way it is. Rendering choices are explained in [PER
 
 | Decision | Current state | Needed by |
 |---|---|---|
-| Portrait or landscape | Landscape | Before camera and UI work |
-| Final package name | `com.akashshaw.roadcrash` | Before the first Google Play upload |
+| Camera field of view | Unreal's default keeps the vertical angle, so portrait shows a narrow strip of road (a 90° camera shows about 28° across on a 20:9 phone). Choose the angle and the `AspectRatioAxisConstraint` together | With the gameplay camera |
 | Minimum Android version | API 26 | Before device testing |
 
 ## Product
 
 - Android comes first, and the game is fully playable offline.
 - No ads, purchases, accounts or tracking.
+- Portrait only, on 2026-12-24. This replaced the landscape placeholder.
+- The Android package name is `com.akashshaw.roadcrash`, confirmed on 2026-12-24.
 
 ## Plugins
 

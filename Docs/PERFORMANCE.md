@@ -39,7 +39,7 @@ Some engine controls, such as `r.Nanite` and `r.VolumetricFog`, still read `1`. 
 |---|---|---|---|
 | Quality level | 0 | 1 | 2 (3 is identical) |
 | Target frame rate | 30 | 60 where possible | 60 |
-| Output size, 16:9 | 1280×720 | 1600×900 | 1920×1080 |
+| Largest output size on a 20:9 phone | 720×1600 | 864×1920 | 1080×2400 |
 | 3D render scale | 70% | 85% | 100% |
 | Anti-aliasing | None | FXAA | 4× MSAA |
 | Sun shadows | None | 1024, one cascade | 2048, two cascades |
@@ -53,6 +53,8 @@ Some engine controls, such as `r.Nanite` and `r.VolumetricFog`, still read `1`. 
 | Depth of field, light shafts, refraction | Off | Off | Allowed, only if a scene uses them |
 
 Level 3 repeats High because Unreal gives the newest GPUs level 3.
+
+Output never exceeds the phone's own resolution. In portrait, `r.MobileContentScaleFactor` sets the **height** (1280 × the value) and the width follows the screen shape. In landscape it sets the shorter side, so landscape values from guides or other projects look too soft here.
 
 **Low has no real-time shadows**, so characters and obstacles will need a cheap blob shadow to look grounded.
 
@@ -73,7 +75,7 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 
 ## Checking a preset in the editor
 
-In the level viewport toolbar, open **Preview Platform > Android** and choose Android Vulkan or Android OpenGL at Low, Mid or High. Preview shows the look and most settings. It does not apply the output size, frame pacing or texture pool, and it says nothing about speed on a phone.
+In the level viewport toolbar, open **Preview Platform > Android** and choose Android Vulkan or Android OpenGL at Low, Mid or High. Test at a portrait size: new Play In Editor windows open at 432×960, unless your own editor settings already hold another size. Preview shows the look and most settings. It does not apply the output size, frame pacing or texture pool, and it says nothing about speed on a phone.
 
 In preview, the log warns that some `Engine/Content/BufferVisualization` materials failed to compile. They are engine debug views that forward rendering does not support, so these warnings are safe to ignore.
 

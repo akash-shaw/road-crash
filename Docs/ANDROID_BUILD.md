@@ -8,18 +8,21 @@ These live in `Config/DefaultEngine.ini` and `Config/DefaultGame.ini`.
 
 | Setting | Value | Why |
 |---|---|---|
-| Package name | `com.akashshaw.roadcrash` | **Provisional.** Google Play never allows it to change after the first upload, so confirm it before any public release |
+| Package name | `com.akashshaw.roadcrash` | Confirmed. Google Play never allows it to change after the first upload |
 | Minimum API | 26 (Android 8.0) | Provisional, and the engine default |
 | Target API | 36 | [Required by Google Play](https://developer.android.com/google/play/requirements/target-sdk) for new apps |
 | CPU | ARM64 only | Google Play requires 64-bit; x86 would only help emulators |
 | Graphics | Vulkan and OpenGL ES 3.1 | Unreal's device profiles use Vulkan only on GPUs they trust. Other phones need OpenGL ES |
 | Vulkan SM5 (desktop renderer) | Off | Meant for high-end phones only |
 | Textures | ASTC and ETC2 | ASTC suits most devices; ETC2 covers older OpenGL ES phones |
-| Orientation | Landscape, either way up | Provisional; see [open decisions](DECISIONS.md#open) |
-| Display | Fullscreen, drawing behind the camera cutout | UI must stay inside a Safe Zone widget |
+| Orientation | Portrait, fixed | Confirmed. The screen does not rotate, not even upside down |
+| Screen shape | Up to 2.4:1 | The engine default. Android adds bars on longer screens |
+| Display | Fullscreen, drawing behind the camera cutout | In portrait the cutout is at the top and the gesture bar at the bottom, so UI must stay inside a Safe Zone widget |
 | Data inside the APK | On | One file to install, with no separate OBB |
 | AdMob, Google Play services | Off | Not used |
 | Default configuration | Development | Choose Shipping when making a release |
+
+On tablets and unfolded phones with Android 16, Unreal asks Android to respect the portrait lock. Android 17 ignores that request for apps targeting API 37, so raising the target API will need a layout that copes with wide screens.
 
 Signing is not configured. Development builds use a debug key.
 
