@@ -33,7 +33,7 @@ Each kind of fact has one home. Other files link to it.
 | `Config/DefaultGame.ini` | Project name and packaging |
 | `Config/DefaultInput.ini` | Input settings |
 | `Config/UserEngine.ini` | Private to each computer. Never read, print or commit it |
-| `Source/` | C++, once it exists. Tests in `Source/RoadCrash/Tests/` |
+| `Source/` | C++ code, described in [ARCHITECTURE.md](ARCHITECTURE.md#the-c-module). Tests in `Source/RoadCrash/Tests/` |
 | `SourceArt/` | Blender files, once they exist, using the folder names below |
 | `Saved/` | Logs, builds and scratch output. Ignored by Git |
 | `.claude/`, `CLAUDE.md`, `.mcp.json` | Setup for Claude Code |

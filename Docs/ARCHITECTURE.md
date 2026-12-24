@@ -2,9 +2,21 @@
 
 ## What exists
 
-- A Blueprint-only Unreal project. There is **no C++ module, gameplay code, Blueprint or UI**.
+- One C++ runtime module, `RoadCrash`. There is **no gameplay code, Blueprint or UI**.
 - One test map, `/Game/Dev/Maps/L_DevRender`, with placeholder materials in `/Game/Dev/Materials`.
 - Settings for rendering ([PERFORMANCE.md](PERFORMANCE.md)), Android ([ANDROID_BUILD.md](ANDROID_BUILD.md)) and input ([DECISIONS.md](DECISIONS.md#input)).
+
+### The C++ module
+
+| Path in `Source/` | Contents |
+|---|---|
+| `RoadCrash.Target.cs`, `RoadCrashEditor.Target.cs` | Build targets for the game and for the editor |
+| `RoadCrash/RoadCrash.Build.cs` | Module dependencies: `Core`, `CoreUObject` and `Engine`. Add others when code uses them |
+| `RoadCrash/RoadCrash.h`, `.cpp` | Module start and the `LogRoadCrash` log category |
+| `RoadCrash/Game/` | `ARoadCrashGameMode`, the default game mode. It holds no rules yet; Blueprints can extend it |
+| `RoadCrash/Tests/` | Automation tests |
+
+Add a folder beside `Game/` for each feature, with `.h` and `.cpp` together. Include project headers by their path from the module folder, for example `"Game/RoadCrashGameMode.h"`. There is no editor module; add one when an editor tool needs it.
 
 ## Principles
 
@@ -31,7 +43,6 @@ Dependencies go one way: `Dev` content may use game content, but the game never 
 
 Not built and not approved. Confirm each part when its task starts.
 
-- One runtime module, `Source/RoadCrash`, with a folder for each feature and a `Tests` folder. No separate editor module until an editor tool is needed.
 - Built-in Unreal framework classes and subsystems for game flow and saving, instead of a custom framework.
 
 Gameplay systems are not listed, because the [game design](GAME_DESIGN.md#open-questions) is still open.

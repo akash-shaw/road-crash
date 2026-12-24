@@ -28,7 +28,7 @@ A **milestone** needs all automation tests, a smoke test, and a phone run on Low
   & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\RoadCrash.uproject" -AgentMode -nullrhi -ExitTimeout=600 "-ExecCmds=Automation RunTests RoadCrash; Quit"
   ```
 
-  There are no tests yet, so this command has not been tried here. Confirm that the log shows the expected number of tests; zero tests is not a pass.
+  The exit code alone is not proof. Confirm in `Saved/Logs/RoadCrash.log` that `Found N automation tests` shows the expected number and each has `Result={Success}`; zero tests is not a pass.
 - **Functional tests:** Functional Test actors in maps under `Content/Dev/Maps/`, for behaviour that needs a world.
 - **Smoke test:** start Play In Editor in a portrait window, play the affected part for a minute, restart it, stop, and read the log for new errors and warnings.
 - **Regression test:** when a bug is fixed, add an automation or functional test that fails without the fix, if it can be automated.

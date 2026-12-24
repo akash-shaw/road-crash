@@ -1,11 +1,11 @@
 ---
 name: unreal-cpp
-description: Creates and compiles Unreal C++ for this project, including the first game module, new classes, module dependencies and automation tests. Use when adding or changing anything under Source.
+description: Creates and compiles Unreal C++ for this project, including new classes, module dependencies and automation tests. Use when adding or changing anything under Source.
 ---
 
 # Unreal C++
 
-Read `Docs/ARCHITECTURE.md` for structure. The coding rules load from `.claude/rules/unreal-cpp.md` when you open a file in `Source/`; read that file first if you are creating the first one.
+Read `Docs/ARCHITECTURE.md` for structure. The coding rules load from `.claude/rules/unreal-cpp.md` when you open a file in `Source/`.
 
 ## Compile
 
@@ -32,15 +32,6 @@ Use the first check that can prove the change:
 - Run one UnrealBuildTool at a time. Clean only with a reason.
 - After changing a class layout or adding a `UPROPERTY`, do a full build and restart the editor.
 - If a build fails, use the `diagnose-failure` skill.
-
-## First module
-
-There is no C++ yet. Adding it is its own task:
-
-1. Create `Source/RoadCrash.Target.cs`, `Source/RoadCrashEditor.Target.cs`, `Source/RoadCrash/RoadCrash.Build.cs` and the module `.h` and `.cpp`. Copy the current build settings version and include order from a UE 5.9 template in the engine, not from memory.
-2. Add a `Modules` entry to `RoadCrash.uproject`.
-3. Depend only on what is used: start with `Core`, `CoreUObject`, `Engine`, `InputCore` and `EnhancedInput`.
-4. Prove it with the rules check, a full editor build and an editor start. Then update the architecture document and the README. A helper agent reports these updates to the lead instead.
 
 ## Tests
 

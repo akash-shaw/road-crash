@@ -2,7 +2,7 @@
 
 ROAD CRASH is a 3D road-drilling runner for Android phones, played in portrait and fully offline. It is built with Unreal Engine.
 
-**Status:** the project is set up for mobile, with one test map. There is no gameplay or game content yet. See [Docs/PROGRESS.md](Docs/PROGRESS.md).
+**Status:** the project is set up for mobile, with a minimal C++ module and one test map. There is no gameplay or game content yet. See [Docs/PROGRESS.md](Docs/PROGRESS.md).
 
 ## Prerequisites
 
@@ -42,7 +42,16 @@ Run these in Git Bash. Then do the one-time [local settings](Docs/GIT_WORKFLOW.m
 
 ## Open the project
 
-Open `RoadCrash.uproject` with Unreal Engine 5.9. The first launch is slow because Unreal rebuilds its local caches.
+The project has C++ code, so build it before the first launch, with the Unreal Editor closed. In PowerShell, from the project root:
+
+```powershell
+.\Scripts\Set-BuildEnv.ps1
+& "$env:UE_ROOT\Engine\Build\BatchFiles\Build.bat" RoadCrashEditor Win64 Development "-Project=$PWD\RoadCrash.uproject"
+```
+
+`Set-BuildEnv.ps1` also checks the Android tools, and stops if they are missing.
+
+Then open `RoadCrash.uproject` with Unreal Engine 5.9. The first launch is slow because Unreal rebuilds its local caches.
 
 For Android, set the SDK, NDK and Java paths in **Project Settings > Platforms > Android SDK**. Unreal stores them per user, outside this repository.
 
