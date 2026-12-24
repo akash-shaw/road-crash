@@ -2,21 +2,61 @@
 
 ## What exists
 
-- One C++ runtime module, `RoadCrash`. There is **no gameplay code, Blueprint or UI**.
-- Two test maps in `/Game/Dev/Maps`, `L_DevRender` and the busier `L_DevBenchmark`, with placeholder materials in `/Game/Dev/Materials`.
+The first playable version: one map, two modes, everything from the menu to the result screen. All rules are in C++; Blueprints choose meshes, sounds, icons and numbers.
+
+- The game runs in one map, `/Game/Maps/L_Game`. It holds only light, `BP_Road` and `BP_RunFeedback`. Nothing is loaded and no level is reopened between runs.
+- Two test maps in `/Game/Dev/Maps`, `L_DevRender` and the busier `L_DevBenchmark`, with placeholder materials in `/Game/Dev/Materials`. They are not in the APK.
 - Settings for rendering ([PERFORMANCE.md](PERFORMANCE.md)), Android ([ANDROID_BUILD.md](ANDROID_BUILD.md)) and input ([DECISIONS.md](DECISIONS.md#input)).
+
+### Systems
+
+| System | Lives in | Owns | Announces | Depends on |
+|---|---|---|---|---|
+| Rules of a run | `Run/RunSimulation`, a plain class | Position, speed, health, water, dust, stars, score, run state | A list of `FRunEvent` | Balance, track |
+| Track | `Run/TrackGenerator`, a plain class | Obstacles and collectibles on the road, and the safe lane of each row | A revision number | Balance |
+| Balance | `Run/RunBalance`, asset `Core/DA_RunBalance` | Every gameplay number | | |
+| Run control | `Game/RoadCrashGameMode`, `Core/BP_GameMode` | The current run. Moves it each frame; start, pause, restart, menu | `OnRunEvent`, `OnRunStateChanged` | Rules, options |
+| Options and best scores | `Game/RoadCrashSettings` | The save file, graphics preset, volume, vibration | `OnChanged` | |
+| Input | `Player/RoadCrashPlayerController`, `Player/SwipeDetector` | Swipes and keys. Also puts the screens on the display | | Run control |
+| Machine and camera | `Player/DrillMachine`, `Vehicles/Drill/BP_DrillMachine` | Moving parts, camera | | Run control (reads) |
+| Road | `Road/RoadView`, `Road/BP_Road` | Road, scenery, broken track, items on the road, sky, finish | | Run control (reads) |
+| Feedback | `Feedback/RunFeedback`, `Feedback/Haptics`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, sound, vibration | | Run control (reads) |
+| Screens | `UI/RunScreens`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
+
+C++ paths are inside `Source/RoadCrash/`, asset paths inside `Content/`.
+
+### How a frame works
+
+1. The game mode moves the run forward in steps of at most 1/60 s, so slow phones play by the same rules.
+2. It sends the events of that frame, and the new state if it changed.
+3. The machine, road and feedback actors tick after it and read the run. The screens update text only when a number changes.
+
+A pause stops step 1. The engine itself is not paused.
+
+### How the road works
+
+- The machine really drives along +X, with lanes along Y. Positions are 64-bit, and the picture was still exact 1,500 km into a run, so the origin is never shifted.
+- `ARoadView` keeps 8 segments of 30 m. Each kind of mesh is one instanced component with a fixed number of instances. When the machine leaves a segment, its instances move to the front. A run creates no actors, components or instances.
+- Collisions are arithmetic in `FRunSimulation`: lanes and lengths against the distance covered in the step. No physics, and no collision shapes on meshes.
+- The broken track is a ring of 32 pieces, laid every metre along the path that the drills really took.
+- Scenery comes from a random stream for each segment. A lower preset removes objects without moving the others.
 
 ### The C++ module
 
-| Path in `Source/` | Contents |
-|---|---|
-| `RoadCrash.Target.cs`, `RoadCrashEditor.Target.cs` | Build targets for the game and for the editor |
-| `RoadCrash/RoadCrash.Build.cs` | Module dependencies: `Core`, `CoreUObject` and `Engine`. Add others when code uses them |
-| `RoadCrash/RoadCrash.h`, `.cpp` | Module start and the `LogRoadCrash` log category |
-| `RoadCrash/Game/` | `ARoadCrashGameMode`, the default game mode. It holds no rules yet; Blueprints can extend it |
-| `RoadCrash/Tests/` | Automation tests |
+`RoadCrash` is the only module. `RoadCrash.Build.cs` lists its dependencies. Each feature has a folder with `.h` and `.cpp` together, and tests are in `Tests/`. Include project headers by their path from the module folder, for example `"Run/RunBalance.h"`. There is no editor module; add one when an editor tool needs it.
 
-Add a folder beside `Game/` for each feature, with `.h` and `.cpp` together. Include project headers by their path from the module folder, for example `"Game/RoadCrashGameMode.h"`. There is no editor module; add one when an editor tool needs it.
+### Console commands for testing
+
+Not in Shipping builds. They work in the editor's console, and on a phone through [ADB](PERFORMANCE.md#measuring-on-a-phone).
+
+| Command | Effect |
+|---|---|
+| `RoadCrash.Start Level` or `Endless`, with an optional distance in metres | Starts a run, further along if wanted |
+| `RoadCrash.Do Pause`, `Resume`, `Restart`, `Menu`, `Left`, `Right` | The same as the buttons and swipes |
+| `RoadCrash.Autoplay 1` | Drives along the safe route, and logs counts and memory each minute |
+| `RoadCrash.Invulnerable 1` | Obstacles break without damage |
+| `RoadCrash.Water 0` to `100`, `-1` to stop | Holds the water at a value. 0 gives full dust |
+| `RoadCrash.Seed 7`, `0` to stop | The same track every time |
 
 ## Principles
 
@@ -27,7 +67,7 @@ These apply to everything built from now on.
 | C++ | Game rules, movement, spawning, saving, and anything that runs often |
 | Blueprint | Visual presentation, wiring, effects, and classes that set asset references on a C++ parent |
 | Data assets | Values that designers tune, and lists of content |
-| Widgets | Showing state and sending player actions. No game rules |
+| Widgets | Showing state and sending player actions. No game rules. Layout is built in C++, look is set in the Blueprint |
 
 - **Rules do not depend on presentation.** Game code announces what happened; visuals, sound and UI listen.
 - **One owner for each piece of state.** Others read it or ask for a change.
@@ -39,17 +79,6 @@ These apply to everything built from now on.
 
 Dependencies go one way: `Dev` content may use game content, but the game never uses `Dev`. UI and effects may use game code, but game code never uses UI or effects.
 
-## Proposed
-
-Not built and not approved. Confirm each part when its task starts.
-
-- Built-in Unreal framework classes and subsystems for game flow and saving, instead of a custom framework.
-
-Gameplay systems are not listed, because the [game design](GAME_DESIGN.md#open-questions) is still open.
-
 ## When a system is added
 
-Add a row here in the same task:
-
-| System | Lives in | Owns | Announces | Depends on |
-|---|---|---|---|---|
+Add a row to [Systems](#systems) in the same task. Places where planned features would connect are in [GAME_DESIGN.md](GAME_DESIGN.md#future-features).

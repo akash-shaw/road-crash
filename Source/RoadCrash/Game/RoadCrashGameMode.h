@@ -1,14 +1,66 @@
 #pragma once
 
 #include "GameFramework/GameModeBase.h"
+#include "Run/RunSimulation.h"
 #include "RoadCrashGameMode.generated.h"
 
-/** The project's default game mode, and the C++ parent for game mode Blueprints. It has no game rules yet. */
+class URunBalance;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnRunEvent, const FRunEvent&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnRunStateChanged, ERunState);
+
+/**
+ * Owns the current run and moves it forward each frame. Everything else reads the run from here, listens to the two
+ * delegates, or asks for a change through the functions below.
+ */
 UCLASS(Blueprintable)
 class ROADCRASH_API ARoadCrashGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
 public:
+	ARoadCrashGameMode();
+
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Begins a new run at once, whatever was happening before. */
+	void StartRun(ERunMode Mode);
+	void RestartRun();
+	void PauseRun();
+	void ResumeRun();
+	void ReturnToMenu();
+	void ChangeLane(int32 Direction);
+
+	const FRunSimulation& GetRun() const { return Run; }
+	const URunBalance& GetBalance() const;
+	/** Changes with every new run and every return to the menu. */
+	int32 GetRunNumber() const { return RunNumber; }
+	/** Whether the run that just ended set a new best score. */
+	bool WasNewBest() const { return bNewBest; }
+
+	FOnRunEvent OnRunEvent;
+	/** Also sent when a new run starts straight after another. */
+	FOnRunStateChanged OnRunStateChanged;
+
+protected:
+	UPROPERTY(EditDefaultsOnly, Category = "Road Crash")
+	TObjectPtr<URunBalance> Balance;
+
+private:
+	void SetUpRun(ERunMode Mode);
+	void SendEvents();
+	void SendState();
+	void OnAppHidden();
+	void ApplyTestOptions();
+
+	FRunSimulation Run;
+	ERunState SentState = ERunState::Menu;
+	int32 RunNumber = 0;
+	bool bNewBest = false;
+	FDelegateHandle BackgroundHandle;
+	FDelegateHandle DeactivateHandle;
+	double NextReport = 0.0;
 };

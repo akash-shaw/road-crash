@@ -40,7 +40,7 @@ The Android File Server plugin, a development tool, also adds foreground service
 
 ### Frame pacing
 
-Unreal's Android frame pacer (Swappy) is on by default. The Low tier presents every second screen refresh, which is 30 FPS on a 60 Hz screen. `Config/DefaultGameUserSettings.ini` caps every tier at 60 FPS.
+Unreal's Android frame pacer (Swappy) is on by default. `URoadCrashSettings` limits Low to 30 FPS and the others to 60, and paces the others for 120 Hz on screens that support it; the reason is in [DECISIONS.md](DECISIONS.md#gameplay).
 
 ## Building from a terminal
 
@@ -87,7 +87,7 @@ Close the Unreal Editor and Blender. In PowerShell, from the project root:
 
 The result is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Git ignores it. The folder also holds install and uninstall scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
 
-On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. A rebuild with nothing new to compile took 1 minute 45 seconds.
+On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. Later builds take 1.5 to 3 minutes.
 
 To measure performance, also include the benchmark map. Add this argument before `-build`. Leave it out of normal builds:
 
@@ -97,11 +97,11 @@ To measure performance, also include the benchmark map. Add this argument before
 
 ### What the APK contains
 
-Checked in the Development APK on 2026-12-24:
+Checked in the Development APK of the first playable version on 2026-12-24:
 
 | Item | Value |
 |---|---|
-| Size | 141 MB. The game library is 80 MB and the game data 53 MB. Vulkan validation layers, which are for development, add 8 MB |
+| Size | 140 MB. The parts below were measured on the earlier build without a game: the library was 80 MB and the game data 53 MB. Vulkan validation layers, which are for development, add 8 MB |
 | Version | 1.0, version code 1, both engine defaults |
 | Signing | Android debug key. It cannot be uploaded to Google Play |
 | Textures | ASTC and ETC2 |
@@ -109,7 +109,7 @@ Checked in the Development APK on 2026-12-24:
 
 ### Where the size comes from
 
-The game has almost no content yet, so nearly all of the APK is a fixed cost of the engine. These sizes use 1 MB = 1,000,000 bytes, which makes the 141 MB APK 148 MB:
+This was measured before the game had content. The first playable version did not make the APK larger, because its test maps are left out. Nearly all of the APK is a fixed cost of the engine. These sizes use 1 MB = 1,000,000 bytes, which makes the 141 MB APK 148 MB:
 
 | Part, compressed in the APK | Size | Notes |
 |---|---|---|
@@ -135,4 +135,4 @@ adb logcat -c
 adb shell monkey -p com.akashshaw.roadcrash -c android.intent.category.LAUNCHER 1
 ```
 
-`adb devices` must list the phone as `device`, not `unauthorized`. Keep the phone unlocked, because the game does not start drawing behind the lock screen. The game writes its log to a file on the phone; the `android-build` skill in `.claude/skills/` has the command to copy it, and what to check. The line `LogRoadCrash: RoadCrashGameMode started on L_DevRender` shows that the project's C++ runs.
+`adb devices` must list the phone as `device`, not `unauthorized`. Keep the phone unlocked, because the game does not start drawing behind the lock screen. The game writes its log to a file on the phone; the `android-build` skill in `.claude/skills/` has the command to copy it, and what to check. The line `LogRoadCrash: BP_GameMode_C started on L_Game` shows that the project's C++ runs.

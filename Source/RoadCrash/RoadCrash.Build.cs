@@ -9,6 +9,8 @@ public class RoadCrash : ModuleRules
 		// Include project headers by their path from here, for example "Game/RoadCrashGameMode.h".
 		PublicIncludePaths.Add(ModuleDirectory);
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UMG" });
+
+		PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput", "InputCore", "Slate", "SlateCore" });
 	}
 }

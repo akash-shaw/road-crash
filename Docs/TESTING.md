@@ -29,8 +29,9 @@ A **milestone** needs all automation tests, a smoke test, and a phone run on Low
   ```
 
   The exit code alone is not proof. Confirm in `Saved/Logs/RoadCrash.log` that `Found N automation tests` shows the expected number and each has `Result={Success}`; zero tests is not a pass.
+- **What the gameplay tests cover:** movement, swipes, health, water, score, track fairness on many seeds, recycling, and the states of a run, all without a level. They play whole runs, so a change to the balance can fail them on purpose: read the message before changing a test. They read `DA_RunBalance` through `BP_GameMode`, so they check the values the game ships with. **Validate Assets** on that asset is a quicker check of its speed, sight and lane rules.
 - **Functional tests:** Functional Test actors in maps under `Content/Dev/Maps/`, for behaviour that needs a world.
-- **Smoke test:** start Play In Editor in a portrait window, play the affected part for a minute, restart it, stop, and read the log for new errors and warnings.
+- **Smoke test:** start Play In Editor in a portrait window, play the affected part for a minute (the [test commands](ARCHITECTURE.md#console-commands-for-testing) help), restart it, stop, and read the log for new errors and warnings.
 - **Regression test:** when a bug is fixed, add an automation or functional test that fails without the fix, if it can be automated.
 - **Android preview** shows appearance only. It says nothing about speed.
 - **Phone test:** the steps are in the `android-build` skill in `.claude/skills/`.

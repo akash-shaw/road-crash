@@ -34,7 +34,7 @@ Each kind of fact has one home. Other files link to it.
 | `Config/DefaultInput.ini` | Input settings |
 | `Config/UserEngine.ini` | Private to each computer. Never read, print or commit it |
 | `Source/` | C++ code, described in [ARCHITECTURE.md](ARCHITECTURE.md#the-c-module). Tests in `Source/RoadCrash/Tests/` |
-| `SourceArt/` | Blender files, once they exist, using the folder names below |
+| `SourceArt/` | Blender files, and the sound and image files made for the game |
 | `Saved/` | Logs, builds and scratch output. Ignored by Git |
 | `.claude/`, `CLAUDE.md`, `.mcp.json` | Setup for Claude Code |
 
@@ -45,23 +45,25 @@ Each kind of fact has one home. Other files link to it.
 | `Scripts/Set-BuildEnv.ps1` | Prepares one PowerShell window for Android and engine commands |
 | `Scripts/Test-MachineReady.ps1` | Says whether there is enough memory and disk space for a heavy task |
 | `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
+| `Scripts/phone_heat_test.sh` | Runs on the phone by itself, also without a cable, and compares power, heat and frame times at 120 and 60 Hz; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery) |
+| `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-prototype-assets) |
+| `Scripts/make_audio_and_icons.py` | Computes the sounds, icons and surface texture |
+| `Scripts/unreal/build_slice_assets.py` | Imports all of these and builds materials, Blueprints and `L_Game`, inside the editor |
 | `Scripts/check_project.py` | Checks secrets, generated files, LFS, JSON, `.ini` files and document links |
 | `Scripts/git-hooks/pre-commit` | Runs the checks on each commit, once copied into `.git/hooks` |
 
 ## Content folders
 
-Create a folder when its first asset arrives. These follow a runner in general; adjust them when the [design](GAME_DESIGN.md) is settled.
-
 | Folder in `Content/` | Contents |
 |---|---|
-| `Core/` | Game mode, shared data and settings |
-| `Characters/`, `Vehicles/` | Meshes, animations and Blueprints, one subfolder each |
-| `Road/` | Road segments and markings |
+| `Maps/` | `L_Game`, the only map of the game |
+| `Core/` | `DA_RunBalance` (all gameplay numbers), `BP_GameMode`, `BP_PlayerController`, input actions in `Input/` |
+| `Vehicles/Drill/` | The machine's parts and `BP_DrillMachine` |
+| `Road/` | Road segment, broken pieces, finish arch, `BP_Road` |
 | `Obstacles/`, `Collectibles/` | Things the player hits or picks up |
-| `Environments/` | Scenery, one subfolder for each theme |
-| `Materials/` | Master materials and textures shared across folders |
-| `UI/`, `Audio/`, `VFX/` | Interface, sound and particles |
-| `Maps/` | Playable levels |
+| `Environments/Countryside/` | Scenery. One subfolder for each theme |
+| `Materials/` | `M_Stylized`, its instances, sky, blob shadow, the shared surface texture |
+| `UI/`, `Audio/`, `VFX/` | Screens and icons, sounds, flying bits and `BP_RunFeedback` |
 | `Dev/` | Test maps and placeholders. The game must never depend on it |
 
-Keep an asset's own textures, materials and animations beside it.
+Keep an asset's own textures, materials and animations beside it. Create a folder when its first asset arrives.

@@ -40,7 +40,7 @@ Some engine controls, such as `r.Nanite` and `r.VolumetricFog`, still read `1`. 
 | Quality level | 0 | 1 | 2 (3 is identical) |
 | Target frame rate | 30 | 60 where possible | 60 |
 | Largest output size on a 20:9 phone | 720×1600 | 864×1920 | 1080×2400 |
-| 3D render scale | 70% | 75% | 100% |
+| 3D render scale | 70% | 70% | 100% |
 | Anti-aliasing | None | FXAA | 4× MSAA |
 | Sun shadows | None | 1024, one cascade | 2048, two cascades |
 | View distance | 60% | 80% | 100% |
@@ -49,14 +49,15 @@ Some engine controls, such as `r.Nanite` and `r.VolumetricFog`, still read `1`. 
 | Particles (Niagara level) | 0 | 1 | 1 |
 | Texture detail | One mip lower | Full | Full |
 | Texture memory pool | 200 MB | 400 MB | 700 MB |
-| Bloom quality | Off | 1 | 3 |
+| Bloom quality | Off | Off | 3 |
+| Shadows of scenery beside the road | None | None | Yes |
 | Depth of field, light shafts, refraction | Off | Off | Allowed, only if a scene uses them |
 
 Level 3 repeats High because Unreal gives the newest GPUs level 3.
 
 Output never exceeds the phone's own resolution. In portrait, `r.MobileContentScaleFactor` sets the **height** (1280 × the value) and the width follows the screen shape. In landscape it sets the shorter side, so landscape values from guides or other projects look too soft here.
 
-**Low has no real-time shadows**, so characters and obstacles will need a cheap blob shadow to look grounded.
+**Low has no real-time shadows**, so `ARoadView` draws a cheap blob shadow under the machine and everything on the road.
 
 ### Where the values live
 
@@ -68,7 +69,9 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 
 ### For later work
 
-- **Settings menu:** call `SetOverallScalabilityLevel` on Game User Settings with 0, 1 or 2, then apply and save. Output size and 30 FPS pacing come from the device profile and do not change with it, so a manual preset also needs to set the frame rate limit.
+- **Settings menu:** `URoadCrashSettings` sets the quality levels and the frame rate limit itself, and saves the choice in the game's own save file. Output size comes from the device profile and does not change with it.
+- **Instances cost triangles even when hidden.** `ARoadView` hides unused ones with zero scale, and all of them are still sent to the GPU, twice with shadows. Keep `ARoadView::MaxShown` close to what is really needed; a test prints the numbers.
+- **Moving instances:** pass `bMarkRenderStateDirty = false` to the instance update functions. With `true` the engine rebuilds the whole component each time.
 - **Materials:** use a Quality Switch node where a cheaper Low version is worthwhile.
 - **Meshes:** give every repeated mesh LODs.
 - **Particles:** set Niagara scalability for levels 0 and 1. The engine cooks only those levels for Android (`fx.Niagara.QualityLevel.Max=1`). With a higher level, every particle effect disappears without an error.
@@ -108,11 +111,76 @@ A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs 
 
 ## Measurements
 
+### Gameplay
+
+The first playable version, measured on 2026-12-24 in endless mode at top speed, on the phone described [below](#test-scenes), with Vulkan. It steered itself. "Dust" is an empty water tank. "Collisions" is driving straight through every obstacle.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium, this phone's default | 856×1920 | Normal | 59.8–59.9 | 50–55 | 16.8–17.0 ms | 6.5 / 5.7 / 12.6 |
+| | | Dust | 59.7–59.9 | 49–55 | 16.9–17.1 ms | 6.4 / 5.8 / 12.7 |
+| | | Collisions | 59.8 | 50 | 16.9 ms | 6.3 / 5.8 / 12.7 |
+| Low | 712×1600 | Normal | 29.9 | 24 | 34.0 ms | 9.1 / 9.5 / 13.7 |
+| | | Dust | 30.0 | 27 | 33.5 ms | 10.2 / 9.3 / 13.8 |
+| High, chosen in the settings | 856×1920 | Normal and dust | 59.7–59.8 | 49–53 | 16.9–17.1 ms | 6.0 / 6.4 / 13.6 |
+| High, full output | 1072×2400 | Normal | 54.3–59.7 | 19–49 | 17.1–25.1 ms | 8.1 / 7.6 / 17.8 |
+| | | Dust | 56.6 | 33 | 23.1 ms | 6.8 / 6.5 / 17.6 |
+
+A recording made right after installing Low ran at 28.4 FPS and is left out, for the reason given under [Ten minutes](#ten-minutes). High was measured with the phone already at 45 °C.
+
+**Ten minutes on Medium:** 59.7 to 59.9 FPS in all eleven recordings, with 1% lows of 45 to 56. The run covered 13 km. Actors stayed at 21, and the game's own memory rose from 698 to 706 MB. The skin went from 42.4 to 44.0 °C, and the phone reported severe heat (status 3) in the last minute. It was charging, had been under test for over half an hour, and did not slow the game down. See [Heat and battery](#heat-and-battery).
+
+Medium uses 623 MB (total PSS) after ten minutes. A normal view takes about 50 draw calls.
+
+**What it took.** The first gameplay build ran at 53–58 FPS on Medium, and 53 in dust:
+
+| Change | Effect |
+|---|---|
+| Hidden instances reduced: 24 places for each obstacle became 4 to 16, and stars 64 became 48. Scenery casts no shadows below High. By mesh counts, about 430,000 triangles became about 250,000 | Together with the next row, dust went from 53–54 to about 59 FPS |
+| Medium: no bloom, 70% render scale instead of 75% | Each alone gave 59.5–59.8 FPS in normal play |
+| Frames paced for 120 Hz, with the game limited to 60 | The last late frames went away. GPU time fell from 16.5 to about 12.5 ms, because the GPU keeps a higher clock |
+| Low: the game itself limited to 30 FPS, besides the pacer | 95th percentile frame from 38–39 to 33.5–34 ms |
+
+OpenGL ES at 60 Hz also held 59.8–59.9 FPS in dust, using 60 MB less memory. Vulkan stays the default until more phones are tested.
+
+### Heat and battery
+
+Medium on Vulkan, 2026-12-24, self-steering endless mode at top speed. Four parts of about four minutes compared frames paced for 120 Hz, the game's setting, with 60 Hz. The phone was **plugged into USB** at 95% charge, and still took power from its battery.
+
+| Part | Pacing | Power taken from the battery | Mean skin temperature | Recordings, FPS | 1% low |
+|---|---|---|---|---|---|
+| 1 | 120 Hz | 1.2 W | 42.1 °C | 59.8, 59.8 | 54, 47 |
+| 2 | 60 Hz | 0.3 W | 41.7 °C | 59.8, 59.9 | 52, 55 |
+| 3 | 60 Hz | 0.3 W | 41.8 °C | 59.9, 57.8 | 54, 26 |
+| 4 | 120 Hz | 1.4 W | 42.4 °C | 59.8, 59.8 | 52, 50 |
+
+Power and temperature leave out the first minute of each part.
+
+- **60 Hz saves about 0.9 W and half a degree.** The power figure assumes that the cable supplied the same amount throughout.
+- **60 Hz leaves less spare time.** GPU time was 14.5–15.3 ms instead of 12.2–12.4, because the phone lowers the GPU clock. One of its four recordings had 5.5% late frames, against at most 0.3% at 120 Hz.
+- **The severe heat warning did not come back** in these 15 minutes. The phone stayed at light heat, and reached moderate at 43.5 °C in the last half minute.
+
+120 Hz stays, because steady frames matter more than half a degree. The saving is worth another look if battery use becomes a complaint. **Not measured:** battery life and heat with the cable unplugged, and 60 Hz by feel.
+
+`Scripts/phone_heat_test.sh` runs on the phone by itself, so that the cable can be unplugged. Unlock the phone, start the script and unplug within an hour. It then takes 16 minutes and slows the game to 5 FPS when it is done. Write `plugged` instead of `battery` to start at once, on the cable.
+
+```powershell
+adb push Scripts/phone_heat_test.sh /data/local/tmp/
+adb shell "setsid nohup sh /data/local/tmp/phone_heat_test.sh 4 battery >/dev/null 2>&1 &"
+adb pull /data/local/tmp/roadcrash_heat.csv Saved/
+```
+
+The runs count for the best scores, so copy the game's `Saved/SaveGames` folder first and put it back afterwards.
+
+### Test scenes
+
+These older results are from the test maps, before there was a game. Medium then had bloom and no 120 Hz pacing.
+
 All results are from one phone on 2026-12-24: a Nothing Phone (2a) with a MediaTek MT6886, Mali-G610 MC4 GPU, 8 GB of memory, a 1084×2412 screen at 120 Hz, and Android 16. The Development build ran with a 60 FPS limit, VSync and frame pacing on, charging over USB, with the battery at 38–41 °C. The camera stood still.
 
 "1% low" is the average of the slowest 1% of frames. A 60 FPS frame takes 16.7 ms.
 
-### Presets at the normal frame rate limit
+### Test scenes: presets at the normal frame rate limit
 
 These are 12-second recordings, started within half a minute of launch. Medium had an 85% render scale here; it is now 75%, for the reason [below](#ten-minutes).
 
@@ -212,6 +280,8 @@ python Scripts/phone_benchmark.py --map /Game/Dev/Maps/L_DevBenchmark --seconds 
 python Scripts/phone_benchmark.py --profile Android_High --cvar r.Android.DisableVulkanSupport=0 --name high
 # Compare features at full GPU speed
 python Scripts/phone_benchmark.py --console "t.MaxFPS 0" --console "r.SetFramePace 120" --case "no bloom: r.BloomQuality=0|1" --name bloom
+# Real play: steers itself at top speed, with maximum dust as a case. Add RoadCrash.Invulnerable 1 for collisions
+python Scripts/phone_benchmark.py --warmup 40 --console "RoadCrash.Autoplay 1" --console "RoadCrash.Start Endless 3000" --case "dust: RoadCrash.Water=0|-1" --name play
 # Ten minutes, for heat
 python Scripts/phone_benchmark.py --map /Game/Dev/Maps/L_DevBenchmark --minutes 10 --name sustained
 ```

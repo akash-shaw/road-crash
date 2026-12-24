@@ -2,7 +2,7 @@
 
 ROAD CRASH is a 3D road-drilling runner for Android phones, played in portrait and fully offline. It is built with Unreal Engine.
 
-**Status:** the project is set up for mobile, with a minimal C++ module and one test map. There is no gameplay or game content yet. See [Docs/PROGRESS.md](Docs/PROGRESS.md).
+**Status:** first playable version, with one countryside level and an endless mode. It is a prototype to judge the feel of the game, not a finished product. See [Docs/PROGRESS.md](Docs/PROGRESS.md).
 
 ## Prerequisites
 
