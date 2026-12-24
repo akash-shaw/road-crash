@@ -20,7 +20,7 @@ The first playable version: one map, two modes, everything from the menu to the 
 | Input | `Player/RoadCrashPlayerController`, `Player/SwipeDetector` | Swipes and keys. Also puts the screens on the display | | Run control |
 | Machine and camera | `Player/DrillMachine`, `Vehicles/Drill/BP_DrillMachine` | Moving parts, camera | | Run control (reads) |
 | Road | `Road/RoadView`, `Road/BP_Road` | Road, scenery, broken track, items on the road, sky, finish | | Run control (reads) |
-| Feedback | `Feedback/RunFeedback`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, sound, vibration | | Run control (reads) |
+| Feedback | `Feedback/RunFeedback`, `Feedback/Haptics`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, sound, vibration | | Run control (reads) |
 | Screens | `UI/RunScreens`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
 
 C++ paths are inside `Source/RoadCrash/`, asset paths inside `Content/`.

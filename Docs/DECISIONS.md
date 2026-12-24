@@ -52,8 +52,12 @@ Decided on 2026-12-24 with the first playable version. How it works is in [ARCHI
 - **Low-water dust is height fog plus one screen layer.** Both are the same on every preset, because they decide how far the player can see.
 - **Colour comes from vertex colours and one shared material.** The only texture on 3D objects is one shared 512 surface mask, for road and grass.
 - **Screens are laid out in C++.** The layout can be reviewed and merged as text. A Blueprint sets font, icons and colours.
-- **On 120 Hz screens, frames are paced for 120 Hz while the game stays at 60 FPS.** Android would otherwise lower the screen to 60 Hz, where a slightly late frame waits for a whole frame. On the test phone this removed the last dips; see [PERFORMANCE.md](PERFORMANCE.md#gameplay).
+- **On 120 Hz screens, frames are paced for 120 Hz while the game stays at 60 FPS.** Android would otherwise lower the screen to 60 Hz, where a slightly late frame waits for a whole frame. On the test phone this removed the last dips. It costs about 0.9 W and half a degree there; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery).
+- **Vibration goes straight to Android, marked as coming from a game.** Unreal's force feedback sends it without a purpose. Android then treats it as touch feedback, and ignores it on phones where touch feedback is switched off. A small native call in `Feedback/Haptics` replaced it, on the same day.
+- **Vibrations differ by rhythm, not strength,** because many phones cannot change the strength.
 - **A graphics preset chosen by the player is set above the device profile's priority.** Otherwise the profile's own values would win.
+
+- **The reaction time stays as it is.** A player who passes a row outside its safe lane can have about 0.4 s for the next one at top speed, instead of 0.7 s. The row is in view for at least 1.8 s, even in full dust, and the owner accepted the balance after playing.
 
 ## AI-assisted development
 

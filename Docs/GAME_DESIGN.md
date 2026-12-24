@@ -68,6 +68,10 @@ Both use the same rules and systems. The best score of each is saved on the phon
 
 Menu with both modes and the best scores, display during a run (health, water, stars, score, distance or progress, pause), pause, result, and settings (graphics preset, sound, vibration).
 
+## Vibration
+
+Only for moments that matter, never during ordinary driving: one short pulse for a collision, two heavier ones for breaking down, three light ones for finishing a level. Switching vibration on in the settings gives one pulse as a sample.
+
 ## Art direction (approved: polished stylized 3D)
 
 Cheerful, chunky and clean, like a well-made toy.
@@ -109,9 +113,7 @@ Where they would connect:
 
 ## Open questions
 
-- Does the game feel right to the owner: speed, swipe distance, difficulty, dust?
 - What do stars and crowns cost and unlock, and are stars from failed runs kept?
 - How many levels, and what makes them different besides length?
 - Should Android's back action resume a paused run, or leave to the menu?
-- The promised reaction time counts from the safe lane of the last row. A player who passed that row in another free lane can need one more lane change, which leaves about 0.4 s instead of 0.7 s at top speed. Is that a fair penalty?
 - Music style. Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.

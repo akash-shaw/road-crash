@@ -128,7 +128,7 @@ The first playable version, measured on 2026-12-24 in endless mode at top speed,
 
 A recording made right after installing Low ran at 28.4 FPS and is left out, for the reason given under [Ten minutes](#ten-minutes). High was measured with the phone already at 45 °C.
 
-**Ten minutes on Medium:** 59.7 to 59.9 FPS in all eleven recordings, with 1% lows of 45 to 56. The run covered 13 km. Actors stayed at 21, and the game's own memory rose from 698 to 706 MB. The skin went from 42.4 to 44.0 °C, and the phone reported severe heat (status 3) in the last minute. It was charging, had been under test for over half an hour, and did not slow the game down. Heat while not charging is unknown.
+**Ten minutes on Medium:** 59.7 to 59.9 FPS in all eleven recordings, with 1% lows of 45 to 56. The run covered 13 km. Actors stayed at 21, and the game's own memory rose from 698 to 706 MB. The skin went from 42.4 to 44.0 °C, and the phone reported severe heat (status 3) in the last minute. It was charging, had been under test for over half an hour, and did not slow the game down. See [Heat and battery](#heat-and-battery).
 
 Medium uses 623 MB (total PSS) after ten minutes. A normal view takes about 50 draw calls.
 
@@ -142,6 +142,35 @@ Medium uses 623 MB (total PSS) after ten minutes. A normal view takes about 50 d
 | Low: the game itself limited to 30 FPS, besides the pacer | 95th percentile frame from 38–39 to 33.5–34 ms |
 
 OpenGL ES at 60 Hz also held 59.8–59.9 FPS in dust, using 60 MB less memory. Vulkan stays the default until more phones are tested.
+
+### Heat and battery
+
+Medium on Vulkan, 2026-12-24, self-steering endless mode at top speed. Four parts of about four minutes compared frames paced for 120 Hz, the game's setting, with 60 Hz. The phone was **plugged into USB** at 95% charge, and still took power from its battery.
+
+| Part | Pacing | Power taken from the battery | Mean skin temperature | Recordings, FPS | 1% low |
+|---|---|---|---|---|---|
+| 1 | 120 Hz | 1.2 W | 42.1 °C | 59.8, 59.8 | 54, 47 |
+| 2 | 60 Hz | 0.3 W | 41.7 °C | 59.8, 59.9 | 52, 55 |
+| 3 | 60 Hz | 0.3 W | 41.8 °C | 59.9, 57.8 | 54, 26 |
+| 4 | 120 Hz | 1.4 W | 42.4 °C | 59.8, 59.8 | 52, 50 |
+
+Power and temperature leave out the first minute of each part.
+
+- **60 Hz saves about 0.9 W and half a degree.** The power figure assumes that the cable supplied the same amount throughout.
+- **60 Hz leaves less spare time.** GPU time was 14.5–15.3 ms instead of 12.2–12.4, because the phone lowers the GPU clock. One of its four recordings had 5.5% late frames, against at most 0.3% at 120 Hz.
+- **The severe heat warning did not come back** in these 15 minutes. The phone stayed at light heat, and reached moderate at 43.5 °C in the last half minute.
+
+120 Hz stays, because steady frames matter more than half a degree. The saving is worth another look if battery use becomes a complaint. **Not measured:** battery life and heat with the cable unplugged, and 60 Hz by feel.
+
+`Scripts/phone_heat_test.sh` runs on the phone by itself, so that the cable can be unplugged. Unlock the phone, start the script and unplug within an hour. It then takes 16 minutes and slows the game to 5 FPS when it is done. Write `plugged` instead of `battery` to start at once, on the cable.
+
+```powershell
+adb push Scripts/phone_heat_test.sh /data/local/tmp/
+adb shell "setsid nohup sh /data/local/tmp/phone_heat_test.sh 4 battery >/dev/null 2>&1 &"
+adb pull /data/local/tmp/roadcrash_heat.csv Saved/
+```
+
+The runs count for the best scores, so copy the game's `Saved/SaveGames` folder first and put it back afterwards.
 
 ### Test scenes
 

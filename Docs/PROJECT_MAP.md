@@ -45,6 +45,7 @@ Each kind of fact has one home. Other files link to it.
 | `Scripts/Set-BuildEnv.ps1` | Prepares one PowerShell window for Android and engine commands |
 | `Scripts/Test-MachineReady.ps1` | Says whether there is enough memory and disk space for a heavy task |
 | `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
+| `Scripts/phone_heat_test.sh` | Runs on the phone by itself, also without a cable, and compares power, heat and frame times at 120 and 60 Hz; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery) |
 | `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-prototype-assets) |
 | `Scripts/make_audio_and_icons.py` | Computes the sounds, icons and surface texture |
 | `Scripts/unreal/build_slice_assets.py` | Imports all of these and builds materials, Blueprints and `L_Game`, inside the editor |
