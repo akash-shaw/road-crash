@@ -1,0 +1,52 @@
+# ROAD CRASH
+
+ROAD CRASH is a mobile game built with Unreal Engine. It is developed for Android first and designed to be playable offline.
+
+**Status:** project setup. The repository holds the Unreal project and its configuration. There is no gameplay or game content yet.
+
+## Prerequisites
+
+| Tool | Version |
+|---|---|
+| Unreal Engine | 5.9.0, with Android platform support |
+| Blender | 5.3.1 |
+| Git and Git LFS | Git LFS is required; assets do not load without it |
+
+For Android builds:
+
+- Android SDK Platform 36 and Build-Tools 36.0.0
+- Android NDK 27.2.12479018 (r27c)
+- CMake 3.22.1
+- Java 21 (the JBR bundled with Android Studio)
+
+For C++ work on Windows:
+
+- Visual Studio or Build Tools 2026 with MSVC v14.50
+- Windows 11 SDK 10.0.26100
+- .NET Framework 4.8 SDK and Targeting Pack
+
+## Get the project
+
+You need access to this private repository and an SSH key registered with GitHub.
+
+```sh
+git lfs install
+git clone git@github.com:akash-shaw/road-crash.git
+cd road-crash
+git config core.longpaths true
+cp Scripts/git-hooks/pre-commit .git/hooks/pre-commit
+```
+
+Run these in Git Bash. Then do the one-time [local settings](Docs/GIT_WORKFLOW.md#local-settings) step before opening the project.
+
+## Open the project
+
+Open `RoadCrash.uproject` with Unreal Engine 5.9. The first launch is slow because Unreal rebuilds its local caches.
+
+For Android, set the SDK, NDK and Java paths in **Project Settings > Platforms > Android SDK**. Unreal stores them per user, outside this repository.
+
+Android builds started from a terminal do not read those paths. Set `ANDROID_HOME` and `JAVA_HOME` in that terminal first.
+
+## Working on the project
+
+Read [Docs/GIT_WORKFLOW.md](Docs/GIT_WORKFLOW.md) before making changes. It covers asset locking, branches and what must stay out of Git.

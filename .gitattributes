@@ -1,0 +1,58 @@
+# Text is stored as LF and checked out with the platform's line endings.
+# .ini files stay on auto-detect: Unreal can write them as UTF-16, which forced
+# text conversion would corrupt.
+* text=auto
+
+*.cpp        text diff=cpp
+*.h          text diff=cpp
+*.cs         text diff=csharp
+*.py         text diff=python
+*.md         text
+*.json       text
+*.uproject   text
+*.uplugin    text
+*.sh         text eol=lf
+*.bat        text eol=crlf
+*.cmd        text eol=crlf
+*.ps1        text eol=crlf
+Scripts/git-hooks/* text eol=lf
+
+# --- Git LFS: non-mergeable, lock before editing ----------------------------
+*.uasset     filter=lfs diff=lfs merge=lfs -text lockable
+*.umap       filter=lfs diff=lfs merge=lfs -text lockable
+*.blend      filter=lfs diff=lfs merge=lfs -text lockable
+*.psd        filter=lfs diff=lfs merge=lfs -text lockable
+
+# --- Git LFS: large binaries ------------------------------------------------
+*.fbx        filter=lfs diff=lfs merge=lfs -text
+*.glb        filter=lfs diff=lfs merge=lfs -text
+*.abc        filter=lfs diff=lfs merge=lfs -text
+*.usdc       filter=lfs diff=lfs merge=lfs -text
+*.usdz       filter=lfs diff=lfs merge=lfs -text
+*.tga        filter=lfs diff=lfs merge=lfs -text
+*.exr        filter=lfs diff=lfs merge=lfs -text
+*.hdr        filter=lfs diff=lfs merge=lfs -text
+*.tif        filter=lfs diff=lfs merge=lfs -text
+*.tiff       filter=lfs diff=lfs merge=lfs -text
+*.mp4        filter=lfs diff=lfs merge=lfs -text
+*.mov        filter=lfs diff=lfs merge=lfs -text
+*.webm       filter=lfs diff=lfs merge=lfs -text
+
+# --- Usually small: ordinary Git binaries -----------------------------------
+# For an individual file over about 1 MB: git lfs track --filename "path/to/file"
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.webp       binary
+*.ico        binary
+*.wav        binary
+*.ogg        binary
+*.mp3        binary
+*.ttf        binary
+*.otf        binary
+*.jar        binary
+*.aar        binary
+*.dll        binary
+*.so         binary
+*.lib        binary
+*.a          binary

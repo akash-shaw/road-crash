@@ -1,0 +1,25 @@
+#!/bin/sh
+# Blocks commits that contain Unreal secrets or large files outside Git LFS.
+# Install: cp Scripts/git-hooks/pre-commit .git/hooks/pre-commit
+limit=5242880
+fail=0
+
+if git grep --cached -qE '^[+]?(SecurityToken|KeyStorePassword|KeyPassword)=[^[:space:]]' -- '*.ini'; then
+	echo "pre-commit: secret value found in these staged .ini files:" >&2
+	git grep --cached -lE '^[+]?(SecurityToken|KeyStorePassword|KeyPassword)=[^[:space:]]' -- '*.ini' >&2
+	echo "Move it to Config/UserEngine.ini (see Docs/GIT_WORKFLOW.md)." >&2
+	fail=1
+fi
+
+# LFS files are staged as small pointers, so only non-LFS files can exceed this.
+large=$(git diff --cached --raw --no-abbrev --no-renames --diff-filter=AM |
+while IFS="$(printf '\t')" read -r meta path; do
+	size=$(git cat-file -s "$(echo "$meta" | cut -d' ' -f4)" 2>/dev/null || echo 0)
+	[ "$size" -gt "$limit" ] && echo "  $path ($size bytes)"
+done)
+if [ -n "$large" ]; then
+	echo "pre-commit: files over 5 MB are not in Git LFS:" >&2
+	echo "$large" >&2
+	fail=1
+fi
+exit $fail
