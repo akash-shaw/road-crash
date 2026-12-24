@@ -94,9 +94,9 @@ void FTrackGenerator::AddRow()
 	const int32 PreviousLane = SafeLane;
 	const float LaneRoll = Random.FRand();
 	int32 NewLane = PreviousLane;
-	if (LaneRoll > 0.25f)
+	if (LaneRoll > Balance->SameLaneChance)
 	{
-		const int32 Step = LaneRoll > 0.85f ? 2 : 1;
+		const int32 Step = LaneRoll > 1.f - Balance->FarLaneChance ? 2 : 1;
 		const int32 Direction = Random.FRand() < 0.5f ? -1 : 1;
 		NewLane = FMath::Clamp(PreviousLane + Step * Direction, 0, RoadCrash::NumLanes - 1);
 		if (NewLane == PreviousLane)
@@ -172,8 +172,8 @@ void FTrackGenerator::AddRow()
 	if (Random.FRand() < Balance->StarLineChance)
 	{
 		const double Last = bWater ? Centre - Balance->StarSpacing : Centre;
-		const double Earliest = LastRowEnd + 2.0 * Balance->MachineHalfLength + Speed * (0.5 * Balance->ReactionTime + LaneChanges * Balance->LaneChangeTime);
-		const int32 Wanted = Random.RandRange(3, FMath::Max(3, Balance->MaxStarsInLine));
+		const double Earliest = LastRowEnd + 2.0 * Balance->MachineHalfLength + Speed * (Balance->StarDelay + LaneChanges * Balance->LaneChangeTime);
+		const int32 Wanted = Random.RandRange(FMath::Min(Balance->MinStarsInLine, Balance->MaxStarsInLine), Balance->MaxStarsInLine);
 		for (int32 Index = 0; Index < Wanted && Last - Index * Balance->StarSpacing > Earliest; ++Index)
 		{
 			AddItem(ETrackItem::Star, Last - Index * Balance->StarSpacing, SafeOffset);

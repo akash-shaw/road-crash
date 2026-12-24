@@ -7,7 +7,8 @@
 class ARoadCrashGameMode;
 class UInputAction;
 class UInputMappingContext;
-class UUserWidget;
+class URunScreens;
+enum class ERunState : uint8;
 
 /** Turns swipes and keys into requests to the run, and puts the screens on the display. */
 UCLASS(Blueprintable)
@@ -23,7 +24,7 @@ protected:
 	virtual void SetupInputComponent() override;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Road Crash")
-	TSubclassOf<UUserWidget> ScreensClass;
+	TSubclassOf<URunScreens> ScreensClass;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> Keys;
@@ -34,7 +35,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> RightAction;
 
-	/** Pauses a run, and resumes a paused one. Also the back action on Android. */
+	/** Closes the settings, or else pauses a run or resumes a paused one. Also the back action on Android. */
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> PauseAction;
 
@@ -50,6 +51,7 @@ private:
 	void MoveLeft();
 	void MoveRight();
 	void TogglePause();
+	void OnRunStateChanged(ERunState State);
 	void Steer(int32 Direction);
 	ARoadCrashGameMode* GetRunGameMode() const;
 
@@ -58,5 +60,5 @@ private:
 	ETouchIndex::Type ActiveFinger = ETouchIndex::MAX_TOUCHES;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UUserWidget> Screens;
+	TObjectPtr<URunScreens> Screens;
 };

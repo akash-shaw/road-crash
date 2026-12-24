@@ -443,6 +443,16 @@ void URunScreens::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+bool URunScreens::GoBack()
+{
+	if (!SettingsPanel || !SettingsPanel->IsVisible())
+	{
+		return false;
+	}
+	CloseSettings();
+	return true;
+}
+
 void URunScreens::ShowPanel(UWidget* Shown)
 {
 	for (UWidget* Panel : {MenuPanel.Get(), PausePanel.Get(), ResultPanel.Get(), SettingsPanel.Get()})

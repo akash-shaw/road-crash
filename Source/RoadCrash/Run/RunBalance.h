@@ -57,6 +57,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Movement", meta = (Units = "s", ClampMin = 0.05))
 	float LaneChangeTime = 0.2f;
 
+	/** Limits for a change that starts between lanes, as parts of the lane change time. */
+	UPROPERTY(EditAnywhere, Category = "Movement", meta = (ClampMin = 0.1, ClampMax = 1))
+	float ShortestLaneChange = 0.4f;
+
+	UPROPERTY(EditAnywhere, Category = "Movement", meta = (ClampMin = 1, ClampMax = 2))
+	float LongestLaneChange = 1.5f;
+
 	/** Collision size of the machine. Smaller than it looks, so that near misses are forgiven. */
 	UPROPERTY(EditAnywhere, Category = "Movement", meta = (Units = "cm", ClampMin = 1))
 	float MachineHalfLength = 105.f;
@@ -97,6 +104,13 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Obstacles", meta = (ClampMin = 0, ClampMax = 1))
 	float BlockChanceHard = 0.85f;
+
+	/** Chance that the safe lane of a row is the same as before, and that it is two lanes over. Otherwise it is the next lane. */
+	UPROPERTY(EditAnywhere, Category = "Obstacles", meta = (ClampMin = 0, ClampMax = 1))
+	float SameLaneChance = 0.25f;
+
+	UPROPERTY(EditAnywhere, Category = "Obstacles", meta = (ClampMin = 0, ClampMax = 1))
+	float FarLaneChance = 0.15f;
 
 	UPROPERTY(EditAnywhere, Category = "Obstacles")
 	FObstacleBalance Pothole;
@@ -171,6 +185,14 @@ public:
 	/** Chance that the gap before a row of obstacles holds a line of stars. */
 	UPROPERTY(EditAnywhere, Category = "Score", meta = (ClampMin = 0, ClampMax = 1))
 	float StarLineChance = 0.7f;
+
+	/** Time to react after a row before the next stars, on top of the lane changes. */
+	UPROPERTY(EditAnywhere, Category = "Score", meta = (Units = "s", ClampMin = 0))
+	float StarDelay = 0.35f;
+
+	/** Lines are shorter where the gap has no room. */
+	UPROPERTY(EditAnywhere, Category = "Score", meta = (ClampMin = 1, ClampMax = 12))
+	int32 MinStarsInLine = 3;
 
 	UPROPERTY(EditAnywhere, Category = "Score", meta = (ClampMin = 1, ClampMax = 12))
 	int32 MaxStarsInLine = 6;

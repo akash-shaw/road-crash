@@ -32,15 +32,18 @@ public:
 		}
 		const FVector2D Travel = (Position - Anchor) / ShortSide;
 		const int32 Direction = Travel.X < 0.0 ? -1 : 1;
-		if (LastDirection != 0 && Direction == LastDirection && FMath::Abs(Travel.X) < RepeatThreshold)
+		if (LastDirection != 0)
 		{
 			// Follow the finger to its furthest point, so that turning back is noticed at once.
-			Furthest = Direction > 0 ? FMath::Max(Furthest, Position.X) : FMath::Min(Furthest, Position.X);
+			Furthest = LastDirection > 0 ? FMath::Max(Furthest, Position.X) : FMath::Min(Furthest, Position.X);
 			if (FMath::Abs(Position.X - Furthest) / ShortSide >= Threshold)
 			{
 				return Fire(-LastDirection, Position);
 			}
-			return 0;
+			if (Travel.X * LastDirection < RepeatThreshold)
+			{
+				return 0;
+			}
 		}
 		if (FMath::Abs(Travel.X) < Threshold || FMath::Abs(Travel.X) < FMath::Abs(Travel.Y))
 		{

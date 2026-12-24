@@ -28,6 +28,10 @@ class ROADCRASH_API URunScreens : public UUserWidget
 {
 	GENERATED_BODY()
 
+public:
+	/** Closes the settings if they are open, and returns whether they were. */
+	bool GoBack();
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;

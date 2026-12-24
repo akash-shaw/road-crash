@@ -120,7 +120,8 @@ void ARunFeedback::OnRunStateChanged(ERunState State)
 		}
 		if (State == ERunState::Running)
 		{
-			if (!Audio->IsPlaying()) { Audio->FadeIn(0.15f); }
+			// A sound that is still fading out after a short pause counts as playing, but is about to stop.
+			if (!Audio->IsPlaying() || Audio->GetPlayState() == EAudioComponentPlayState::FadingOut) { Audio->FadeIn(0.15f); }
 		}
 		else if (Audio->IsPlaying())
 		{
@@ -162,7 +163,7 @@ void ARunFeedback::OnRunEvent(const FRunEvent& Event)
 	case ERunEvent::WaterCollected:
 		Play(WaterSound);
 		Burst(EBit::Drop, 22, At, 330.f, 480.f);
-		Vibrate(0.25f, 0.06f);
+		Vibrate(0.4f, 0.05f);   // Android ignores strengths below 0.3
 		break;
 	case ERunEvent::ObstacleHit:
 		Play(CrashSound);
@@ -278,7 +279,7 @@ void ARunFeedback::MoveBits(float DeltaSeconds)
 		}
 		if (bAny || Pool.bShown)
 		{
-			BitInstances[Index]->BatchUpdateInstancesTransforms(0, Scratch, true, true, true);
+			BitInstances[Index]->BatchUpdateInstancesTransforms(0, Scratch, true, false, true);   // false: see RoadView.cpp
 		}
 		if (bAny != Pool.bShown)
 		{

@@ -14,8 +14,14 @@
 
 namespace
 {
-	/** Zero scale draws nothing, and moving an instance costs less than removing it. */
-	const FTransform Hidden(FQuat::Identity, FVector(0.0, 0.0, -10000.0), FVector::ZeroVector);
+	// Instances are moved with bMarkRenderStateDirty = false throughout. The engine then sends only what changed; with true
+	// it would destroy and rebuild the whole component on the render thread every time.
+
+	/** Zero scale draws nothing, and moving an instance costs less than removing it. It stays near the machine to keep bounds small. */
+	FTransform HiddenAt(double Distance)
+	{
+		return FTransform(FQuat::Identity, FVector(Distance, 0.0, 0.0), FVector::ZeroVector);
+	}
 }
 
 ARoadView::ARoadView()
@@ -35,7 +41,7 @@ UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 
 	Component->SetCastShadow(bShadow);
 	Component->SetupAttachment(RootComponent);
 	TArray<FTransform> Start;
-	Start.Init(Hidden, Count);
+	Start.Init(HiddenAt(0.0), Count);
 	Component->AddInstances(Start, false);
 	Component->RegisterComponent();
 	return Component;
@@ -150,10 +156,10 @@ void ARoadView::ResetForRun()
 	ShownRun = GameMode->GetRunNumber();
 	ShownFirst = MIN_int64;
 	NextDamage = 0;
-	Scratch.Init(Hidden, PiecesOfEachDamageMesh);
+	Scratch.Init(HiddenAt(GameMode->GetRun().GetDistance()), PiecesOfEachDamageMesh);
 	for (UInstancedStaticMeshComponent* Component : DamageInstances)
 	{
-		Component->BatchUpdateInstancesTransforms(0, Scratch, false, true, true);
+		Component->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
 	}
 	const FRunSimulation& Run = GameMode->GetRun();
 	LastDamage = FVector2D(Run.GetDistance() + DrillAhead, Run.GetOffset());
@@ -179,8 +185,7 @@ void ARoadView::Tick(float DeltaSeconds)
 	const int64 First = FirstSegment(Run.GetDistance(), SegmentLength);
 	if (First != ShownFirst)
 	{
-		const bool bAll = ShownFirst == MIN_int64 || First < ShownFirst || First - ShownFirst >= NumSegments;
-		const int64 From = bAll ? First : ShownFirst + NumSegments;
+		const int64 From = FirstToFill(First, ShownFirst, NumSegments);
 		ShownFirst = First;
 		for (int64 Segment = From; Segment < First + NumSegments; ++Segment)
 		{
@@ -216,7 +221,7 @@ void ARoadView::FillSegment(int64 Segment)
 	const double Start = Segment * static_cast<double>(SegmentLength);
 	for (UInstancedStaticMeshComponent* Component : SegmentInstances)
 	{
-		Component->UpdateInstanceTransform(Slot, FTransform(FVector(Start, 0.0, 0.0)), false, true, true);
+		Component->UpdateInstanceTransform(Slot, FTransform(FVector(Start, 0.0, 0.0)), false, false, true);
 	}
 
 	const float Density = static_cast<float>(SceneryDensity[Quality]);
@@ -239,9 +244,9 @@ void ARoadView::FillSegment(int64 Segment)
 			const double Scale = Random.FRandRange(Kind.MinScale, Kind.MaxScale);
 			Scratch.Add(bThere && bInQuality
 				? FTransform(FRotator(0.0, Yaw, 0.0), FVector(Start + Along * SegmentLength, Side * Across, GroundHeightAt(Along * SegmentLength, Side * Across) - 4.0), FVector(Scale))
-				: Hidden);
+				: HiddenAt(Start));
 		}
-		SceneryInstances[Index]->BatchUpdateInstancesTransforms(Slot * Kind.PerSegment, Scratch, false, true, true);
+		SceneryInstances[Index]->BatchUpdateInstancesTransforms(Slot * Kind.PerSegment, Scratch, false, false, true);
 	}
 }
 
@@ -279,7 +284,7 @@ void ARoadView::PlaceDamage(const FVector2D& Position, double Yaw)
 	const double Turned = (Round * 5 + Kind * 3) % 2 == 0 ? 0.0 : 180.0;
 	const double Height = 0.35 * (NextDamage % 3);
 	DamageInstances[Kind]->UpdateInstanceTransform(Round % PiecesOfEachDamageMesh,
-		FTransform(FRotator(0.0, Yaw + Turned, 0.0), FVector(Position.X, Position.Y, Height)), false, true, true);
+		FTransform(FRotator(0.0, Yaw + Turned, 0.0), FVector(Position.X, Position.Y, Height)), false, false, true);
 	NextDamage = (NextDamage + 1) % (Kinds * PiecesOfEachDamageMesh * 2);
 }
 
@@ -320,9 +325,9 @@ void ARoadView::ShowItems(bool bChanged)
 		}
 		while (Scratch.Num() < Count)
 		{
-			Scratch.Add(Hidden);
+			Scratch.Add(HiddenAt(Run.GetDistance()));
 		}
-		Pair.Value->BatchUpdateInstancesTransforms(0, Scratch, false, true, true);
+		Pair.Value->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
 	}
 
 	if (!bBlobShadows || !ShadowInstances)
@@ -348,8 +353,8 @@ void ARoadView::ShowItems(bool bChanged)
 	const int32 Used = Scratch.Num();
 	while (Scratch.Num() < ShownShadows)
 	{
-		Scratch.Add(Hidden);
+		Scratch.Add(HiddenAt(Run.GetDistance()));
 	}
 	ShownShadows = Used;
-	ShadowInstances->BatchUpdateInstancesTransforms(0, Scratch, false, true, true);
+	ShadowInstances->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
 }

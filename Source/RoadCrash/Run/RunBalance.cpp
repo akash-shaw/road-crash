@@ -56,6 +56,10 @@ EDataValidationResult URunBalance::IsDataValid(FDataValidationContext& Context) 
 	{
 		Context.AddError(LOCTEXT("Width", "An obstacle reaches into the next lane."));
 	}
+	if (Pipes.HalfWidth + MachineHalfWidth >= 1.5f * LaneWidth)
+	{
+		Context.AddError(LOCTEXT("PipesWidth", "The pipes reach into the third lane."));
+	}
 	return Context.GetNumErrors() > 0 ? EDataValidationResult::Invalid : EDataValidationResult::Valid;
 }
 #endif

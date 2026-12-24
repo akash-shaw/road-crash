@@ -38,7 +38,7 @@ The rules are approved. The numbers are **provisional**, and all of them are in 
 - Swipe anywhere outside a button. The swipe counts as soon as the finger has moved 5.5% of the screen width, without waiting for it to lift.
 - One gesture moves one lane. Turning the finger back moves back, and a very long swipe moves a second lane.
 - For testing on a computer: A and D or the arrow keys, the mouse as a finger, and P to pause.
-- Android's back action pauses a run and resumes a paused one (provisional).
+- Android's back action closes the settings, pauses a run, or resumes a paused one (provisional).
 - The run pauses by itself when the player leaves the app (provisional).
 
 ### Camera
@@ -113,4 +113,5 @@ Where they would connect:
 - What do stars and crowns cost and unlock, and are stars from failed runs kept?
 - How many levels, and what makes them different besides length?
 - Should Android's back action resume a paused run, or leave to the menu?
+- The promised reaction time counts from the safe lane of the last row. A player who passed that row in another free lane can need one more lane change, which leaves about 0.4 s instead of 0.7 s at top speed. Is that a fair penalty?
 - Music style. Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.

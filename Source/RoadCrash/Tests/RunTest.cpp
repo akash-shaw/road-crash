@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Feedback/RunFeedback.h"
+#include "Game/RoadCrashGameMode.h"
 #include "Player/SwipeDetector.h"
 #include "Road/RoadView.h"
 #include "Run/RunBalance.h"
@@ -14,7 +15,17 @@ namespace
 {
 	constexpr double Frame = 1.0 / 60.0;
 
-	const URunBalance& Defaults() { return *GetDefault<URunBalance>(); }
+	/** The balance the game is played with, not the defaults in C++, so that an unfair change to the asset fails here. */
+	const URunBalance& Shipped()
+	{
+		static TWeakObjectPtr<UClass> GameModeClass;
+		if (!GameModeClass.IsValid())
+		{
+			GameModeClass = LoadClass<ARoadCrashGameMode>(nullptr, TEXT("/Game/Core/BP_GameMode.BP_GameMode_C"));
+			checkf(GameModeClass.IsValid(), TEXT("BP_GameMode is missing"));
+		}
+		return GameModeClass->GetDefaultObject<ARoadCrashGameMode>()->GetBalance();
+	}
 
 	FRunSimulation StartedRun(const URunBalance& Balance, ERunMode Mode = ERunMode::Endless, int32 Seed = 1)
 	{
@@ -59,23 +70,23 @@ namespace
 RUN_TEST(FLaneTest, "Movement.LanesAndEdges")
 bool FLaneTest::RunTest(const FString&)
 {
-	FRunSimulation Run = StartedRun(Defaults());
+	FRunSimulation Run = StartedRun(Shipped());
 	TestTrue(TEXT("Moves left"), Run.ChangeLane(-1));
 	TestFalse(TEXT("Stops at the left edge"), Run.ChangeLane(-1));
 	Play(Run, 0.5);
-	TestEqual(TEXT("Rests exactly on the left lane"), Run.GetOffset(), -static_cast<double>(Defaults().LaneWidth));
+	TestEqual(TEXT("Rests exactly on the left lane"), Run.GetOffset(), -static_cast<double>(Shipped().LaneWidth));
 	TestTrue(TEXT("Moves right"), Run.ChangeLane(1));
 	TestTrue(TEXT("Second swipe counts at once"), Run.ChangeLane(1));
 	TestFalse(TEXT("Stops at the right edge"), Run.ChangeLane(1));
-	Play(Run, Defaults().LaneChangeTime * 1.5 + 2.0 * Frame);
-	TestEqual(TEXT("Two quick swipes arrive two lanes over"), Run.GetOffset(), static_cast<double>(Defaults().LaneWidth));
+	Play(Run, Shipped().LaneChangeTime * 1.5 + 2.0 * Frame);
+	TestEqual(TEXT("Two quick swipes arrive two lanes over"), Run.GetOffset(), static_cast<double>(Shipped().LaneWidth));
 	return true;
 }
 
 RUN_TEST(FReversalTest, "Movement.ChangeOfMind")
 bool FReversalTest::RunTest(const FString&)
 {
-	FRunSimulation Run = StartedRun(Defaults());
+	FRunSimulation Run = StartedRun(Shipped());
 	Run.ChangeLane(1);
 	double Previous = Run.GetOffset();
 	double LargestStep = 0.0;
@@ -87,7 +98,7 @@ bool FReversalTest::RunTest(const FString&)
 		Previous = Run.GetOffset();
 	}
 	TestEqual(TEXT("Returns to the centre lane"), Run.GetOffset(), 0.0);
-	TestTrue(TEXT("Never jumps"), LargestStep < 0.35 * Defaults().LaneWidth);
+	TestTrue(TEXT("Never jumps"), LargestStep < 0.35 * Shipped().LaneWidth);
 	return true;
 }
 
@@ -96,7 +107,7 @@ bool FFrameRateTest::RunTest(const FString&)
 {
 	auto DistanceAt = [](double Step)
 	{
-		FRunSimulation Run = StartedRun(Defaults(), ERunMode::Endless, 5);
+		FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 5);
 		Run.SetInvulnerable(true);
 		Play(Run, 20.0, Step);
 		return Run.GetDistance();
@@ -121,6 +132,14 @@ bool FSwipeTest::RunTest(const FString&)
 		TestEqual(TEXT("Right, before the finger lifts"), Swipe.Move(From + FVector2D(7.0 * Unit, 1.0), Screen), 1);
 		TestEqual(TEXT("One gesture is one lane"), Swipe.Move(From + FVector2D(16.0 * Unit, 1.0), Screen), 0);
 		TestEqual(TEXT("Turning back swipes left"), Swipe.Move(From + FVector2D(9.0 * Unit, 1.0), Screen), -1);
+		Swipe.Begin(From);
+		Swipe.Move(From + FVector2D(6.0 * Unit, 0.0), Screen);
+		Swipe.Move(From + FVector2D(9.0 * Unit, 0.0), Screen);
+		TestEqual(TEXT("Turning back counts from the furthest point"), Swipe.Move(From + FVector2D(3.0 * Unit, 0.0), Screen), -1);
+		Swipe.Begin(From);
+		Swipe.Move(From + FVector2D(6.0 * Unit, 0.0), Screen);
+		Swipe.Move(From + FVector2D(12.0 * Unit, 0.0), Screen);
+		TestEqual(TEXT("Turning back past the start in one frame"), Swipe.Move(From + FVector2D(5.0 * Unit, 0.0), Screen), -1);
 		Swipe.End();
 		TestEqual(TEXT("Nothing after lifting"), Swipe.Move(From - FVector2D(40.0 * Unit, 0.0), Screen), 0);
 		Swipe.Begin(From);
@@ -139,11 +158,11 @@ bool FCollisionTest::RunTest(const FString&)
 	// Find a seed whose first row blocks the centre lane, then drive into it.
 	for (int32 Seed = 1; Seed < 50; ++Seed)
 	{
-		FRunSimulation Run = StartedRun(Defaults(), ERunMode::Endless, Seed);
+		FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, Seed);
 		const FTrackRow Row = Run.GetTrack().GetRows()[0];
 		const FTrackItem* Blocking = Run.GetTrack().GetItems().FindByPredicate([](const FTrackItem& Item)
 		{
-			return IsObstacle(Item.Type) && FMath::Abs(Item.Offset) < Defaults().GetObstacle(Item.Type).HalfWidth;
+			return IsObstacle(Item.Type) && FMath::Abs(Item.Offset) < Shipped().GetObstacle(Item.Type).HalfWidth;
 		});
 		if (!Blocking || Blocking->Distance > Row.End)
 		{
@@ -155,7 +174,7 @@ bool FCollisionTest::RunTest(const FString&)
 			Run.Advance(Frame);
 		}
 		TestEqual(TEXT("One hit"), CountEvents(Run, ERunEvent::ObstacleHit), 1);
-		TestEqual(TEXT("Damage of one obstacle"), Run.GetHealth(), Defaults().MaxHealth - Defaults().GetObstacle(Obstacle.Type).Damage);
+		TestEqual(TEXT("Damage of one obstacle"), Run.GetHealth(), Shipped().MaxHealth - Shipped().GetObstacle(Obstacle.Type).Damage);
 		TestTrue(TEXT("Recovering"), Run.IsRecovering());
 		TestFalse(TEXT("The obstacle is gone"), Run.GetTrack().GetItems().ContainsByPredicate([&Obstacle](const FTrackItem& Item) { return Item.Id == Obstacle.Id; }));
 		return true;
@@ -167,7 +186,7 @@ bool FCollisionTest::RunTest(const FString&)
 RUN_TEST(FFailureTest, "Health.RunFailsAndResets")
 bool FFailureTest::RunTest(const FString&)
 {
-	FRunSimulation Run = StartedRun(Defaults(), ERunMode::Endless, 3);
+	FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 3);
 	TestTrue(TEXT("Driving without steering ends the run"), PlayUntilState(Run, ERunState::Failed, 300.0, false));
 	TestEqual(TEXT("Health stops at zero"), Run.GetHealth(), 0.f);
 	const double Distance = Run.GetDistance();
@@ -177,8 +196,8 @@ bool FFailureTest::RunTest(const FString&)
 	Play(Run, 1.0);
 	TestTrue(TEXT("Nothing moves after failure"), Run.GetDistance() == Distance && Run.GetScore() == Score && Run.GetWater() == Water);
 
-	Run.Reset(Defaults(), ERunMode::Endless, 3);
-	TestTrue(TEXT("Everything is reset"), Run.GetHealth() == Defaults().MaxHealth && Run.GetWater() == Defaults().MaxWater && Run.GetDust() == 0.f
+	Run.Reset(Shipped(), ERunMode::Endless, 3);
+	TestTrue(TEXT("Everything is reset"), Run.GetHealth() == Shipped().MaxHealth && Run.GetWater() == Shipped().MaxWater && Run.GetDust() == 0.f
 		&& Run.GetStars() == 0 && Run.GetScore() == 0 && Run.GetDistance() == 0.0 && Run.GetOffset() == 0.0 && !Run.IsRecovering() && Run.GetEvents().IsEmpty());
 	return true;
 }
@@ -188,7 +207,7 @@ bool FFailureTest::RunTest(const FString&)
 RUN_TEST(FWaterTest, "Water.UseAndDust")
 bool FWaterTest::RunTest(const FString&)
 {
-	URunBalance* Balance = NewObject<URunBalance>();
+	URunBalance* Balance = DuplicateObject(&Shipped(), GetTransientPackage());
 	Balance->SecondsBetweenBottles = 100000.f;   // the first bottle is then out of reach
 	FRunSimulation Run = StartedRun(*Balance);
 	Run.SetInvulnerable(true);
@@ -228,8 +247,8 @@ bool FWaterSupplyTest::RunTest(const FString&)
 {
 	for (int32 Seed = 1; Seed <= 40; ++Seed)
 	{
-		FRunSimulation Run = StartedRun(Defaults(), ERunMode::Endless, Seed);
-		float Lowest = Defaults().MaxWater;
+		FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, Seed);
+		float Lowest = Shipped().MaxWater;
 		for (double Time = 0.0; Time < 240.0; Time += Frame)
 		{
 			Run.SteerSafely();
@@ -249,7 +268,7 @@ bool FWaterSupplyTest::RunTest(const FString&)
 RUN_TEST(FScoreTest, "Score.StarsCountOnce")
 bool FScoreTest::RunTest(const FString&)
 {
-	FRunSimulation Run = StartedRun(Defaults(), ERunMode::Endless, 7);
+	FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 7);
 	TSet<double> Places;
 	int32 Collected = 0;
 	for (double Time = 0.0; Time < 60.0; Time += Frame)
@@ -269,7 +288,7 @@ bool FScoreTest::RunTest(const FString&)
 	TestTrue(TEXT("The safe route collects stars"), Collected > 20);
 	TestEqual(TEXT("Every star counts once"), Places.Num(), Collected);
 	TestEqual(TEXT("Star count"), Run.GetStars(), Collected);
-	TestEqual(TEXT("Score"), Run.GetScore(), Run.GetMetres() * Defaults().PointsPerMetre + Collected * Defaults().PointsPerStar);
+	TestEqual(TEXT("Score"), Run.GetScore(), Run.GetMetres() * Shipped().PointsPerMetre + Collected * Shipped().PointsPerStar);
 	return true;
 }
 
@@ -281,7 +300,7 @@ bool FDeterministicTest::RunTest(const FString&)
 	auto Describe = [](int32 Seed, double Step)
 	{
 		FTrackGenerator Track;
-		Track.Reset(Defaults(), ERunMode::Endless, Seed);
+		Track.Reset(Shipped(), ERunMode::Endless, Seed);
 		for (double Distance = Step; Distance <= 200000.0; Distance += Step) { Track.GenerateTo(Distance); }
 		Track.GenerateTo(200000.0);
 		FString Text;
@@ -296,7 +315,7 @@ bool FDeterministicTest::RunTest(const FString&)
 RUN_TEST(FFairnessTest, "Track.AlwaysASafeRoute")
 bool FFairnessTest::RunTest(const FString&)
 {
-	const URunBalance& Balance = Defaults();
+	const URunBalance& Balance = Shipped();
 	for (int32 Seed = 1; Seed <= 300; ++Seed)
 	{
 		for (const ERunMode Mode : {ERunMode::Level, ERunMode::Endless})
@@ -339,7 +358,7 @@ bool FPlayableTest::RunTest(const FString&)
 {
 	// Plays by the real rules, as someone who sees a row only after passing the one before, and needs most of the
 	// promised reaction time to move. If the track were unfair at any speed, this player would be hit.
-	const URunBalance& Balance = Defaults();
+	const URunBalance& Balance = Shipped();
 	for (int32 Seed = 1; Seed <= 60; ++Seed)
 	{
 		FRunSimulation Run = StartedRun(Balance, ERunMode::Endless, Seed);
@@ -374,24 +393,24 @@ bool FPlayableTest::RunTest(const FString&)
 RUN_TEST(FSightTest, "Track.NextRowIsVisibleInFullDust")
 bool FSightTest::RunTest(const FString&)
 {
-	const URunBalance& Balance = Defaults();
+	const URunBalance& Balance = Shipped();
 	TestTrue(TEXT("Sight at full dust covers reaction and two lane changes at top speed"),
 		Balance.FullDustSight >= Balance.MaxSpeed * (Balance.ReactionTime + 2.0 * Balance.LaneChangeTime));
 	double Last = MAX_dbl;
 	for (float Dust = 0.f; Dust <= 1.f; Dust += 0.1f)
 	{
-		const double Sight = ARunFeedback::SightAt(Dust, 42000.0, Balance.FullDustSight);
+		const double Sight = ARunFeedback::SightAt(Dust, 75000.0, Balance.FullDustSight);
 		TestTrue(TEXT("More dust means less sight"), Sight < Last);
 		Last = Sight;
 	}
-	TestTrue(TEXT("Full dust gives the promised sight"), FMath::IsNearlyEqual(ARunFeedback::SightAt(1.f, 42000.0, Balance.FullDustSight), static_cast<double>(Balance.FullDustSight), 1.0));
+	TestTrue(TEXT("Full dust gives the promised sight"), FMath::IsNearlyEqual(ARunFeedback::SightAt(1.f, 75000.0, Balance.FullDustSight), static_cast<double>(Balance.FullDustSight), 1.0));
 	return true;
 }
 
 RUN_TEST(FDifficultyTest, "Track.GetsHarder")
 bool FDifficultyTest::RunTest(const FString&)
 {
-	const URunBalance& Balance = Defaults();
+	const URunBalance& Balance = Shipped();
 	double Early = 0.0;
 	double Late = 0.0;
 	for (int32 Seed = 1; Seed <= 40; ++Seed)
@@ -415,9 +434,10 @@ bool FDifficultyTest::RunTest(const FString&)
 RUN_TEST(FBoundedTest, "Track.LongRunStaysSmall")
 bool FBoundedTest::RunTest(const FString&)
 {
-	FRunSimulation Run = StartedRun(Defaults(), ERunMode::Endless, 21);
+	FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 21);
 	int32 MostItems = 0;
 	int32 MostOfOneKind = 0;
+	int32 MostStars = 0;
 	for (double Time = 0.0; Time < 1800.0; Time += Frame)
 	{
 		Run.SteerSafely();
@@ -426,11 +446,16 @@ bool FBoundedTest::RunTest(const FString&)
 		int32 Counts[static_cast<int32>(ETrackItem::Count)] = {};
 		for (const FTrackItem& Item : Run.GetTrack().GetItems()) { ++Counts[static_cast<int32>(Item.Type)]; }
 		MostItems = FMath::Max(MostItems, Run.GetTrack().GetItems().Num());
-		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Star); ++Kind) { MostOfOneKind = FMath::Max(MostOfOneKind, Counts[Kind]); }
+		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
+		{
+			int32& Most = Kind == static_cast<int32>(ETrackItem::Star) ? MostStars : MostOfOneKind;
+			Most = FMath::Max(Most, Counts[Kind]);
+		}
 	}
 	TestTrue(TEXT("Half an hour passes"), Run.GetState() == ERunState::Running && Run.GetMetres() > 35000);
 	TestTrue(FString::Printf(TEXT("At most 90 items exist (%d)"), MostItems), MostItems <= 90);
-	TestTrue(FString::Printf(TEXT("All obstacles of one kind can be drawn (%d)"), MostOfOneKind), MostOfOneKind <= 24);
+	TestTrue(FString::Printf(TEXT("Everything else of one kind can be drawn (%d)"), MostOfOneKind), MostOfOneKind <= ARoadView::MaxShownItems);
+	TestTrue(FString::Printf(TEXT("All stars can be drawn (%d)"), MostStars), MostStars <= ARoadView::MaxShownStars);
 	return true;
 }
 
@@ -446,7 +471,7 @@ bool FSegmentTest::RunTest(const FString&)
 	for (double Distance = 0.0; Distance < 3000000.0; Distance += 37.0)
 	{
 		const int64 First = ARoadView::FirstSegment(Distance, Length);
-		for (int64 Segment = FMath::Max(First, Shown + Num); Shown == MIN_int64 ? Segment < First + Num : Segment < First + Num; ++Segment)
+		for (int64 Segment = ARoadView::FirstToFill(First, Shown, Num); Segment < First + Num; ++Segment)
 		{
 			Slots[ARoadView::SlotOf(Segment, Num)] = Segment;
 			++Refilled;
@@ -467,6 +492,7 @@ bool FSegmentTest::RunTest(const FString&)
 		}
 	}
 	TestEqual(TEXT("Each new segment is filled once"), Refilled, Num + 999);
+	TestTrue(TEXT("A jump back or far ahead fills everything"), ARoadView::FirstToFill(-1, 500, Num) == -1 && ARoadView::FirstToFill(900, 500, Num) == 900);
 	return true;
 }
 
@@ -476,7 +502,7 @@ RUN_TEST(FLifecycleTest, "Run.Lifecycle")
 bool FLifecycleTest::RunTest(const FString&)
 {
 	FRunSimulation Run;
-	Run.Reset(Defaults(), ERunMode::Level, 9);
+	Run.Reset(Shipped(), ERunMode::Level, 9);
 	Play(Run, 1.0);
 	TestTrue(TEXT("Nothing moves in the menu"), Run.GetState() == ERunState::Menu && Run.GetDistance() == 0.0);
 	TestFalse(TEXT("The menu cannot be paused"), Run.Pause());
@@ -491,7 +517,7 @@ bool FLifecycleTest::RunTest(const FString&)
 	TestFalse(TEXT("No steering while paused"), Run.ChangeLane(1));
 	TestTrue(TEXT("Resumes"), Run.Resume());
 	TestTrue(TEXT("The level can be completed"), PlayUntilState(Run, ERunState::Completed, 300.0, true));
-	TestEqual(TEXT("Ends exactly at the finish"), Run.GetDistance(), Defaults().LevelLength());
+	TestEqual(TEXT("Ends exactly at the finish"), Run.GetDistance(), Shipped().LevelLength());
 	TestEqual(TEXT("Progress is full"), Run.GetLevelProgress(), 1.f);
 	TestFalse(TEXT("A finished run cannot resume"), Run.Resume());
 	Run.ReturnToMenu();
@@ -501,7 +527,7 @@ bool FLifecycleTest::RunTest(const FString&)
 	FString First;
 	for (int32 Round = 0; Round < 3; ++Round)
 	{
-		Run.Reset(Defaults(), Round == 1 ? ERunMode::Level : ERunMode::Endless, 9);
+		Run.Reset(Shipped(), Round == 1 ? ERunMode::Level : ERunMode::Endless, 9);
 		Run.Start();
 		Play(Run, 25.0);
 		const FString Result = FString::Printf(TEXT("%.2f %.1f %d"), Run.GetDistance(), Run.GetHealth(), Run.GetScore());

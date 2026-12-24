@@ -127,7 +127,7 @@ bool FRunSimulation::ChangeLane(int32 Direction)
 	ChangeFrom = Offset;
 	ChangeElapsed = 0.0;
 	const double LanesToGo = FMath::Abs(Balance->LaneOffset(Lane) - Offset) / Balance->LaneWidth;
-	ChangeDuration = Balance->LaneChangeTime * FMath::Clamp(LanesToGo, 0.4, 1.5);
+	ChangeDuration = Balance->LaneChangeTime * FMath::Clamp<double>(LanesToGo, Balance->ShortestLaneChange, Balance->LongestLaneChange);
 	Announce(ERunEvent::LaneChanged, nullptr, Direction);
 	return true;
 }
@@ -149,12 +149,19 @@ void FRunSimulation::SteerSafely()
 
 void FRunSimulation::Advance(double DeltaSeconds)
 {
+	const double FromDistance = Distance;
+	const double FromOffset = Offset;
 	double Left = FMath::Min(DeltaSeconds, MaxFrame);
 	while (Left > UE_DOUBLE_KINDA_SMALL_NUMBER && State == ERunState::Running)
 	{
 		const double Time = FMath::Min(Left, MaxStep);
 		Step(Time);
 		Left -= Time;
+	}
+	if (Distance > FromDistance)
+	{
+		// Over the whole frame, because the last step can be too short to tell a direction.
+		Heading = (Offset - FromOffset) / (Distance - FromDistance);
 	}
 }
 
@@ -181,7 +188,6 @@ void FRunSimulation::Step(double DeltaSeconds)
 
 void FRunSimulation::MoveSideways(double DeltaSeconds)
 {
-	const double Before = Offset;
 	const double Target = Balance->LaneOffset(Lane);
 	ChangeElapsed += DeltaSeconds;
 	const double Alpha = ChangeDuration > 0.0 ? FMath::Min(ChangeElapsed / ChangeDuration, 1.0) : 1.0;
@@ -192,7 +198,6 @@ void FRunSimulation::MoveSideways(double DeltaSeconds)
 		Offset = ChangeFrom = Target;
 		ChangeDuration = 0.0;
 	}
-	Heading = (Offset - Before) / FMath::Max(1.0, Speed * DeltaSeconds);
 }
 
 void FRunSimulation::UseWater(double DeltaSeconds)

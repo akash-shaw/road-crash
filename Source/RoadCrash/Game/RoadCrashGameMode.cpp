@@ -74,6 +74,12 @@ void ARoadCrashGameMode::BeginPlay()
 	TWeakObjectPtr<ARoadCrashGameMode> WeakThis(this);
 	auto Hidden = [WeakThis]
 	{
+		if (IsInGameThread())
+		{
+			// At once, because the app may be suspended before a queued task gets its turn.
+			if (ARoadCrashGameMode* GameMode = WeakThis.Get()) { GameMode->OnAppHidden(); }
+			return;
+		}
 		AsyncTask(ENamedThreads::GameThread, [WeakThis]
 		{
 			if (ARoadCrashGameMode* GameMode = WeakThis.Get())

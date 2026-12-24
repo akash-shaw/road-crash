@@ -56,7 +56,7 @@ Level 3 repeats High because Unreal gives the newest GPUs level 3.
 
 Output never exceeds the phone's own resolution. In portrait, `r.MobileContentScaleFactor` sets the **height** (1280 × the value) and the width follows the screen shape. In landscape it sets the shorter side, so landscape values from guides or other projects look too soft here.
 
-**Low has no real-time shadows**, so characters and obstacles will need a cheap blob shadow to look grounded.
+**Low has no real-time shadows**, so `ARoadView` draws a cheap blob shadow under the machine and everything on the road.
 
 ### Where the values live
 
@@ -68,7 +68,8 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 
 ### For later work
 
-- **Settings menu:** call `SetOverallScalabilityLevel` on Game User Settings with 0, 1 or 2, then apply and save. Output size and 30 FPS pacing come from the device profile and do not change with it, so a manual preset also needs to set the frame rate limit.
+- **Settings menu:** `URoadCrashSettings` sets the quality levels and the frame rate limit itself, and saves the choice in the game's own save file. Output size comes from the device profile and does not change with it.
+- **Moving instances:** pass `bMarkRenderStateDirty = false` to the instance update functions. With `true` the engine rebuilds the whole component each time.
 - **Materials:** use a Quality Switch node where a cheaper Low version is worthwhile.
 - **Meshes:** give every repeated mesh LODs.
 - **Particles:** set Niagara scalability for levels 0 and 1. The engine cooks only those levels for Android (`fx.Niagara.QualityLevel.Max=1`). With a higher level, every particle effect disappears without an error.

@@ -1,11 +1,11 @@
 #include "Player/RoadCrashPlayerController.h"
 
-#include "Blueprint/UserWidget.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Game/RoadCrashGameMode.h"
+#include "UI/RunScreens.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RoadCrashPlayerController)
 
@@ -26,8 +26,12 @@ void ARoadCrashPlayerController::BeginPlay()
 	}
 	if (ScreensClass)
 	{
-		Screens = CreateWidget<UUserWidget>(this, ScreensClass);
+		Screens = CreateWidget<URunScreens>(this, ScreensClass);
 		Screens->AddToViewport();
+	}
+	if (ARoadCrashGameMode* GameMode = GetRunGameMode())
+	{
+		GameMode->OnRunStateChanged.AddUObject(this, &ARoadCrashPlayerController::OnRunStateChanged);
 	}
 }
 
@@ -55,7 +59,8 @@ ARoadCrashGameMode* ARoadCrashPlayerController::GetRunGameMode() const
 
 void ARoadCrashPlayerController::TouchBegan(ETouchIndex::Type Finger, FVector Position)
 {
-	if (ActiveFinger == ETouchIndex::MAX_TOUCHES)
+	// The same finger can only begin again if its release was lost, for example when another app came to the front.
+	if (ActiveFinger == ETouchIndex::MAX_TOUCHES || ActiveFinger == Finger)
 	{
 		ActiveFinger = Finger;
 		Swipe.Begin(FVector2D(Position));
@@ -83,6 +88,13 @@ void ARoadCrashPlayerController::TouchEnded(ETouchIndex::Type Finger, FVector Po
 	}
 }
 
+void ARoadCrashPlayerController::OnRunStateChanged(ERunState State)
+{
+	// A touch from before a pause must not steer after it.
+	Swipe.End();
+	ActiveFinger = ETouchIndex::MAX_TOUCHES;
+}
+
 void ARoadCrashPlayerController::Steer(int32 Direction)
 {
 	if (ARoadCrashGameMode* GameMode = Direction != 0 ? GetRunGameMode() : nullptr)
@@ -96,6 +108,10 @@ void ARoadCrashPlayerController::MoveRight() { Steer(1); }
 
 void ARoadCrashPlayerController::TogglePause()
 {
+	if (Screens && Screens->GoBack())
+	{
+		return;
+	}
 	if (ARoadCrashGameMode* GameMode = GetRunGameMode())
 	{
 		if (GameMode->GetRun().GetState() == ERunState::Running) { GameMode->PauseRun(); }

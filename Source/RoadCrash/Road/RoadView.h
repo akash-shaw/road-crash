@@ -70,8 +70,17 @@ public:
 
 	/** The first road segment to show for a machine at this distance. */
 	static int64 FirstSegment(double Distance, double SegmentLength) { return FMath::FloorToInt64(Distance / SegmentLength) - 1; }
+	/** Where to begin filling when First becomes the first segment and Shown was: only the new ones, or all after a jump. MIN_int64: nothing was shown. */
+	static int64 FirstToFill(int64 First, int64 Shown, int32 NumSegments)
+	{
+		return Shown == MIN_int64 || First < Shown || First - Shown >= NumSegments ? First : Shown + NumSegments;
+	}
 	/** The place in a fixed list of segments that belongs to this one. Neighbours never share a place. */
 	static int32 SlotOf(int64 Segment, int32 NumSegments) { return static_cast<int32>(((Segment % NumSegments) + NumSegments) % NumSegments); }
+
+	/** The most items of one kind that can be shown at once. */
+	static constexpr int32 MaxShownItems = 24;
+	static constexpr int32 MaxShownStars = 64;
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Road", meta = (Units = "cm", ClampMin = 500))
@@ -165,10 +174,6 @@ private:
 	void LayDamage();
 	void PlaceDamage(const FVector2D& Position, double Yaw);
 	void ShowItems(bool bChanged);
-
-	/** The most items of one kind that can be shown at once. */
-	static constexpr int32 MaxShownItems = 24;
-	static constexpr int32 MaxShownStars = 64;
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 
