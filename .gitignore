@@ -13,6 +13,9 @@
 /Plugins/**/DerivedDataCache/
 /Build/Receipts/
 /Build/**/FileOpenOrder/
+# Java that Android packaging writes on every build
+/Build/Android/src/com/akashshaw/roadcrash/
+/Build/Android/src/com/epicgames/unreal/DownloadShim.java
 
 # Per-machine Unreal settings (local SDK paths, tokens, signing passwords)
 /Config/User*.ini

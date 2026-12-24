@@ -51,6 +51,7 @@ REQUIRED_INI = [
     (ANDROID, "Orientation", "Portrait"),
     (ANDROID, "bSupportAdMob", "False"),
     (ANDROID, "bEnableGooglePlaySupport", "False"),
+    ("OnlineSubsystemGooglePlay.Store", "bSupportsInAppPurchasing", "False"),
     ("/Script/AndroidFileServerEditor.AndroidFileServerRuntimeSettings", "bAllowNetworkConnection", "False"),
 ]
 PREFIXES = ("SM_", "SK_", "SKEL_", "PHYS_", "M_", "MI_", "MF_", "MPC_", "T_", "RT_", "BP_", "BPI_", "ABP_", "A_", "AM_",
