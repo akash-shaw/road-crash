@@ -436,26 +436,30 @@ bool FBoundedTest::RunTest(const FString&)
 {
 	FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 21);
 	int32 MostItems = 0;
-	int32 MostOfOneKind = 0;
-	int32 MostStars = 0;
+	int32 Most[static_cast<int32>(ETrackItem::Count)] = {};
 	for (double Time = 0.0; Time < 1800.0; Time += Frame)
 	{
 		Run.SteerSafely();
 		Run.Advance(Frame);
 		Run.GetEvents().Reset();
 		int32 Counts[static_cast<int32>(ETrackItem::Count)] = {};
-		for (const FTrackItem& Item : Run.GetTrack().GetItems()) { ++Counts[static_cast<int32>(Item.Type)]; }
+		const double RoadEnd = ARoadView::RoadEnd(Run.GetDistance(), 3000.0, 8);
+		for (const FTrackItem& Item : Run.GetTrack().GetItems()) { Counts[static_cast<int32>(Item.Type)] += Item.Distance < RoadEnd; }
 		MostItems = FMath::Max(MostItems, Run.GetTrack().GetItems().Num());
 		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
 		{
-			int32& Most = Kind == static_cast<int32>(ETrackItem::Star) ? MostStars : MostOfOneKind;
-			Most = FMath::Max(Most, Counts[Kind]);
+			Most[Kind] = FMath::Max(Most[Kind], Counts[Kind]);
 		}
 	}
 	TestTrue(TEXT("Half an hour passes"), Run.GetState() == ERunState::Running && Run.GetMetres() > 35000);
 	TestTrue(FString::Printf(TEXT("At most 90 items exist (%d)"), MostItems), MostItems <= 90);
-	TestTrue(FString::Printf(TEXT("Everything else of one kind can be drawn (%d)"), MostOfOneKind), MostOfOneKind <= ARoadView::MaxShownItems);
-	TestTrue(FString::Printf(TEXT("All stars can be drawn (%d)"), MostStars), MostStars <= ARoadView::MaxShownStars);
+	for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
+	{
+		const int32 Room = ARoadView::MaxShown(static_cast<ETrackItem>(Kind));
+		const FString Text = FString::Printf(TEXT("Everything of kind %d on the visible road can be drawn (%d of %d)"), Kind, Most[Kind], Room);
+		AddInfo(Text);
+		TestTrue(Text, Most[Kind] <= Room);
+	}
 	return true;
 }
 

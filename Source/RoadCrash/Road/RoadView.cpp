@@ -90,11 +90,13 @@ void ARoadView::BeginPlay()
 	}
 	for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : ItemMeshes)
 	{
-		ItemInstances.Add(Pair.Key, AddInstances(Pair.Value, Pair.Key == ETrackItem::Star ? MaxShownStars : MaxShownItems, Pair.Key != ETrackItem::Pothole));
+		ItemInstances.Add(Pair.Key, AddInstances(Pair.Value, MaxShown(Pair.Key), Pair.Key != ETrackItem::Pothole));
 	}
 	if (ShadowMesh)
 	{
-		ShadowInstances = AddInstances(ShadowMesh, 1 + MaxShownItems + MaxShownStars, false);
+		int32 Shadows = 1;
+		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind) { Shadows += MaxShown(static_cast<ETrackItem>(Kind)); }
+		ShadowInstances = AddInstances(ShadowMesh, Shadows, false);
 	}
 	if (FinishMesh)
 	{
@@ -140,6 +142,11 @@ void ARoadView::OnQualityChanged()
 	{
 		ShadowInstances->SetVisibility(bBlobShadows);
 	}
+	for (UInstancedStaticMeshComponent* Component : SceneryInstances)
+	{
+		// All instances are drawn again for shadows, however far away they are. Only High can afford that beside the road.
+		Component->SetCastShadow(Quality >= 2);
+	}
 	ShownFirst = MIN_int64;
 }
 
@@ -183,7 +190,8 @@ void ARoadView::Tick(float DeltaSeconds)
 	}
 
 	const int64 First = FirstSegment(Run.GetDistance(), SegmentLength);
-	if (First != ShownFirst)
+	const bool bNewSegment = First != ShownFirst;
+	if (bNewSegment)
 	{
 		const int64 From = FirstToFill(First, ShownFirst, NumSegments);
 		ShownFirst = First;
@@ -195,7 +203,7 @@ void ARoadView::Tick(float DeltaSeconds)
 	LayDamage();
 	if (Run.GetState() != ERunState::Paused)
 	{
-		ShowItems(Run.GetTrack().GetRevision() != ShownRevision);
+		ShowItems(bNewSegment || Run.GetTrack().GetRevision() != ShownRevision);
 	}
 }
 
@@ -294,6 +302,7 @@ void ARoadView::ShowItems(bool bChanged)
 	const TArray<FTrackItem>& Items = Run.GetTrack().GetItems();
 	ShownRevision = Run.GetTrack().GetRevision();
 	const double Time = GetWorld()->GetTimeSeconds();
+	const double End = RoadEnd(Run.GetDistance(), SegmentLength, NumSegments);
 
 	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : ItemInstances)
 	{
@@ -306,7 +315,7 @@ void ARoadView::ShowItems(bool bChanged)
 		Scratch.Reset();
 		for (const FTrackItem& Item : Items)
 		{
-			if (Item.Type != Pair.Key || Scratch.Num() == Count)
+			if (Item.Type != Pair.Key || Item.Distance >= End || Scratch.Num() == Count)
 			{
 				continue;
 			}
@@ -338,7 +347,7 @@ void ARoadView::ShowItems(bool bChanged)
 	Scratch.Add(FTransform(FQuat::Identity, FVector(Run.GetDistance(), Run.GetOffset(), 1.8), FVector(3.6, 2.6, 1.0)));
 	for (const FTrackItem& Item : Items)
 	{
-		if (Item.Type == ETrackItem::Pothole || Scratch.Num() == ShadowInstances->GetInstanceCount())
+		if (Item.Type == ETrackItem::Pothole || Item.Distance >= End || Scratch.Num() == ShadowInstances->GetInstanceCount())
 		{
 			continue;
 		}

@@ -34,6 +34,10 @@ void URoadCrashSettings::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		ApplyQuality(Save->Quality);
 	}
+	else if (GetQuality() > 0)
+	{
+		ApplyFramePace(60);   // Low gets its slower pace from the device profile
+	}
 }
 
 int32 URoadCrashSettings::GetQuality() const
@@ -61,18 +65,26 @@ void URoadCrashSettings::ApplyQuality(int32 Quality) const
 	}
 	// Matches the render scale and frame rate of each tier in Config/DefaultDeviceProfiles.ini.
 	// The output size stays as the phone's own tier chose it, because it cannot change while running.
-	static const int32 RenderScale[] = {70, 75, 100};
+	static const int32 RenderScale[] = {70, 70, 100};
 	SetVariable(TEXT("sg.ResolutionQuality"), RenderScale[Quality]);
 	const int32 FrameRate = Quality == 0 ? 30 : 60;
 	SetVariable(TEXT("t.MaxFPS"), FrameRate);
+	ApplyFramePace(FrameRate);
+	UE_LOG(LogRoadCrash, Log, TEXT("Quality preset %d applied, %d FPS"), Quality, FrameRate);
+}
+
+void URoadCrashSettings::ApplyFramePace(int32 FrameRate) const
+{
 #if PLATFORM_ANDROID
 	SetVariable(TEXT("rhi.SyncInterval"), 60 / FrameRate);
+	// At 60 FPS, keep a 120 Hz screen at 120 Hz. Android would lower it to 60, and a frame that is only slightly late would
+	// then wait for a whole frame. t.MaxFPS still limits the game to 60.
+	const bool bFastScreen = FrameRate == 60 && FAndroidMisc::GetSupportedNativeDisplayRefreshRates().Contains(120);
 	if (GEngine)
 	{
-		GEngine->Exec(nullptr, *FString::Printf(TEXT("r.SetFramePace %d"), FrameRate));
+		GEngine->Exec(nullptr, *FString::Printf(TEXT("r.SetFramePace %d"), bFastScreen ? 120 : FrameRate));
 	}
 #endif
-	UE_LOG(LogRoadCrash, Log, TEXT("Quality preset %d applied, %d FPS"), Quality, FrameRate);
 }
 
 void URoadCrashSettings::SetVolumeStep(int32 Step)

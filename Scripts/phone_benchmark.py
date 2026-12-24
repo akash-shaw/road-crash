@@ -19,6 +19,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -54,6 +55,14 @@ def console(command):
 def require_game_in_front():
     if PACKAGE not in shell("dumpsys window | grep mCurrentFocus", check=False):
         sys.exit("The game is not in front. Unlock the phone and leave the game open; nothing more was measured.")
+
+
+def keep_touching(every=2):
+    """Taps an empty part of the screen, as a player would touch it. Some phones lower their screen rate without touches."""
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+    while True:
+        shell(f"input tap {width // 2} {int(height * .62)}", check=False)
+        time.sleep(every)
 
 
 def temperatures():
@@ -180,6 +189,7 @@ def main():
     parser.add_argument("--settle", type=float, default=2)
     parser.add_argument("--cool", type=float, metavar="C", help="first idle until the phone's skin is this cool")
     parser.add_argument("--minutes", type=float, help="keep the game running and record at the start of each minute")
+    parser.add_argument("--touch", action="store_true", help="tap the middle of the screen every 2 seconds, as play does")
     parser.add_argument("--screenshots", action="store_true")
     parser.add_argument("--name", default="run", help="folder in Saved/Benchmarks for the results")
     options = parser.parse_args()
@@ -201,6 +211,8 @@ def main():
     for command in options.console:
         console(command)
         time.sleep(1)
+    if options.touch:
+        threading.Thread(target=keep_touching, daemon=True).start()
     results = []
 
     def record(name):

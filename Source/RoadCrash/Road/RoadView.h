@@ -78,9 +78,25 @@ public:
 	/** The place in a fixed list of segments that belongs to this one. Neighbours never share a place. */
 	static int32 SlotOf(int64 Segment, int32 NumSegments) { return static_cast<int32>(((Segment % NumSegments) + NumSegments) % NumSegments); }
 
-	/** The most items of one kind that can be shown at once. */
-	static constexpr int32 MaxShownItems = 24;
-	static constexpr int32 MaxShownStars = 64;
+	/** Where the road that is shown ends. Nothing is shown beyond it. */
+	static double RoadEnd(double Distance, double SegmentLength, int32 NumSegments) { return (FirstSegment(Distance, SegmentLength) + NumSegments) * SegmentLength; }
+
+	/**
+	 * The most items of one kind that can be shown at once. Unused places still cost triangles, so these are only a little
+	 * above what half an hour of play needs. With more, the farthest would appear late.
+	 */
+	static constexpr int32 MaxShown(ETrackItem Item)
+	{
+		switch (Item)
+		{
+		case ETrackItem::Star: return 48;
+		case ETrackItem::Pothole:
+		case ETrackItem::Barrier: return 16;
+		case ETrackItem::Van: return 12;
+		case ETrackItem::Pipes: return 6;
+		default: return 4;
+		}
+	}
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Road", meta = (Units = "cm", ClampMin = 500))

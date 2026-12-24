@@ -62,6 +62,7 @@ public:
 
 private:
 	void ApplyQuality(int32 Quality) const;
+	void ApplyFramePace(int32 FrameRate) const;
 	void Store() const;
 
 	UPROPERTY()
