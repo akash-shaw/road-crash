@@ -41,6 +41,7 @@ FTransform FMachineBelt::At(double Along) const
 URunBalance* UMachineDefinition::MakeBalance(const URunBalance& Base, UObject* Outer) const
 {
 	URunBalance* Balance = DuplicateObject(&Base, Outer);
+	Balance->ClearFlags(RF_Public | RF_Standalone);   // copied from the asset, and would keep every copy alive in the editor
 	Balance->MaxHealth *= Stats.Health;
 	Balance->MaxWater *= Stats.WaterTank;
 	Balance->WaterPerSecond *= Stats.WaterUse;

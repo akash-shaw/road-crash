@@ -14,6 +14,7 @@
 #include "Player/MachineDefinition.h"
 #include "Player/SwipeDetector.h"
 #include "Road/RoadView.h"
+#include "RoadCrash.h"
 #include "Run/RunBalance.h"
 #include "Run/RunSimulation.h"
 
@@ -48,6 +49,11 @@ namespace
 		for (const UMachineDefinition* Machine : ShippedMode().GetMachines())
 		{
 			if (Machine) { All.Emplace(Machine->Name.ToString(), Machine->MakeBalance(Shipped(), GetTransientPackage())); }
+		}
+		if (All.IsEmpty())
+		{
+			// The loops of the callers would pass without testing anything.
+			UE_LOG(LogRoadCrash, Error, TEXT("BP_GameMode has no machines"));
 		}
 		return All;
 	}
@@ -472,31 +478,35 @@ bool FDifficultyTest::RunTest(const FString&)
 RUN_TEST(FBoundedTest, "Track.LongRunStaysSmall")
 bool FBoundedTest::RunTest(const FString&)
 {
-	FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 21);
-	int32 MostItems = 0;
-	int32 Most[static_cast<int32>(ETrackItem::Count)] = {};
-	for (double Time = 0.0; Time < 1800.0; Time += Frame)
+	// A machine that changes lanes faster gets rows closer together.
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
 	{
-		Run.SteerSafely();
-		Run.Advance(Frame);
-		Run.GetEvents().Reset();
-		int32 Counts[static_cast<int32>(ETrackItem::Count)] = {};
-		const double RoadEnd = ARoadView::RoadEnd(Run.GetDistance(), 3000.0, 8);
-		for (const FTrackItem& Item : Run.GetTrack().GetItems()) { Counts[static_cast<int32>(Item.Type)] += Item.Distance < RoadEnd; }
-		MostItems = FMath::Max(MostItems, Run.GetTrack().GetItems().Num());
+		FRunSimulation Run = StartedRun(*Machine.Value, ERunMode::Endless, 21);
+		int32 MostItems = 0;
+		int32 Most[static_cast<int32>(ETrackItem::Count)] = {};
+		for (double Time = 0.0; Time < 1800.0; Time += Frame)
+		{
+			Run.SteerSafely();
+			Run.Advance(Frame);
+			Run.GetEvents().Reset();
+			int32 Counts[static_cast<int32>(ETrackItem::Count)] = {};
+			const double RoadEnd = ARoadView::RoadEnd(Run.GetDistance(), 3000.0, 8);
+			for (const FTrackItem& Item : Run.GetTrack().GetItems()) { Counts[static_cast<int32>(Item.Type)] += Item.Distance < RoadEnd; }
+			MostItems = FMath::Max(MostItems, Run.GetTrack().GetItems().Num());
+			for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
+			{
+				Most[Kind] = FMath::Max(Most[Kind], Counts[Kind]);
+			}
+		}
+		TestTrue(TEXT("Half an hour passes"), Run.GetState() == ERunState::Running && Run.GetMetres() > 35000);
+		TestTrue(FString::Printf(TEXT("At most 90 items exist (%d)"), MostItems), MostItems <= 90);
 		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
 		{
-			Most[Kind] = FMath::Max(Most[Kind], Counts[Kind]);
+			const int32 Room = ARoadView::MaxShown(static_cast<ETrackItem>(Kind));
+			const FString Text = FString::Printf(TEXT("%s: everything of kind %d on the visible road can be drawn (%d of %d)"), *Machine.Key, Kind, Most[Kind], Room);
+			AddInfo(Text);
+			TestTrue(Text, Most[Kind] <= Room);
 		}
-	}
-	TestTrue(TEXT("Half an hour passes"), Run.GetState() == ERunState::Running && Run.GetMetres() > 35000);
-	TestTrue(FString::Printf(TEXT("At most 90 items exist (%d)"), MostItems), MostItems <= 90);
-	for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
-	{
-		const int32 Room = ARoadView::MaxShown(static_cast<ETrackItem>(Kind));
-		const FString Text = FString::Printf(TEXT("Everything of kind %d on the visible road can be drawn (%d of %d)"), Kind, Most[Kind], Room);
-		AddInfo(Text);
-		TestTrue(Text, Most[Kind] <= Room);
 	}
 	return true;
 }
@@ -544,7 +554,7 @@ RUN_TEST(FRosterTest, "Machines.Roster")
 bool FRosterTest::RunTest(const FString&)
 {
 	const TArray<TObjectPtr<UMachineDefinition>>& Machines = ShippedMode().GetMachines();
-	TestTrue(TEXT("There are machines to choose from"), Machines.Num() >= 3);
+	if (!TestTrue(TEXT("There are machines to choose from"), Machines.Num() >= 3)) { return false; }
 	TSet<FString> Names;
 	for (const UMachineDefinition* Machine : Machines)
 	{
@@ -569,19 +579,27 @@ bool FRosterTest::RunTest(const FString&)
 RUN_TEST(FBeltTest, "Machines.TracksCloseUp")
 bool FBeltTest::RunTest(const FString&)
 {
-	const FMachineBelt Belt;
-	const double Step = Belt.Length() / 500.0;
-	for (int32 Index = 0; Index < 500; ++Index)
+	int32 Tested = 0;
+	for (const UMachineDefinition* Machine : ShippedMode().GetMachines())
 	{
-		const FTransform Here = Belt.At(Index * Step);
-		const FTransform Next = Belt.At((Index + 1) * Step);
-		const FVector Way = Next.GetLocation() - Here.GetLocation();
-		if (FMath::Abs(Way.Size() - Step) > 0.05 * Step || FVector::DotProduct(Way.GetSafeNormal(), Here.GetRotation().GetForwardVector()) < 0.99)
+		const FMachineBelt& Belt = Machine->Belt;
+		if (!Belt.Link) { continue; }
+		++Tested;
+		if (!TestTrue(TEXT("The belt has links and a sensible size"), Belt.LinksOnEachSide >= 4 && Belt.Radius > 0.f && Belt.Front > Belt.Back)) { return false; }
+		const double Step = Belt.Length() / 500.0;
+		for (int32 Index = 0; Index < 500; ++Index)
 		{
-			AddError(FString::Printf(TEXT("The path jumps, or a link does not lie along it, at %.1f cm"), Index * Step));
+			const FTransform Here = Belt.At(Index * Step);
+			const FTransform Next = Belt.At((Index + 1) * Step);
+			const FVector Way = Next.GetLocation() - Here.GetLocation();
+			if (FMath::Abs(Way.Size() - Step) > 0.05 * Step || FVector::DotProduct(Way.GetSafeNormal(), Here.GetRotation().GetForwardVector()) < 0.99)
+			{
+				AddError(FString::Printf(TEXT("The path jumps, or a link does not lie along it, at %.1f cm"), Index * Step));
+			}
 		}
+		TestTrue(TEXT("It repeats"), Belt.At(Belt.Length() + 5.0).Equals(Belt.At(5.0), 0.01) && Belt.At(-5.0).Equals(Belt.At(Belt.Length() - 5.0), 0.01));
 	}
-	TestTrue(TEXT("It repeats"), Belt.At(Belt.Length() + 5.0).Equals(Belt.At(5.0), 0.01) && Belt.At(-5.0).Equals(Belt.At(Belt.Length() - 5.0), 0.01));
+	TestTrue(TEXT("A machine with tracks was tested"), Tested > 0);
 	return true;
 }
 
@@ -592,6 +610,7 @@ bool FShowMachineTest::RunTest(const FString&)
 	ADrillMachine* Shown = World->SpawnActor<ADrillMachine>();
 	auto Count = [Shown] { TInlineComponentArray<UStaticMeshComponent*> All(Shown); return All.Num(); };
 	const int32 Empty = Count();
+	TestTrue(TEXT("There are machines"), !ShippedMode().GetMachines().IsEmpty());
 	TArray<int32> Counts;
 	for (int32 Round = 0; Round < 3; ++Round)
 	{

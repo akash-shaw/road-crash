@@ -22,7 +22,7 @@ MESHES = {   # mesh name: (folder, material)
     **{f"SM_Jackrabbit_{n}": ("/Game/Vehicles/Jackrabbit", "MI_Jackrabbit") for n in ("Body", "Wheel", "Hammer", "Water")},
     **{f"SM_Mammoth_{n}": ("/Game/Vehicles/Mammoth", "MI_Mammoth") for n in ("Body", "Drum", "Link", "Water")},
     "SM_Road_Segment": ("/Game/Road", "MI_Road"),
-    **{f"SM_Road_Damage_{n}": ("/Game/Road", "MI_Prop") for n in "ABCD"},
+    **{f"SM_Road_Damage_{n}": ("/Game/Road", "MI_Broken") for n in "ABCD"},
     "SM_Road_Impact": ("/Game/Road", "MI_Prop"),
     "SM_Finish_Arch": ("/Game/Road", "MI_Prop"),
     **{f"SM_Obs_{n}": ("/Game/Obstacles", "MI_" + n) for n in ("Pothole", "Barrier", "Pipes", "Van")},
@@ -229,6 +229,12 @@ def master():
     glow = g.node("Add", {"A": g.node("Multiply", {"A": base, "B": g.scalar("Glow", 0)}), "B": flash})
     g.out(base, "BASE_COLOR")
     g.out(glow, "EMISSIVE_COLOR")
+    # Pieces of broken road follow the path of the drills: ARoadView gives each one a slope and a curve, in cm for 1 m.
+    along = g.node("Divide", {"A": g.node("ComponentMask", {"": g.node("PreSkinnedPosition")}, r=True, g=False, b=False, a=False)}, const_b=100)
+    curve = g.node("Multiply", {"A": along, "B": g.node("PerInstanceCustomData", data_index=1, const_default_value=0)})
+    aside = g.node("Multiply", {"A": along, "B": g.node("Add", {"A": g.node("PerInstanceCustomData", data_index=0, const_default_value=0), "B": curve})})
+    bent = g.node("Multiply", {"A": g.node("Constant3Vector", constant=unreal.LinearColor(0, 1, 0, 0)), "B": aside})
+    g.out(g.node("StaticSwitchParameter", {"True": bent, "False": g.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))}, parameter_name="Bend", default_value=False), "WORLD_POSITION_OFFSET")
     g.out(g.scalar("Roughness", .8), "ROUGHNESS")
     g.out(g.scalar("Specular", .25), "SPECULAR")
     return g.finish()
@@ -320,6 +326,7 @@ def materials():
     parent = master()
     detail = {"SurfaceDetail": True}
     instance("MI_Prop", parent)
+    instance("MI_Broken", parent, switches={"Bend": True})
     instance("MI_Spark", parent, {"Roughness": .4, "Specular": .4, "Glow": .8})
     instance("MI_Cloud", parent, {"Glow": .5, "Specular": 0})
     instance("MI_Dust", parent, {"Glow": .55, "Specular": 0, "Roughness": 1})
@@ -334,6 +341,7 @@ def materials():
         library.duplicate_asset("/Engine/BasicShapes/Plane", "/Game/VFX/SM_FX_Shadow")
     plane = load("/Game/VFX/SM_FX_Shadow")
     plane.set_material(0, blob)
+    unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(plane)
     save(plane)
 
 
@@ -434,6 +442,9 @@ def machines():
             belt.set_editor_property("links_on_each_side", b["links"])
             for key in ("side", "front", "back", "height", "radius"):
                 belt.set_editor_property(key, 100 * b[key])
+        fresh = unreal.get_default_object(unreal.MachineDefinition)      # so that a number removed from MACHINES goes back to its default
+        for key in ("wheel_radius", "drill_tip", "track_width", "turns_per_second", "strokes_per_second", "stroke", "liveliness"):
+            asset.set_editor_property(key, fresh.get_editor_property(key))
         values = {k: unreal.Vector(*v) if k == "drill_tip" else v for k, v in spec.items() if k not in ("stats", "skins")}
         for key, value in dict(name=title_of(name), parts=parts, skins=skins, stats=stats, belt=belt, **values).items():
             asset.set_editor_property(key, value)

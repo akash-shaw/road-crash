@@ -197,7 +197,7 @@ protected:
 	float SkyScale = 600.f;
 
 private:
-	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, bool bVariants = false);
+	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, int32 CustomData = 0);
 	UStaticMeshComponent* AddBackdrop(UStaticMesh* Mesh);
 	void OnRunStateChanged(ERunState State);
 	void OnQualityChanged();
@@ -205,7 +205,8 @@ private:
 	double GroundHeightAt(double Along, double Side) const;
 	void FillSegment(int64 Segment);
 	void LayDamage();
-	void PlaceDamage(const FVector2D& Position, double Yaw);
+	void StartDamage(const FVector2D& Drill);
+	void PlaceDamage(const FVector2D& Position, double Slope, double Curve);
 	void ShowItems(bool bChanged);
 	void ShowVariants(ETrackItem Item) const;
 
@@ -245,7 +246,11 @@ private:
 	int32 Quality = 1;
 	bool bBlobShadows = false;
 	int32 NextDamage = 0;
-	FVector2D LastDamage = FVector2D::ZeroVector;
+	/** Where the drills were in the last frame. */
+	FVector2D LastDrill = FVector2D::ZeroVector;
+	double NextDamageAt = 0.0;
+	/** Sideways position of the path at the last two places of pieces. */
+	double DamagePath[2] = {};
 	float ShownDust = -1.f;
 	int32 ShownShadows = 0;
 	int32 ShownRun = -1;

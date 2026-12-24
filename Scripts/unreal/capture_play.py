@@ -105,9 +105,9 @@ class Player:
         unreal.unregister_slate_post_tick_callback(self.handle)
         self.speed.set_editor_property("bThrottleCPUWhenNotForeground", self.was)
         world = self.editor.get_game_world()
+        for command in ("RoadCrash.Seed 0", "RoadCrash.Water -1", "RoadCrash.Invulnerable 0", "RoadCrash.Autoplay 0"):
+            unreal.SystemLibrary.execute_console_command(world or self.editor.get_editor_world(), command)      # also if someone stopped the game
         if world:
-            for command in ("RoadCrash.Seed 0", "RoadCrash.Water -1", "RoadCrash.Invulnerable 0", "RoadCrash.Autoplay 0"):
-                unreal.SystemLibrary.execute_console_command(world, command)
             self.level.editor_request_end_play()
         # Finished runs submit their score. Those of a tour are not the player's.
         if self.saved is not None:

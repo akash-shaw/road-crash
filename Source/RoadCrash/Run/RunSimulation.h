@@ -59,9 +59,9 @@ public:
 	void SkipTo(double NewDistance);
 	void SetInvulnerable(bool bValue) { bInvulnerable = bValue; }
 
-	/** How far ahead of the machine the track exists, and how far behind it is kept, in cm. */
+	/** How far ahead of the machine the track exists, and how far behind it is kept, in cm. The camera is 720 cm behind. */
 	static constexpr double GenerateAhead = 18000.0;
-	static constexpr double KeepBehind = 1500.0;
+	static constexpr double KeepBehind = 1000.0;
 
 private:
 	void Step(double DeltaSeconds);

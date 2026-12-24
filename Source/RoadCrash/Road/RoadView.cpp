@@ -31,7 +31,7 @@ ARoadView::ARoadView()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
-UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, bool bVariants)
+UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, int32 CustomData)
 {
 	UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(this);
 	Component->SetStaticMesh(Mesh);
@@ -41,9 +41,9 @@ UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 
 	Component->SetCanEverAffectNavigation(false);
 	Component->SetCastShadow(bShadow);
 	Component->SetupAttachment(RootComponent);
-	if (bVariants)
+	if (CustomData > 0)
 	{
-		Component->SetNumCustomDataFloats(1);
+		Component->SetNumCustomDataFloats(CustomData);
 	}
 	TArray<FTransform> Start;
 	Start.Init(HiddenAt(0.0), Count);
@@ -91,15 +91,15 @@ void ARoadView::BeginPlay()
 	}
 	for (UStaticMesh* Mesh : DamageMeshes)
 	{
-		DamageInstances.Add(AddInstances(Mesh, PiecesOfEachDamageMesh, false));
+		DamageInstances.Add(AddInstances(Mesh, PiecesOfEachDamageMesh, false, 2));
 	}
 	for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : ItemMeshes)
 	{
-		const bool bVariants = ItemVariants.Contains(Pair.Key);
-		NearItems.Add(Pair.Key, AddInstances(Pair.Value, NearShown(Pair.Key), Pair.Key != ETrackItem::Pothole, bVariants));
+		const int32 Variants = ItemVariants.Contains(Pair.Key) ? 1 : 0;
+		NearItems.Add(Pair.Key, AddInstances(Pair.Value, NearShown(Pair.Key), Pair.Key != ETrackItem::Pothole, Variants));
 		if (MaxShown(Pair.Key) > NearShown(Pair.Key))
 		{
-			FarItems.Add(Pair.Key, AddInstances(Pair.Value, MaxShown(Pair.Key) - NearShown(Pair.Key), false, bVariants));
+			FarItems.Add(Pair.Key, AddInstances(Pair.Value, MaxShown(Pair.Key) - NearShown(Pair.Key), false, Variants));
 		}
 	}
 	if (ShadowMesh)
@@ -188,7 +188,7 @@ void ARoadView::ResetForRun()
 		Component->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
 	}
 	const FRunSimulation& Run = GameMode->GetRun();
-	LastDamage = FVector2D(Run.GetDistance() + DrillAhead, Run.GetOffset());
+	StartDamage(FVector2D(Run.GetDistance() + DrillAhead, Run.GetOffset()));
 	if (Finish)
 	{
 		Finish->SetVisibility(Run.GetMode() == ERunMode::Level);
@@ -284,36 +284,52 @@ void ARoadView::LayDamage()
 	{
 		return;
 	}
-	// Follow the real path, which is much longer than the forward distance during a lane change.
 	const FVector2D Now(Run.GetDistance() + DrillAhead, Run.GetOffset());
-	FVector2D Way = Now - LastDamage;
-	double Length = Way.Size();
-	if (Length > 20.0 * DamageSpacing)
+	if (FMath::Abs(Now.X - LastDrill.X) > 20.0 * DamageSpacing)
 	{
-		LastDamage = Now;   // the run jumped
+		StartDamage(Now);   // the run jumped
 		return;
 	}
-	const FVector2D Direction = Way.GetSafeNormal();
-	const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X));
-	for (; Length >= DamageSpacing; Length -= DamageSpacing)
+	for (; NextDamageAt <= Now.X; NextDamageAt += DamageSpacing)
 	{
-		LastDamage += Direction * DamageSpacing;
-		PlaceDamage(LastDamage, Yaw);
+		// A piece is laid when the path on both sides of it is known, which happens while the machine still covers it.
+		const double Side = FMath::Lerp(LastDrill.Y, Now.Y, (NextDamageAt - LastDrill.X) / FMath::Max(Now.X - LastDrill.X, UE_KINDA_SMALL_NUMBER));
+		PlaceDamage(FVector2D(NextDamageAt - DamageSpacing, DamagePath[1]), 0.5 * (Side - DamagePath[0]), 0.5 * (Side + DamagePath[0]) - DamagePath[1]);
+		DamagePath[0] = DamagePath[1];
+		DamagePath[1] = Side;
 	}
+	LastDrill = Now;
 }
 
-void ARoadView::PlaceDamage(const FVector2D& Position, double Yaw)
+void ARoadView::StartDamage(const FVector2D& Drill)
+{
+	LastDrill = Drill;
+	NextDamageAt = Drill.X + DamageSpacing;
+	DamagePath[0] = DamagePath[1] = Drill.Y;
+}
+
+void ARoadView::PlaceDamage(const FVector2D& Position, double Slope, double Curve)
 {
 	const int32 Kinds = DamageInstances.Num();
 	const int32 Kind = NextDamage % Kinds;
 	const int32 Round = NextDamage / Kinds;
+	const int32 Place = Round % PiecesOfEachDamageMesh;
 	// Half of the pieces are turned around, and heights differ slightly, which also stops overlapping pieces flickering.
-	const double Turned = (Round * 5 + Kind * 3) % 2 == 0 ? 0.0 : 180.0;
+	const bool bTurned = (Round * 5 + Kind * 3) % 2 != 0;
 	const double Height = 0.35 * (NextDamage % 3);
 	const UMachineDefinition* Machine = GameMode->GetMachine();
 	const FVector Size(1.0, Machine ? Machine->TrackWidth : 1.0, 1.0);
-	DamageInstances[Kind]->UpdateInstanceTransform(Round % PiecesOfEachDamageMesh,
-		FTransform(FRotator(0.0, Yaw + Turned, 0.0), FVector(Position.X, Position.Y, Height), Size), false, false, true);
+	UInstancedStaticMeshComponent& Component = *DamageInstances[Kind];
+	Component.UpdateInstanceTransform(Place, FTransform(FRotator(0.0, bTurned ? 180.0 : 0.0, 0.0), FVector(Position.X, Position.Y, Height), Size), false, false, true);
+	// The material bends the piece along the path: sideways = slope * x + curve * x², with x from the middle of the piece.
+	const float Bend[] = {static_cast<float>(bTurned ? -Slope : Slope), static_cast<float>(Curve)};
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		if (Component.PerInstanceSMCustomData[2 * Place + Index] != Bend[Index])
+		{
+			Component.SetCustomDataValue(Place, Index, Bend[Index], false);
+		}
+	}
 	NextDamage = (NextDamage + 1) % (Kinds * PiecesOfEachDamageMesh * 2);
 }
 
