@@ -34,9 +34,9 @@ void URoadCrashSettings::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		ApplyQuality(Save->Quality);
 	}
-	else if (GetQuality() > 0)
+	else if (!GIsEditor)
 	{
-		ApplyFramePace(60);   // Low gets its slower pace from the device profile
+		ApplyFramePace(GetQuality() == 0 ? 30 : 60);
 	}
 }
 
@@ -68,13 +68,14 @@ void URoadCrashSettings::ApplyQuality(int32 Quality) const
 	static const int32 RenderScale[] = {70, 70, 100};
 	SetVariable(TEXT("sg.ResolutionQuality"), RenderScale[Quality]);
 	const int32 FrameRate = Quality == 0 ? 30 : 60;
-	SetVariable(TEXT("t.MaxFPS"), FrameRate);
 	ApplyFramePace(FrameRate);
 	UE_LOG(LogRoadCrash, Log, TEXT("Quality preset %d applied, %d FPS"), Quality, FrameRate);
 }
 
 void URoadCrashSettings::ApplyFramePace(int32 FrameRate) const
 {
+	// The pacer alone lets some frames of the 30 FPS preset arrive late.
+	SetVariable(TEXT("t.MaxFPS"), FrameRate);
 #if PLATFORM_ANDROID
 	SetVariable(TEXT("rhi.SyncInterval"), 60 / FrameRate);
 	// At 60 FPS, keep a 120 Hz screen at 120 Hz. Android would lower it to 60, and a frame that is only slightly late would
