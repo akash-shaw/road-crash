@@ -79,7 +79,7 @@
 | Phone: High at full output holds 60 FPS | **Missed**, 55–59, as before |
 | Temporary night, cloud and sunset light | Pass by eye. The sky stayed blue, because nothing for it is built |
 
-### Overnight content, on 2026-12-25, on the computer only
+### Overnight content, on 2026-12-25
 
 | Check | Result |
 |---|---|
@@ -89,11 +89,12 @@
 | Independent tester in the editor: rapid start, pause and restart; garage and buying with real clicks; rewards paid once; damaged saves; power-ups; 15 pairs of level and machine; Low and High; a minute of endless | Pass. No crash. One medium and three minor visual faults, all fixed and seen again, except the colour of the locked button, which is fixed but was not looked at again |
 | Independent code review | Eight findings, all fixed |
 | Actors, objects and memory in a minute of endless and 17 restarts | Do not grow |
-| Compiles for Android | Pass |
+| APK: package name, portrait, ARM64, API 26 to 36, permissions as before, no billing, debug signature, 16 KB alignment, both font licences, no test maps, 150.6 MB (143.6 MB in the units of the budget) | Pass |
+| Phone: installed over the old build, saved game file unchanged by the update, cold start to the menu in about 8 seconds, old saved game read, no engine error in the first half minute | Pass. Nothing else was tested there |
 
 ## Not checked
 
-- **Overnight content on a phone: nothing of it.** Speed, heat, touch, Back, vibration, saving when the app is closed, and readability of night and rain outdoors.
+- **Overnight content on a phone, beyond installing and starting.** How the levels look, speed, heat, touch, Back, vibration, saving when the app is closed, and readability of night and rain outdoors. A test was prepared and stopped, because the phone was in use.
 - Overnight content: a whole level played by hand from its start. Tests drive whole levels, and the tester skipped to near the end. The Medium preset by eye.
 
 - Production assets: ten minutes on Medium itself, playing by hand on the phone, and sound and vibration after the change to the effects.
@@ -113,7 +114,7 @@
 - After more than half an hour of tests while charging, that phone reported severe heat at 44 °C. The frame rate held. A later 15-minute run reached moderate heat at most.
 - Packaging needs 7 GB of free memory. With VS Code open, this computer is right at that limit.
 - The APK contains unused Google Play Games and sign-in libraries that Unreal adds; see [ANDROID_BUILD.md](ANDROID_BUILD.md#google-libraries).
-- The Development APK is 142 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
+- The Development APK is 144 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
 - C++ builds come close to the memory limit of a 16 GB computer. Close other programs first.
 
 ## Next
