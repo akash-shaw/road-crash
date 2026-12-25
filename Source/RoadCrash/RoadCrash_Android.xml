@@ -10,5 +10,15 @@
 		<!-- ACCESS_NETWORK_STATE stays: Unreal asks for the state of the connection at the start and would crash without it. -->
 		<!-- Games may stay in portrait on tablets and foldables with Android 16. -->
 		<addAttribute tag="application" name="android:appCategory" value="game"/>
+		<!-- The saved game stays on the phone. The rules are for Android 12 and later, the other two for older versions. -->
+		<addAttribute tag="application" name="android:allowBackup" value="false"/>
+		<addAttribute tag="application" name="android:fullBackupContent" value="false"/>
+		<addAttribute tag="application" name="android:dataExtractionRules" value="@xml/data_extraction_rules"/>
 	</androidManifestUpdates>
+	<!-- Release builds keep their Java code as it is, so that they start exactly like the builds that were tested. It is about 2 MB. -->
+	<gradleProperties>
+		<insert>
+			DISABLE_MINIFY=1
+		</insert>
+	</gradleProperties>
 </root>
