@@ -138,6 +138,8 @@
 | Phone: Home for 5 and 90 s, eight quick switches, ended by Android, stopped by force | Pass. Paused at the same metre, no processor time in the background |
 | Phone: a real call while the game stood in its menu | Pass, sound stopped and came back |
 | Phone: Shipping keeps the best score and the tips already seen after a restart and an update | Pass |
+| Phone: update over the accepted build, with a test save | Pass, nothing lost |
+| Phone: High, chosen in the settings, holds 60 FPS | **Missed**, about 56, and severe heat after 90 s |
 | Network: every attempt of the engine at the start is refused by Android, because the game has no permission for it | Pass |
 
 ## Not checked

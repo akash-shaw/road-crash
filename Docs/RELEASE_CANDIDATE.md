@@ -19,9 +19,9 @@ Working checklist and results of the branch `perf/release-candidate`, started on
 - [x] Shipping: speed, memory, start, saving, network
 - [x] Interruptions: Home and back, 90 s in the background, quick switches, a stopped app, a call in the menu
 - [ ] By hand: a call and the screen turned off in the middle of a run
-- [ ] Update over the accepted build keeps the saved game
+- [x] Update over the accepted build keeps the saved game: same file, read as 36 stars and 14 crowns
 - [x] Independent test in the editor, five faults, all fixed
-- [ ] Final Development and Shipping APKs
+- [x] Final APKs of commit `88336c3`, in `Saved/Builds/`: `release-candidate` (Development, 169.7 million bytes) and `release-candidate-shipping` (130.9). The Shipping APK was packaged and inspected; the Shipping test copy of `551a15d` was the one that ran on the phone
 - [ ] Owner: prices, heat and battery without the cable, listening, other phones
 
 ## Bugs found and fixed

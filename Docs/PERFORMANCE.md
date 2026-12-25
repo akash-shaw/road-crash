@@ -130,6 +130,8 @@ Nothing Phone (2a), 2026-12-25, commit `551a15d`, Vulkan, on USB power. The phon
 - **Heat costs evenness, not the average.** The repair by a toolbox fell to 55.6 FPS and a 1% low of 18 when the phone had reached 44.8 °C. From a cooler start the same scene is even.
 - **A lower render scale does not cool the phone.** Two parts of 107 s from 42.0 °C in the same level: +0.9 °C at the normal 70%, +0.8 at 50%. So the game does not lower its quality when the phone is hot. Low does help: five levels in a row went from 41.8 to 41.4 °C.
 - **High at full output (1072×2400) on a warm phone:** 53.0–53.5 FPS. A render scale of 85% gives 55.1 and 75% gives 55.9, so most of the cost comes from the size of the output, not from the 3D picture. High therefore keeps its scale of 100%. This phone never gets that output by itself: a player who chooses High in the settings keeps 856×1920.
+- **High as a player of this phone gets it**, 856×1920 and chosen in the settings: 55.9–57.6 FPS, 1% low 31–33, 750 MB, and severe heat after about 90 s from 41.5 °C. **It does not hold 60 FPS**, although it did before the scenery and effects of the final content. Tried one by one: no bloom 58.9 FPS, FXAA instead of 4× MSAA 56.1, shadows of Medium 56.1. Only bloom counts, and not enough, so the accepted look stays. The phone gets Medium by default.
+- **Final APK of commit `88336c3`:** 60.0 FPS in a journey on Medium, 1% low 58.5, on a phone at 44.2 °C.
 - **Shaders cause no late frames.** None of the late frames in any recording had shader work in it.
 
 ### Final content, before the release work
