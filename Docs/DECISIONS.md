@@ -116,6 +116,16 @@ Decided on 2026-12-25.
 - **Tips never stop the game.** A tutorial level or a pause for each explanation would be in the way from the second run on.
 - **The sky of a level is worked out from its number,** so no level needs data of its own, and pictures stay repeatable.
 
+## Version 1.0.0
+
+Decided on 2026-12-25.
+
+- **Speed has a curve of its own,** apart from difficulty. Before, a level that started hard hardly got faster.
+- **Protection runs out.** A bumper or toolbox kept for a whole run took away its tension. Toolboxes come more often instead, so a simulated beginner still finishes a level in 53% of the tries, against 66% before.
+- **The edition is a compiler definition,** not a setting or a saved value, so Standard cannot be switched over on a phone.
+- **The permanent key never enters the project.** See [RELEASE.md](RELEASE.md#the-signing-key).
+- **No cloud backup.** Nothing leaves the phone, and the price is that progress is lost with it.
+
 ## AI-assisted development
 
 Decided on 2026-12-24. How it works is in [AI_WORKFLOW.md](AI_WORKFLOW.md).

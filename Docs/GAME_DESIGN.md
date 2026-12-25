@@ -23,7 +23,7 @@ The rules are approved. The numbers are **provisional**, and all of them are in 
 | Mechanic | Rule | First values |
 |---|---|---|
 | Player | A stylized road-drilling machine, one of the [roster](#machines) | 2.5 to 2.9 m long. Every machine collides as 2.1 × 1.3 m, smaller than it looks, so near misses are forgiven |
-| Movement | Always forward, in three lanes. No jumping, sliding or free steering | Lanes 2.5 m wide. 12.5 m/s, rising to 23 m/s |
+| Movement | Always forward, in three lanes. No jumping, sliding or free steering | Lanes 2.5 m wide. 12.5 m/s, rising to 26 m/s. See [speed](#speed) |
 | Lane change | A left or right swipe. It starts at once, also in the middle of another change | 0.2 s for one lane |
 | Drilling | Never stops while moving. The broken track follows the machine's real path | |
 | Health | A collision does damage. At zero the run fails | 100. Pothole 15, barrier 20, pipes 25, van 35 |
@@ -45,6 +45,17 @@ The rules are approved. The numbers are **provisional**, and all of them are in 
 
 Raised, behind the machine, tuned for portrait. The horizontal angle is fixed at 44°, and widens by 5° at top speed, so every screen shape shows the same width of road. The camera follows about half of the machine's sideways movement. It shakes briefly after a hit and never otherwise.
 
+### Speed
+
+Every run gets faster without a jump, and never faster than 26 m/s.
+
+| | Start | End |
+|---|---|---|
+| Level | 12.5 to 18.3 m/s, by the difficulty at its start | 19.2 m/s in level 1, 26 m/s in the last level of every environment |
+| Endless and journey | 12.5 m/s | 26 m/s after 4000 m, with most of the gain early |
+
+Every level ends at least 1.35 times as fast as it starts. The camera widens, the tools turn faster and the engine sounds higher with speed.
+
 ### Obstacles and fairness
 
 Four kinds: pothole, barrier with cone, a stack of pipes across two lanes, and a parked van.
@@ -64,8 +75,8 @@ The same track number always gives the same track for the same machine, on every
 | Changing one lane | 0.2 s | 0.16 s | 0.25 s | 0.22 s | 0.18 s |
 | Water | 100, using 2.6 each second | 80, using 2.34 | 130, using 3.12 | 170, using 2.47 | 65, using 2.86 |
 | Time on a full tank | 38 s | 34 s | 42 s | 69 s | 23 s |
-| Price in crowns | Free | 5 | 8 | 12 | 16 |
-| Skins, the first one included, others 2 crowns each | Sunflower, Polar, Night Shift | Mint, Bubblegum, Lemonade | Amethyst, Jungle, Glacier | Dune, Oasis, Caravan | Cobalt, Volcano, Savanna |
+| Price in crowns | Free | 5 | 10 | 16 | 24 |
+| Skins, the first one included, others 3 crowns each | Sunflower, Polar, Night Shift | Mint, Bubblegum, Lemonade | Amethyst, Jungle, Glacier | Dune, Oasis, Caravan | Cobalt, Volcano, Savanna |
 
 - Speed, damage, collision size, score and what a bottle gives are the same for all, so scores stay roughly comparable. Best scores are kept for each mode, not for each machine.
 - The track leaves time for the chosen machine's own lane change. Tests play every machine on many tracks, and check that no machine is simply better than another.
@@ -160,17 +171,19 @@ These answer the open questions of the prototype. All are built. All are single 
 | Unlocking levels | The next level opens when one is finished. Each new environment also needs 9 of the 15 stars of the one before | Nobody is stuck on one level, but a rush does not skip everything |
 | Stars of a failed run | Not kept. A level keeps its best result | Easy to explain; replaying never loses anything |
 | Earning crowns | 1 for finishing a level for the first time, 1 for each mission, 3 for all 15 stars of an environment, and 1 for each new 1000 m in endless, up to 10. Each is paid once | Every mode gives some, and the total is limited, so prices can be fair |
-| Prices | Skin 2, Jackrabbit 5, Mammoth 8, Camel 12, Rhino 16 crowns | Everything costs 61 of the 136 crowns that 35 levels and endless give: 35 for finishing, 70 for missions, 21 for full environments, 10 in endless. The first prices stayed, because they still ask for about a level each. The two new machines cost more, because they arrive later. Someone who skips most missions can still buy everything. A test checks that it stays reachable |
+| Prices (approved) | Skin 3, Jackrabbit 5, Mammoth 10, Camel 16, Rhino 24 crowns | Everything costs 85 of the 136 crowns that 35 levels and endless give: 35 for finishing, 70 for missions, 21 for full environments, 10 in endless. A simulated beginner can buy every machine, and a casual player everything by the end. A test checks that it stays reachable |
 | Roster at release | 5 machines with 3 skins each | Enough variety for seven environments, within the memory budget |
 | Missions | 2 for each level. They count only when the level is finished | Uses what the game already counts |
-| Power-ups | Three: **Water Jet** (clears the dust and stops water use for 6 s), **Bumper** (the next hit does no damage), **Magnet** (pulls stars from all lanes for 8 s). About one every 24 s, on the safe lane. None in level 1 | One for each of the three pressures: dust, hits, collecting. No boost of speed or score |
-| Reviving | Once in a run, by itself, with a repair toolbox found in the same run. Back to half health and at least half water, with 2 s of protection. In endless and from level 3 on | A second chance that is earned, not bought |
+| Power-ups | Three: **Water Jet** (clears the dust and stops water use for 6 s), **Bumper** (the next hit does no damage, for 12 s), **Magnet** (pulls stars from all lanes for 8 s). Taking the same one again starts its time anew; times never add up. Each shows its remaining seconds, and blinks for the last 2. About one every 24 s, on the safe lane. None in level 1 | One for each of the three pressures: dust, hits, collecting. No boost of speed or score |
+| Reviving | Once in a run, by itself, with a repair toolbox that was picked up in the last 25 s. Toolboxes come about every 40 s until the repair is used. Back to half health and at least half water, with 2 s of protection. In endless and from level 3 on | A second chance that is earned, not bought |
 | Weather and light | One fixed look for each level, and four or five for each environment: for example snowfall, monsoon, sandstorm and mountain storm. Night comes in every environment | Every level is recognised at once, and an environment ends on its most striking look |
 | Endless journey | A new environment every 1500 m, through a tunnel of 60 m without obstacles, in the order of the levels, and only through environments that are open. After the last one it starts again. Health, water, score, power-ups, toolbox and difficulty go on | Hides the change of scenery, and gives a moment of rest |
 
 **Tips for new players (provisional, built).** Nine short sentences, each shown once at the moment it matters, below the machine and without stopping the game: swiping and automatic drilling, health, stars, water and dust, each of the three power-ups, the toolbox, and crowns with the first result. The first one stays until the player has changed lanes, for at most 9 seconds. The settings can switch tips off, and switching them on shows all of them again. Someone who has already finished a level is not told the basics.
 
 Every level has its own place for the clouds and for the sun or moon, always the same for that level. The sun stays on the right, because the shadows fall to the left.
+
+**Editions (approved, built).** Standard is the game as described here. In Unlocked, every level, machine and skin is open from the first start; stars, crowns and results start at nothing, as in Standard. Rules, speed, times and damage are the same. See [RELEASE.md](RELEASE.md#editions).
 
 Weather and light may change looks, never rules, grip or how far the player can see, unless the owner decides otherwise.
 

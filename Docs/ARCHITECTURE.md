@@ -122,6 +122,7 @@ Not in Shipping builds. They work in the editor's console, and on a phone throug
 | `RoadCrash.Machine 0` to `4`, with an optional skin number | Changes the machine, for the next run |
 | `RoadCrash.Open Play`, `Endless`, `Garage`, `Settings`, `Credits`, `Leave` | Opens a screen |
 | `RoadCrash.Give WaterJet`, `Bumper`, `Magnet`, `Toolbox`, `Crowns 12`, `Levels` | Gives a power-up, crowns, or all levels |
+| `RoadCrash.Unlocked 1` | Shows the Unlocked edition; set it before play starts |
 | `RoadCrash.SaveSlot Test` | Uses another saved game from the next start. Use it for every test, so that the player's own is not touched |
 | `RoadCrash.Autoplay 1` | Drives along the safe route, and logs counts and memory each minute |
 | `RoadCrash.Invulnerable 1` | Obstacles break without damage |

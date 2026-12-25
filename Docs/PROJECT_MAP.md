@@ -16,13 +16,13 @@ Each kind of fact has one home. Other files link to it.
 | [ASSET_PIPELINE.md](ASSET_PIPELINE.md) | Blender to Unreal standards, naming and asset checks |
 | [PERFORMANCE.md](PERFORMANCE.md) | Renderer, presets, budgets and measurements |
 | [ANDROID_BUILD.md](ANDROID_BUILD.md) | Android settings, terminal setup and APK builds |
+| [RELEASE.md](RELEASE.md) | Editions, signing, release builds, publishing, phones to test |
 | [TESTING.md](TESTING.md) | Which tests to run, and the definition of done |
 | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Git, LFS, locking, commits and secrets |
 | [AI_WORKFLOW.md](AI_WORKFLOW.md) | Agents, skills, MCP, hooks and limits on heavy work |
 | [THIRD_PARTY.md](THIRD_PARTY.md) | Outside assets and their licences |
-| [README](../README.md) | Tools to install and how to get the project |
-
-[CONTENT_FREEZE.md](CONTENT_FREEZE.md) lists all finished content and what is left for the next milestone. [CAMPAIGN.md](CAMPAIGN.md) is the working checklist of the branch `feat/full-campaign`. Both go away when their branch is merged. [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md) is the checklist of the branch `perf/release-candidate`: what is done, what comes next, and what publishing still needs.
+| [README](../README.md) | For players and new developers: features, installing, limitations, tools |
+| [PRIVACY](../PRIVACY.md) | What the game stores |
 
 ## Project files
 
@@ -37,7 +37,8 @@ Each kind of fact has one home. Other files link to it.
 | `Config/UserEngine.ini` | Private to each computer. Never read, print or commit it |
 | `Source/` | C++ code, described in [ARCHITECTURE.md](ARCHITECTURE.md#the-c-module). Tests in `Source/RoadCrash/Tests/` |
 | `SourceArt/` | Blender files, and the sound and image files made for the game. Logo, icon, key art and store pictures are in `Branding/` |
-| `Build/Android/res/` | App icon and splash screen, made by `make_pictures.py` |
+| `Build/Android/res/` | App icon and splash screen, made by `make_pictures.py`, and the rules that keep saved games out of backups |
+| `Build/Editions/` | What the Unlocked edition replaces while it is packaged |
 | `Saved/` | Logs, builds and scratch output. Ignored by Git |
 | `.claude/`, `CLAUDE.md`, `.mcp.json` | Setup for Claude Code |
 
@@ -48,6 +49,9 @@ Each kind of fact has one home. Other files link to it.
 | `Scripts/Set-BuildEnv.ps1` | Prepares one PowerShell window for Android and engine commands |
 | `Scripts/Test-MachineReady.ps1` | Says whether there is enough memory and disk space for a heavy task |
 | `Scripts/Package-Android.ps1` | Makes Development, Shipping and test APKs |
+| `Scripts/Build-Release.ps1` | Builds, signs and checks both release editions; see [RELEASE.md](RELEASE.md) |
+| `Scripts/New-SigningKey.ps1` | Makes the permanent signing key, once |
+| `Scripts/check_apk.py` | Checks finished release APKs and writes their checksums |
 | `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
 | `Scripts/phone_heat_test.sh` | Runs on the phone by itself, also without a cable, and compares power, heat and frame times at 120 and 60 Hz; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery) |
 | `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets) |

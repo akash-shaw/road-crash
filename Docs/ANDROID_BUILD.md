@@ -20,11 +20,13 @@ These live in `Config/DefaultEngine.ini` and `Config/DefaultGame.ini`.
 | Display | Fullscreen, drawing behind the camera cutout | In portrait the cutout is at the top and the gesture bar at the bottom, so UI must stay inside a Safe Zone widget |
 | Data inside the APK | On | One file to install, with no separate OBB |
 | AdMob, Google Play support, in-app purchases | Off | Not used. See [Google libraries](#google-libraries) |
-| Default configuration | Development | Choose Shipping when making a release |
+| Default configuration | Development | Releases are Shipping, made by `Build-Release.ps1` |
 
 On tablets and unfolded phones with Android 16, Unreal asks Android to respect the portrait lock. Android 17 ignores that request for apps targeting API 37, so raising the target API will need a layout that copes with wide screens.
 
-Signing is not configured. Development builds use a debug key.
+Test builds use a debug key. Releases have a permanent key; see [RELEASE.md](RELEASE.md).
+
+Cloud backup and transfer to another phone are off, in `Source/RoadCrash/RoadCrash_Android.xml` and `Build/Android/res/xml/data_extraction_rules.xml`.
 
 ### Permissions
 
@@ -87,9 +89,11 @@ Close the Unreal Editor and Blender. In PowerShell, from the project root:
 .\Scripts\Package-Android.ps1 -Name my-test -TestCopy     # installed beside the game, as com.akashshaw.roadcrash.test
 ```
 
+Releases are made with another script; see [RELEASE.md](RELEASE.md#building).
+
 The script checks that the computer is ready, and never replaces an APK. The result is in `Saved/Builds/<name>/Android_Multi/`, and the log in `Saved/pack-<name>.log`. Git ignores both. The folder also holds install scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
 
-Use `-TestCopy` for measurements, so that a player's saved game is never touched. Set `ROADCRASH_PACKAGE=com.akashshaw.roadcrash.test` for `Scripts/phone_benchmark.py`. The script changes two lines of `Config/DefaultEngine.ini` for the time of the build. If a build was stopped in the middle, check them with `git diff`; the next build also puts them back.
+Use `-TestCopy` for measurements, so that a player's saved game is never touched. Set `ROADCRASH_PACKAGE=com.akashshaw.roadcrash.test` for `Scripts/phone_benchmark.py`. The script changes `Config/DefaultEngine.ini`, and for the Unlocked edition the icon, for the time of the build. If a build was stopped in the middle, the next build puts them back from `Saved/BeforePackaging/`.
 
 On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. Later builds take 1.5 to 3 minutes.
 

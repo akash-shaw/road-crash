@@ -10,11 +10,12 @@
 - First Development APK, inspected and run on one phone.
 - **First playable vertical slice: completed and accepted by the owner on 2026-12-24**, tagged `v0.1.0-vertical-slice`. One countryside level and endless mode, with the drill machine, three lanes, broken road, four obstacles, health, water, dust, stars, score, all screens, settings, sound and vibration. Measured and tuned on the phone. The owner played it on the phone and accepted the current gameplay, controls, balance, presentation and vibration.
 - Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
-- **Production assets, on the branch `feat/production-assets`, not merged. Part of the build that the owner played on 2026-12-25.** Game design completed with provisional defaults, and an [art direction](ART_DIRECTION.md). Three machines with seven skins and their own stats and motion; new pothole, barrier, pipes, van, star, bottle, broken road, finish, rubble, dust and smoke. Models only: crown and repair toolbox. The scenery keeps its prototype models. Machines can be changed only with a console command.
-- **Overnight content, on the branch `feat/overnight-content`, not merged. The owner played it on the phone on 2026-12-25 and reported that everything works well.** The provisional prices, automatic toolbox, endless rewards and fixed weather of the levels stay. Five countryside levels with new scenery, five kinds of weather and light, stars, crowns, missions, garage, three power-ups, toolbox revival, endless mode with rewards, protected saving, and all screens in a design of their own. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md).
-- **Full campaign, on the branch `feat/full-campaign`, not merged. Not played by the owner yet.** All seven environments and 35 levels, a tunnel journey as the second endless mode, five machines with three skins each, and an economy for 35 levels. Balance and prices are provisional. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md); the checklist is [CAMPAIGN.md](CAMPAIGN.md).
-- **Final content, on the branch `feat/final-content-polish`, not merged. Accepted by the owner on 2026-12-25.** New screens, workshop garage, painted skins, uneven road breaking, new dust and smoke, a route of its own for every level, a finale, five pieces of music, all new sounds, logo, app icon, splash screen and store pictures. The list is in [CONTENT_FREEZE.md](CONTENT_FREEZE.md). Rules and balance did not change.
-- **Release candidate, on the branch `perf/release-candidate`, in work.** Speed, reliability, tips for new players and release settings. What is done and what comes next is in [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md).
+- **Production assets. Part of the build that the owner played on 2026-12-25.** Game design completed with provisional defaults, and an [art direction](ART_DIRECTION.md). Three machines with seven skins and their own stats and motion; new pothole, barrier, pipes, van, star, bottle, broken road, finish, rubble, dust and smoke. Models only: crown and repair toolbox. The scenery keeps its prototype models. Machines can be changed only with a console command.
+- **Overnight content. The owner played it on the phone on 2026-12-25 and reported that everything works well.** The provisional prices, automatic toolbox, endless rewards and fixed weather of the levels stay. Five countryside levels with new scenery, five kinds of weather and light, stars, crowns, missions, garage, three power-ups, toolbox revival, endless mode with rewards, protected saving, and all screens in a design of their own. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md).
+- **Full campaign.** All seven environments and 35 levels, a tunnel journey as the second endless mode, five machines with three skins each, and an economy for 35 levels. Balance and prices are provisional. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md).
+- **Final content. Accepted by the owner on 2026-12-25.** New screens, workshop garage, painted skins, uneven road breaking, new dust and smoke, a route of its own for every level, a finale, five pieces of music, all new sounds, logo, app icon, splash screen and store pictures. Rules and balance did not change.
+- **Release candidate.** The stutter once a minute is gone, the game asks for no internet permission, tips for new players, and settings for Shipping builds.
+- **Version 1.0.0.** Power-ups and the toolbox run out, every run gets clearly faster, the garage costs 85 crowns, and there are two editions; see [RELEASE.md](RELEASE.md).
 
 ## Checked on 2026-12-24
 
@@ -142,7 +143,20 @@
 | Phone: High, chosen in the settings, holds 60 FPS | **Missed**, about 56, and severe heat after 90 s |
 | Network: every attempt of the engine at the start is refused by Android, because the game has no permission for it | Pass |
 
+### Version 1.0.0
+
+| Check | Result |
+|---|---|
+| Automation tests: 56 found, 56 passed. They include the times of all power-ups, speed in every level and in endless, both editions, and four simulated players through the campaign | Pass |
+| Every level is fair to a late player with every machine at the new speeds | Pass |
+| Countdowns, messages, menu, garage and icon of the Unlocked edition, in the editor | Pass by eye |
+| Independent review of rules, editions and tests | No fault in the rules; its points on tests and documents are done |
+
+The APKs are checked by `Scripts/check_apk.py` when they are built.
+
 ## Not checked
+
+- The release APKs of version 1.0.0 on a phone. All measurements on the phone are of earlier builds, in which runs were slower.
 
 - Release candidate: a call during a run, headphones, turning the screen off during a run in this build, and the sound on real speakers.
 - Full campaign: playing by hand on the phone, how hard the later levels feel, whether an old saved game with progress shows it all in the new build, closing the app during an endless run on the phone, ten minutes of heat, and Low and High in Snow, Village and Desert.
@@ -173,4 +187,4 @@
 
 ## Next
 
-The open lines of [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md#checklist), most of them for the owner: prices, heat and battery without the cable, listening, other phones, signing, and merging the branches.
+Nothing is in work. What was never tested is under [Not checked](#not-checked).
