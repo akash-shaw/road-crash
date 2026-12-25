@@ -109,6 +109,21 @@ The frame time goal applies to the game thread, the draw thread and the GPU sepa
 
 A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs a short note on what players gain from it. Going over a budget is allowed if the whole frame still meets its target and the reason is recorded here.
 
+### To measure next
+
+The final content was made after the last phone measurement. **Its speed, memory and heat on a phone are not known.** These parts cost more than before, so measure them first:
+
+| Part | Before | Now |
+|---|---|---|
+| Broken road, each of 32 pieces | 480 triangles | About 550 |
+| Finish arch | About 1,200 triangles | 2,516 |
+| Dust and smoke | Solid shapes and thin clouds | 52 and 22 translucent sprites with a texture; most overdraw is in low water |
+| Machines | One texture | One more texture sample for the pattern of the skin |
+| Bright tunnel exit | None | One translucent sheet |
+| Garage | Plain ground | A room of 8,826 triangles, only there |
+| Sound | 0.8 MB | About 45 MB in `Content/Audio` before cooking; three loops play at once |
+| Result of level 35 | Confetti | Fireworks for 9 seconds |
+
 ## Measurements
 
 ### Full campaign

@@ -184,13 +184,13 @@ Only for moments that matter, never during ordinary driving: one short pulse for
 
 ## Audio direction
 
-Short, friendly, mechanical. A low diesel hum with soft hammering and crumbling stone under a run, and bright sounds for rewards. Stars in a line climb a scale. Warnings play once, not in a loop. There is no music yet.
+Short, friendly, mechanical. A low diesel hum with soft hammering and crumbling stone under a run, and bright sounds for rewards. Stars in a line climb a scale. Warnings play once, not in a loop.
+
+**Music (built, not yet heard by the owner):** a cheerful work song on marimba, plucked strings, brass and drums. One theme in five arrangements: the menu, sunny lands, high lands, the city and dry lands. Every environment has its own quiet air, such as birds, waves or crickets, and rain, wind and thunder come with the weather. One volume setting covers everything.
 
 ## Scope of what is built
 
-Seven environments with 35 levels, 35 kinds of weather and light, endless mode in every environment and the endless journey, five machines with fifteen skins, four kinds of obstacle, stars, bottles, three power-ups and the repair toolbox, missions, crowns, unlocking, saving, and all [screens](#screens).
-
-Not built: music.
+Seven environments with 35 levels, each with an opening, three or four stretches of its own and an arrival, 35 kinds of weather and light, endless mode in every environment and the endless journey, five machines with fifteen skins, four kinds of obstacle, stars, bottles, three power-ups and the repair toolbox, missions, crowns, unlocking, saving, music, and all [screens](#screens). Finishing level 35 for any number of stars shows fireworks and an ending of its own.
 
 **Tentative, not approved:** crossing animals, mud and traffic signals as obstacles; optional bridges; camera variations; lucky draws.
 
@@ -208,4 +208,5 @@ Where they would connect:
 - Should each machine have its own best scores?
 - Does the owner agree with the [machines](#machines), the [levels](#the-35-levels-built-provisional) and the [provisional defaults](#provisional-defaults)?
 - Should Android's back action resume a paused run, or leave to the menu?
-- Music style. Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.
+- Does the owner like the music, and should it have a volume of its own?
+- Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.

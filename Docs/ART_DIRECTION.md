@@ -39,7 +39,9 @@ Every machine needs its own outline from behind, its own way of breaking the roa
 | Moves | Firm springs, small bounce | Lively: leans, hops, shakes | Slow, heavy, hardly leans | Smooth, a little lazy | Heavy but quick |
 | Water tank | One large glass cylinder | Two bottles on the back | A wide window in the rear | Both humps | One small cylinder |
 
-All show the water level at the back, where the camera sees it. Skins repaint the same model: they may change every colour, but keep the lamps red, the water blue and the outline clear on the road.
+All show the water level at the back, where the camera sees it. Skins repaint the same model: they may change every colour, but keep the lamps red, the water blue and the outline clear on the road. Each of the fifteen skins also has **a painted pattern with an idea of its own** on its largest surfaces, such as sunbursts, ice cracks, lava or reef waves. A pattern has two tones, is large enough to read from behind, and never covers lamps, glass or drills.
+
+In the garage the machine stands on a turntable in a workshop: warm lamps, tools on the wall, a calm floor. The room is darker than the machine.
 
 ## Obstacles and rewards
 
@@ -50,15 +52,21 @@ All show the water level at the back, where the camera sees it. Skins repaint th
 
 ## Effects
 
-- Made of small solid shapes with the same painted look: chunks, slabs, drops, stars. Only dust is soft: thin clouds beside the track that fade, never white and never solid.
+- Made of small solid shapes with the same painted look: chunks, slabs, drops, stars. Only dust and smoke are soft: puffs that are eaten away from their edge as they age, never white and never solid.
 - Fast start, slow end. A burst is largest within the first tenth of a second.
 - Rewards pop as an even ring; impacts throw uneven chunks. The two never look alike.
 - Debris leaves to the sides and stays low. It must not cover the road ahead.
 - Chunks fly when a drill strikes, not at a steady rate.
+- The road breaks unevenly: bays and tongues along the edge, tilted slabs, two furrows with a ridge between them. No two metres beside each other look alike.
+- An active power-up shows on the machine itself: badges that circle it for the Bumper, a purple magnet above it, blue arcs of water at its sides.
+- A finished level gets a banner arch with pennants, balloons and confetti. Only the last level gets fireworks.
+- Lightning lights the sky and the land for about half a second. It never turns the screen white.
 
 ## Light
 
-Every environment has four or five looks, and one of them is night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain.
+Every environment has four or five looks, and one of them is night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain. Smoke and dust take the light of the scene, so they are dark at night. The storm is the one dark day.
+
+A tunnel is dark with a row of lamps, and its far end is a bright opening in which the next land appears.
 
 ## The environments
 
@@ -82,6 +90,14 @@ Each must be recognised from one glance at a small screen. The outline on the ho
 ## Screens
 
 Road works, not a dashboard: dark blue plates, yellow main buttons with a thick lower edge, a stripe of warning tape on top of a panel, and cream text. Yellow is the main action, teal is what is chosen, blue-grey is everything else. Titles are in Bungee, text in Barlow Condensed. No glass, no gradients. A locked thing shows a lock and what it needs.
+
+- Levels stand as numbered plates along a piece of road, under a postcard of their environment. Postcards are real pictures from the game.
+- On the result screen the stars are stamped one after the other, then the score counts, then rewards and news arrive.
+- Text on a picture has a dark outline or stands on a dark plate.
+
+## Name and icon
+
+The wordmark is two rows of lettering like cut asphalt: ROAD stands firm in cream, CRASH is orange and cracked through its A. It keeps its dark outline and is never recoloured or stretched. The icon is the Badger from the front, breaking through a road, on warm rays. Store pictures are captures of the running game with a caption, and show nothing that is not in it.
 
 ## Do not
 

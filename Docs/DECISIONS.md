@@ -94,6 +94,18 @@ Decided on 2026-12-25. The owner has not played it yet.
 - **New environments start easier than the last one ended.** The scenery and obstacle looks are new, and levels are longer. Raising every single level over the one before would leave no room, because difficulty ends at 100%.
 - **Old prices stay, new machines cost more.** See [GAME_DESIGN.md](GAME_DESIGN.md#provisional-defaults).
 
+## Final content
+
+Decided on 2026-12-25. The owner has not seen or heard it yet.
+
+- **Music and sound are computed by scripts, not downloaded.** No licences to track, and every loop can be changed as text. The price is a simpler sound than recorded instruments.
+- **One theme, five arrangements.** The game is recognised by ear, and changing environments does not feel like changing games.
+- **Patterns on skins are projected in the material.** New UVs would have meant exporting every machine again, and a texture for each skin more memory.
+- **Dust is a few flat sprites whose edge is eaten away,** not a particle system. The number is fixed, and one texture serves dust and smoke.
+- **Lightning is a change of light, not a picture of a bolt.** It costs two numbers and never hides the road.
+- **Sections of each level are written out by hand** as an opening, acts and an arrival. Random order gave variety without a journey.
+- **The camera only moves in tools.** Store pictures use other angles of the real game; the camera in play stays as accepted.
+
 ## AI-assisted development
 
 Decided on 2026-12-24. How it works is in [AI_WORKFLOW.md](AI_WORKFLOW.md).

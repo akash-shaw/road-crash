@@ -71,9 +71,32 @@ These are provisional. Do not make variants, animations or details that nobody w
 All assets are generated, so they can be changed as text. Hand edits are lost when a step runs again.
 
 1. Meshes: `blender --background --python Scripts/blender/run_group.py -- <group>`, with `Badger`, `Jackrabbit`, `Mammoth`, `Camel`, `Rhino`, `road`, `obstacles`, `collectibles`, `fx`, `scenery` or `landmarks`. Each other environment has groups that begin with its name: `snow`, `beach`, `village`, `city`, `desert` or `mountain`, followed by `_road`, `_ground`, `_plants`, `_props`, `_landmarks` or `_obstacles`. `preview:snow` renders a whole scene from the game camera, without the editor. This writes the `.blend` in `SourceArt/` and the `.fbx` files in `Saved/Export/`, and checks size, triangles, colours and materials.
-2. Sounds, icons, surface texture: `python Scripts/make_audio_and_icons.py`.
+2. Icons, logo, app icon, splash screen, skin patterns, dust and surface textures: `python Scripts/make_pictures.py`. Sounds and music: see [below](#sound-and-music).
 3. In the editor, run the steps of `Scripts/unreal/build_assets.py`; its header shows how. `meshes:SM_Obs,SM_Star` imports only those. For one environment: `palette`, `env_materials:Snow`, `meshes:SM_Snow`, `environment:Snow`, `campaign`. Lock the files it will change first. It never replaces `DA_RunBalance`.
 4. Look at the result from the game camera with `Scripts/unreal/capture_play.py`, which plays by itself and saves the same pictures each time.
+
+## Sound and music
+
+Every sound is computed, so there is nothing to license. Sources are 32 kHz WAV files in `SourceArt/Audio/`.
+
+- `python Scripts/audio/effects.py [name ...]` makes machines, hits, rewards, buttons and the air of each environment. `python Scripts/audio/music.py [name ...]` composes the five pieces of music and the three endings; it prints loudness, crest and the jump at the seam of each loop. `synth.py` holds the instruments.
+- Then run the step `sounds` of `build_assets.py`, and `blueprints` if a new sound must be assigned.
+- One theme in five arrangements: `Workshop` in the menu, `OpenRoad` for Countryside, Beachside and Village, `HighGround` for Snow and Mountains, `CityWorks` for Modern City, `RedDust` for Desert.
+- Loudness: music -16 LUFS, played at half volume, machines -21, air -23 to -29, endings -15. Nothing important lies below 150 Hz, because phone speakers cannot play it.
+- A loop has no silence at its ends and lasts a whole number of bars.
+- Numbers cannot judge a mix. Listen on a phone speaker and with headphones.
+
+## Skins with a pattern
+
+Draw the pattern in `patterns()` of `make_pictures.py` as a grey tile with soft edges, name it in `PATTERN` of `build_assets.py`, and run `patterns` and `skins`. The material lays it on by the direction of each surface, so the models need no second set of UVs. The cost is one more texture sample for machines.
+
+## Icon, splash and store pictures
+
+1. `blender --background --python Scripts/blender/branding.py` renders the machines to `SourceArt/Branding/`.
+2. `python Scripts/make_pictures.py` puts together the icon with its adaptive layers and the splash screen, and writes them to `Build/Android/res/`, where Unreal's Android build finds them.
+3. In the editor, `import store_pictures; store_pictures.store()` takes pictures of the running game, and `store_pictures.cards()` the postcards of the Drive screen. `python Scripts/make_pictures.py store`, or `cards`, adds the logo and captions, or trims them.
+
+Nothing here is published anywhere.
 
 ## Rigs and animation
 

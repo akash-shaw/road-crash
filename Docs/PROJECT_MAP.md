@@ -22,7 +22,7 @@ Each kind of fact has one home. Other files link to it.
 | [THIRD_PARTY.md](THIRD_PARTY.md) | Outside assets and their licences |
 | [README](../README.md) | Tools to install and how to get the project |
 
-[CAMPAIGN.md](CAMPAIGN.md) is the working checklist of the branch `feat/full-campaign` and goes away with it.
+[CONTENT_FREEZE.md](CONTENT_FREEZE.md) lists all finished content and what is left for the next milestone. [CAMPAIGN.md](CAMPAIGN.md) is the working checklist of the branch `feat/full-campaign`. Both go away when their branch is merged.
 
 ## Project files
 
@@ -36,7 +36,8 @@ Each kind of fact has one home. Other files link to it.
 | `Config/DefaultInput.ini` | Input settings |
 | `Config/UserEngine.ini` | Private to each computer. Never read, print or commit it |
 | `Source/` | C++ code, described in [ARCHITECTURE.md](ARCHITECTURE.md#the-c-module). Tests in `Source/RoadCrash/Tests/` |
-| `SourceArt/` | Blender files, and the sound and image files made for the game |
+| `SourceArt/` | Blender files, and the sound and image files made for the game. Logo, icon, key art and store pictures are in `Branding/` |
+| `Build/Android/res/` | App icon and splash screen, made by `make_pictures.py` |
 | `Saved/` | Logs, builds and scratch output. Ignored by Git |
 | `.claude/`, `CLAUDE.md`, `.mcp.json` | Setup for Claude Code |
 
@@ -49,7 +50,9 @@ Each kind of fact has one home. Other files link to it.
 | `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
 | `Scripts/phone_heat_test.sh` | Runs on the phone by itself, also without a cable, and compares power, heat and frame times at 120 and 60 Hz; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery) |
 | `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets) |
-| `Scripts/make_audio_and_icons.py` | Computes the sounds, icons and surface texture |
+| `Scripts/make_pictures.py` | Draws icons, logo, app icon, splash screen, skin patterns and surface textures, and puts captions on store pictures |
+| `Scripts/audio/` | Computes all sounds and composes the music; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#sound-and-music) |
+| `Scripts/unreal/store_pictures.py` | Takes the postcards, key art and store pictures from the running game |
 | `Scripts/unreal/build_assets.py` | Imports all of these and builds materials, machines, Blueprints and `L_Game`, inside the editor |
 | `Scripts/unreal/layouts/` | The data of the seven environments, one file for each: scenery, weather, levels and missions. `build_assets.py` reads them, and Blender uses them for its previews |
 | `Scripts/unreal/capture_play.py` | Plays by itself inside the editor and saves pictures, for comparing before and after |

@@ -24,8 +24,9 @@ One map, a campaign of 35 levels in seven environments, endless mode in each of 
 | Machine on screen, camera | `Player/DrillMachine`, `Vehicles/Drill/BP_DrillMachine` | Moving parts, camera | `OnDrillStrike` | Run control (reads), machines |
 | Road | `Road/RoadView`, `Road/BP_Road`, `Road/EnvironmentDefinition` | Road, scenery, broken track, items on the road, finish | | Run control (reads) |
 | Weather | `Road/WeatherView`, `Environments/BP_Weather`, `Road/WeatherDefinition` | Sun, sky, clouds, rain, and the values in `MPC_Weather` | | Run control (reads) |
-| Feedback | `Feedback/RunFeedback`, `Feedback/Haptics`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, sound, vibration | | Run control (reads) |
-| Screens | `UI/RunScreens` (which screen is open), `UI/GameScreens`, `UI/RunDisplay`, `UI/ScreenStyle`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
+| Feedback | `Feedback/RunFeedback`, `Feedback/Haptics`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, fireworks, sound of hits and rewards, vibration | | Run control (reads) |
+| Music and air | `Feedback/RunSoundscape`, a component of the feedback actor | Music, the air of the place and the sound of its weather, and when lightning strikes | `OnLightning` of the game mode | Run control (reads), environment, weather |
+| Screens | `UI/RunScreens` (which screen is open), `UI/GameScreens`, `UI/PlayScreen`, `UI/GarageScreen`, `UI/ResultScreen`, `UI/RunDisplay`, `UI/ScreenStyle`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
 
 C++ paths are inside `Source/RoadCrash/`, asset paths inside `Content/`.
 
@@ -46,7 +47,7 @@ A `UMachineDefinition` asset holds four separate things: **stats**, as factors o
 - When a drill strikes, it announces the place, and `ARunFeedback` throws rubble from there.
 - The game mode uses the machine and skin saved in the progress. A machine that is only looked at in the garage is shown, but never used for a run.
 
-**A new skin:** paint a row in `Scripts/blender/palette.py`, add it to `PALETTE` and `MACHINES` in `Scripts/unreal/build_assets.py`, and run the steps `palette`, `skins` and `machines`. No model, texture memory or draw call is added.
+**A new skin:** paint a row in `Scripts/blender/palette.py`, add it to `PALETTE` and `MACHINES` in `Scripts/unreal/build_assets.py`, and run the steps `palette`, `skins` and `machines`. A [pattern](ASSET_PIPELINE.md#skins-with-a-pattern) is one more small texture. No model or draw call is added.
 
 **A new machine:** model its parts in `Scripts/blender/machines.py`, add its stats and skins to `MACHINES`, and add it to the list in that script. The tests then check its fairness, water supply, size and skins by themselves.
 
@@ -91,7 +92,11 @@ The run itself knows nothing of this, so health, water, score, power-ups and dif
 
 ### How the screens work
 
-`URunScreens` keeps a stack of open screens, and Android's back action takes the top one away. Each screen is a class in `UI/GameScreens`, built in C++ from the parts of `FScreenBuilder` with the fonts, colours and icons of the asset `DA_ScreenStyle`. Screens change only when something happens, and only send wishes to the game mode or the options.
+`URunScreens` keeps a stack of open screens, and Android's back action takes the top one away. Each screen is a class declared in `UI/GameScreens.h`, built in C++ from the parts of `FScreenBuilder` with the fonts, colours and icons of the asset `DA_ScreenStyle`. Screens change only when something happens, and only send wishes to the game mode or the options. The result screen ticks for the few seconds in which its stars, score and rewards arrive.
+
+### How music follows the game
+
+`URunSoundscape` holds three layers: music, air and weather. The environment asset names its music and air, the weather asset its sound and its thunder. A layer fades from one sound to the next. Music goes on at the next of its four parts after a restart, is quieter in a pause, and is silent while the ending of a run plays.
 
 ### The C++ module
 
