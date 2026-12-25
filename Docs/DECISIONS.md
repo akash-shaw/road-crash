@@ -73,7 +73,7 @@ Decided on 2026-12-24.
 
 ## Levels, progress and screens
 
-Decided on 2026-12-25, for the overnight work. The owner has not confirmed them yet.
+Decided on 2026-12-25, for the overnight work. The owner has played it and asked to keep it and build on it.
 
 - **One map for all levels.** A level is data. Nothing is loaded between runs, and rules, tests and endless mode share one road.
 - **Fixed track numbers instead of tracks laid by hand.** The generator already promises fairness, and tests prove it for each level and machine. Patterns and favourite obstacles give each level its character.

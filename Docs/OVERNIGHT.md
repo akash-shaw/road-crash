@@ -30,11 +30,9 @@ The working checklist of the branch `feat/overnight-content`. It exists so that 
 - [x] I Missions
 - [x] J Power-ups and toolbox
 - [x] K Endless
-- [ ] L Performance
+- [x] L Performance
 - [x] M Tests and independent QA
-- [ ] N Android package and phone checklist
-
-L is done in the editor only. N: the APK is packaged, checked and installed; the checklist is still to be done.
+- [x] N Android package and phone
 
 ## State on 2026-12-25, 11:00
 
@@ -42,7 +40,9 @@ Everything above is committed locally. Results are in [PROGRESS.md](PROGRESS.md#
 
 The APK is in `Saved/Builds/overnight-content/`, and installed on the phone over the old game. A copy of the phone's saved game is in `Saved/SaveBackups/phone-2026-12-25-1051/`.
 
-**Next action:** measure the five levels on the phone when it is free, about ten minutes, then use the list below. Provisional choices for the owner: prices of 2, 5 and 8 crowns; leaving an endless run counts it; the toolbox works by itself; one kind of weather for each level.
+The owner has played it on the phone, and it was measured there.
+
+**Next action:** the full campaign. Provisional choices for the owner: prices of 2, 5 and 8 crowns; leaving an endless run counts it; the toolbox works by itself; one kind of weather for each level.
 
 ## Phone checklist
 

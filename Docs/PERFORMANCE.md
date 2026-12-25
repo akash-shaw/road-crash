@@ -111,16 +111,38 @@ A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs 
 
 ## Measurements
 
-### Overnight content, in the editor only
+### Overnight content
 
-On 2026-12-25, commit `9862cdb`, on the development computer with High. **This says nothing about speed on a phone.** It only shows the size of the scene.
+The APK of commit `9862cdb`, measured on 2026-12-25 on the same phone, with Vulkan, steering itself at the speed of the last third of each level. The phone was on USB power: 41.7 °C at the start, 43 to 44.4 °C later, heat status 1 to 3. Recordings of 8 seconds.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium | 856×1920 | Level 2, cloudy | 59.0 | 34 | 18.1 ms | 7.2 / 6.7 / 11.9 |
+| | | Level 3, rain | 59.1 | 27 | 17.5 ms | 6.6 / 6.5 / 12.0 |
+| | | Level 4, sunset | 59.8 | 48 | 16.8 ms | 6.2 / 6.4 / 12.0 |
+| | | Level 5, night | 59.8 | 52 | 17.0 ms | 6.1 / 6.4 / 11.9 |
+| | | Empty tank and all three power-ups | 59.7 | 46 | 16.9 ms | 6.2 / 6.4 / 12.3 |
+| Low | 712×1600 | Level 3, rain, right after the start of the app | 28.7 | 14 | 41.8 ms | 13.3 / 10.1 / 12.2 |
+| | | Level 5, night | 29.9 | 27 | 34.4 ms | 8.7 / 9.9 / 12.9 |
+| | | Endless, twice | 29.8–29.9 | 16–25 | 33.7–33.8 ms | 10.8 / 9.4 / 13.6 |
+| High | 1072×2400 | Level 3, rain | 57.3 | 39 | 23.1 ms | 6.6 / 6.7 / 17.5 |
+| | | Level 5, night | 56.5 | 28 | 23.1 ms | 7.7 / 7.2 / 17.5 |
+
+- **Three minutes of level 5 on Medium, again and again:** 59.6 to 59.9 FPS in fourteen of sixteen recordings, 59.0 and 57.2 in the other two. The skin cooled from 44.3 to 43.6 °C, and the memory stayed at 759 to 767 MB (RSS).
+- **Compared with the production assets:** level, on every preset. Rain, night, headlights and more scenery cost nothing that shows.
+- **The uneven frames of Low were the first seconds of the app.** The first recording after a start was uneven on Medium too (level 1: 37.1 FPS, 1% low of 10). Later recordings of Low have a 95th percentile of 33.7 to 34.4 ms. Pacing at 120 Hz instead (29.9 FPS, 34.0 ms) or without the game's own limit (30.0 FPS, 37.5 ms) is not better, so the setting stays.
+- Total PSS: 702 MB on Medium, 602 MB on Low, 818 MB on High. The phone's driver reports no draw calls.
+
+The size of the scene, on the development computer:
+
+High, commit `9862cdb`.
 
 | | Budget Low / Medium / High | Measured |
 |---|---|---|
 | Triangles in view, five levels | 100,000 / 200,000 / 350,000 | 78,000 to 83,000 |
 | Draw calls of the scene, night level | 150 / 250 / 350 | 153 to 165, with the passes of the desktop renderer |
 
-A minute of endless changed neither the number of actors nor the memory. The new costs to watch on the phone are the dust sprites, headlights and rain, and more kinds of scenery than before.
+A minute of endless changed neither the number of actors nor the memory.
 
 ### Production assets
 
