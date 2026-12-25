@@ -114,6 +114,10 @@ protected:
 	TArray<TObjectPtr<UMachineDefinition>> Machines;
 
 private:
+	/** Seconds of running since unused objects could last be cleared away, and the most that may be. */
+	float SinceCleaning = 0.f;
+	static constexpr float LongestWithoutCleaning = 600.f;
+
 	void SetUpRun(ERunMode Mode);
 	void SendEvents();
 	void SendState();

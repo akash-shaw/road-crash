@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Progress/Campaign.h"
+#include "Progress/Tips.h"
 #include "Road/EnvironmentDefinition.h"
 #include "Road/WeatherDefinition.h"
 #include "Run/RunBalance.h"
@@ -29,6 +30,8 @@ namespace
 {
 	constexpr ETrackItem PowerUps[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet};
 	constexpr float SignTime = 2.6f;
+	constexpr float TipTime = 4.2f;
+	constexpr float TipLongest = 9.f;   // how to steer stays until the player has done it
 	const FName PowerUpIcons[] = {TEXT("Jet"), TEXT("Bumper"), TEXT("Magnet")};
 }
 
@@ -133,6 +136,15 @@ TSharedRef<SWidget> URunDisplay::RebuildWidget()
 	Sign->SetVisibility(ESlateVisibility::Collapsed);
 	B.Add(Layers, Sign, HAlign_Center, VAlign_Top, FMargin(0.f, 580.f, 0.f, 0.f));
 
+	UHorizontalBox* Tip = B.Row();
+	TipIcon = B.Icon(TEXT("Star"), 76.f);
+	TipText = B.Paragraph(FText::GetEmpty(), 38, Style.Paper, 720.f);
+	B.Add(Tip, TipIcon);
+	B.Add(Tip, TipText, 22.f);
+	TipPlate = B.Plate(Tip, FLinearColor(Style.Ink.R, Style.Ink.G, Style.Ink.B, 0.88f), FMargin(30.f, 18.f, 34.f, 20.f), 20.f);
+	TipPlate->SetVisibility(ESlateVisibility::Collapsed);
+	B.Add(Layers, TipPlate, HAlign_Center, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 96.f));
+
 	MessageText = B.Title(FText::GetEmpty(), 54, Style.Yellow, 9);
 	MessageText->SetRenderOpacity(0.f);
 	B.Add(Layers, MessageText, HAlign_Center, VAlign_Top, FMargin(0.f, 470.f, 0.f, 0.f));
@@ -146,11 +158,17 @@ void URunDisplay::OnRunStateChanged(ERunState State)
 	{
 		BeginRun();
 	}
+	if (State != ERunState::Running && Screens->GetSettings()) { Screens->GetSettings()->KeepTips(); }
 }
 
 void URunDisplay::BeginRun()
 {
 	const bool bLevel = Screens->GetGameMode()->GetRun().GetMode() == ERunMode::Level;
+	Tips.Reset();
+	TipAge = 0.f;
+	bHasSteered = false;
+	TipPlate->SetVisibility(ESlateVisibility::Collapsed);
+	QueueTip(FTip::Swipe);
 	ShownHealth = ShownWater = 1.f;
 	HealthBar->SetPercent(1.f);
 	WaterBar->SetPercent(1.f);
@@ -214,6 +232,8 @@ void URunDisplay::OnRunEvent(const FRunEvent& Event)
 	const UScreenStyle& Style = Screens->GetStyle();
 	const FLinearColor LightBlue(0.25f, 0.72f, 1.f);
 	const FLinearColor Alarm(1.f, 0.22f, 0.12f);
+	bHasSteered |= Event.Type == ERunEvent::LaneChanged;
+	if (Event.Type != ERunEvent::StarCollected || Screens->GetGameMode()->GetLevel()) { QueueTip(FTip::For(Event)); }
 	switch (Event.Type)
 	{
 	case ERunEvent::StarCollected:
@@ -260,6 +280,43 @@ void URunDisplay::ShowMessage(const FText& Text, const FLinearColor& Color, floa
 	MessageText->SetColorAndOpacity(FSlateColor(Color));
 	MessageLeft = Seconds;
 	MessageAge = 0.f;
+}
+
+void URunDisplay::QueueTip(FName Id)
+{
+	const URoadCrashSettings* Settings = Screens->GetSettings();
+	if (!Id.IsNone() && Settings && Settings->WantsTip(Id) && !Tips.Contains(Id)) { Tips.Add(Id); }
+}
+
+void URunDisplay::ShowTip(float DeltaSeconds)
+{
+	const FTip* Tip = Tips.IsEmpty() ? nullptr : FTip::Find(Tips[0]);
+	if (!Tip) { return; }
+	if (TipAge <= 0.f)
+	{
+		if (SignAge < SignTime) { return; }   // the name of the level first
+		TipText->SetText(Tip->Text);
+		const TObjectPtr<UTexture2D>* Picture = Screens->GetStyle().Icons.Find(Tip->Icon);
+		TipIcon->SetBrushFromTexture(Picture ? Picture->Get() : nullptr);
+		TipIcon->SetDesiredSizeOverride(FVector2D(76.0));
+		TipPlate->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (URoadCrashSettings* Settings = Screens->GetSettings()) { Settings->TipShown(Tip->Id); }
+	}
+	TipAge += DeltaSeconds;
+	const bool bWaits = Tip->Id == FTip::Swipe && !bHasSteered;
+	const float End = bWaits ? TipLongest : TipTime;
+	// Leaves softly, also when the player has steered long after it could have gone.
+	if (TipAge > End && TipAge < 100.f) { TipAge = 100.f; }
+	const float Out = TipAge < 100.f ? 1.f : FMath::Clamp(1.f - (TipAge - 100.f) / 0.25f, 0.f, 1.f);
+	const float In = FMath::Clamp(TipAge / 0.2f, 0.f, 1.f);
+	TipPlate->SetRenderOpacity(FMath::Min(In, Out));
+	TipPlate->SetRenderTranslation(FVector2D(0.0, 40.0 * FMath::Square(1.f - In)));
+	if (Out <= 0.f)
+	{
+		TipPlate->SetVisibility(ESlateVisibility::Collapsed);
+		Tips.RemoveAt(0);
+		TipAge = 0.f;
+	}
 }
 
 void URunDisplay::ShowNumbers(bool bForce)
@@ -433,6 +490,7 @@ void URunDisplay::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 		MessageText->SetRenderOpacity(FMath::Min(Fall, MessageLeft * 4.f));
 	}
 	ShowPlace();
+	ShowTip(DeltaSeconds);
 	if (SignAge < SignTime)
 	{
 		SignAge += DeltaSeconds;

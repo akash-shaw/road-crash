@@ -2,6 +2,7 @@
 
 #include "Async/Async.h"
 #include "Engine/AssetManager.h"
+#include "Engine/Engine.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "Game/RoadCrashSettings.h"
@@ -433,6 +434,11 @@ void ARoadCrashGameMode::Tick(float DeltaSeconds)
 		ApplyTestOptions();
 		Run.Advance(DeltaSeconds);
 		Travel();
+		// Unreal looks for unused objects about once a minute, which takes two or three frames on a phone. That waits for a
+		// pause, the end of the run or a tunnel, but not for ever.
+		SinceCleaning += DeltaSeconds;
+		if (SinceCleaning > LongestWithoutCleaning || Journey.IsDeepInTunnel(Run.GetDistance())) { SinceCleaning = 0.f; }
+		else if (GEngine) { GEngine->DelayGarbageCollection(); }
 	}
 	SendEvents();
 	if (Run.GetState() != SentState)

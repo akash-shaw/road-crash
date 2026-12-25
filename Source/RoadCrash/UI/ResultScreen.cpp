@@ -12,6 +12,7 @@
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
 #include "Progress/Campaign.h"
+#include "Progress/Tips.h"
 #include "UI/ScreenStyle.h"
 
 #define LOCTEXT_NAMESPACE "GameScreens"
@@ -108,6 +109,7 @@ UWidget* UResultScreen::Build(const FScreenBuilder& B)
 void UResultScreen::OnShown()
 {
 	Clock = ShownClock = -Wait();
+	bCrownTip = false;
 }
 
 void UResultScreen::Refresh()
@@ -207,6 +209,12 @@ void UResultScreen::FillNews()
 			Text = FText::Format(LOCTEXT("MoreStars", "{0} more {0}|plural(one=star,other=stars) in {1} will open {2}."), All->StarsToGoOn - Progress.StarsIn(*All, Here),
 				All->Environments[Here].Name, All->Environments[Here + 1].Name);
 		}
+	}
+	if (Title.IsEmpty() && Text.IsEmpty() && Game().GetRewards().Crowns() > 0 && (bCrownTip || Settings().WantsTip(FTip::Crowns)))
+	{
+		Text = FTip::Find(FTip::Crowns)->Text;
+		bCrownTip = true;   // this screen is filled in again when the progress changes
+		Settings().TipShown(FTip::Crowns);
 	}
 	NewsBox->SetVisibility(FScreenBuilder::ShownIf(!Title.IsEmpty() || !Text.IsEmpty()));
 	NewsCard->GetParent()->SetVisibility(FScreenBuilder::ShownIf(!Card.IsNone()));

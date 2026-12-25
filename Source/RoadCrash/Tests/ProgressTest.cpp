@@ -11,9 +11,11 @@
 #include "Progress/Campaign.h"
 #include "Progress/PlayerProgress.h"
 #include "Progress/SaveStore.h"
+#include "Progress/Tips.h"
 #include "Road/RoadView.h"
 #include "Run/RunBalance.h"
 #include "Run/RunSimulation.h"
+#include "UI/ScreenStyle.h"
 #include "UObject/StrongObjectPtr.h"
 
 #define PROGRESS_TEST(Name, Path) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Name, "RoadCrash." Path, EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -273,6 +275,8 @@ bool FSaveRoundTripTest::RunTest(const FString&)
 	Save->VolumeStep = 1;
 	Save->MusicStep = 2;
 	Save->bVibration = false;
+	Save->bTips = false;
+	Save->SeenTips.Add(FTip::Hit);
 	Save->BestEndlessScore = 777;
 	Save->BestJourneyScore = 888;
 	Save->Progress.Record(*Small.Campaign, &Small.Level(0), Finished(90, 1.f, 0));
@@ -288,6 +292,7 @@ bool FSaveRoundTripTest::RunTest(const FString&)
 	if (!TestNotNull(TEXT("Read back"), Read)) { return false; }
 	TestTrue(TEXT("Whole"), State == ESaveState::Good);
 	TestTrue(TEXT("Options"), Read->Quality == 2 && Read->VolumeStep == 1 && Read->MusicStep == 2 && !Read->bVibration && Read->BestEndlessScore == 777 && Read->BestJourneyScore == 888);
+	TestTrue(TEXT("Tips that were seen"), !Read->bTips && Read->SeenTips.Num() == 1 && Read->SeenTips.Contains(FTip::Hit));
 	TestTrue(TEXT("Levels and missions"), Read->Progress.GetLevel(TEXT("A1")).Stars() == 3 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 1090 && Read->Progress.IsMissionDone(TEXT("A1.Clean")));
 	TestTrue(TEXT("Crowns, machine and skin"), Read->Progress.GetCrowns() == Crowns && Read->Progress.Machine == Small.Paid->Id && Read->Progress.ChosenSkin(*Small.Paid) == 1);
 	FPlayerProgress Later = Read->Progress;
@@ -369,6 +374,42 @@ bool FSaveUpgradeTest::RunTest(const FString&)
 	Read->MusicStep = 0;
 	Read->Upgrade(TEXT("A1"));
 	TestTrue(TEXT("Upgrading again changes nothing"), Read->MusicStep == 0 && Read->Progress.GetCrowns() == 5 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
+	return true;
+}
+
+PROGRESS_TEST(FTipTest, "Progress.TipsExplainEverythingOnce")
+bool FTipTest::RunTest(const FString&)
+{
+	TSet<FName> Explained = {FTip::Swipe, FTip::Crowns};   // at the start of a run, and with a result
+	for (const ERunEvent Type : {ERunEvent::StarCollected, ERunEvent::ObstacleHit, ERunEvent::LowWater, ERunEvent::ToolboxCollected}) { Explained.Add(FTip::For({Type})); }
+	for (int32 Item = 0; Item < static_cast<int32>(ETrackItem::Count); ++Item)
+	{
+		const ETrackItem Kind = static_cast<ETrackItem>(Item);
+		if (IsPowerUp(Kind)) { Explained.Add(FTip::For({ERunEvent::PowerUpCollected, Kind})); }
+	}
+	TestTrue(TEXT("Nothing to say about a change of lanes"), FTip::For({ERunEvent::LaneChanged}).IsNone());
+	TestEqual(TEXT("Every tip has its moment"), Explained.Num(), FTip::All().Num());
+	const UScreenStyle* Look = LoadObject<UScreenStyle>(nullptr, TEXT("/Game/UI/DA_ScreenStyle.DA_ScreenStyle"));
+	if (!TestNotNull(TEXT("Style"), Look)) { return false; }
+	for (const FName Id : Explained)
+	{
+		const FTip* Tip = FTip::Find(Id);
+		if (!TestNotNull(FString::Printf(TEXT("Tip %s"), *Id.ToString()), Tip)) { continue; }
+		TestTrue(FString::Printf(TEXT("Picture of %s"), *Id.ToString()), Look->Icons.FindRef(Tip->Icon) != nullptr);
+		TestTrue(FString::Printf(TEXT("%s can be read at a glance"), *Id.ToString()), Tip->Text.ToString().Len() <= 75);
+	}
+
+	const FSmallCampaign Small;
+	URoadCrashSave* Fresh = NewObject<URoadCrashSave>();
+	Fresh->Version = 3;
+	Fresh->Upgrade(TEXT("A1"));
+	TestTrue(TEXT("Somebody who never finished a level is told everything"), Fresh->bTips && Fresh->SeenTips.IsEmpty());
+	URoadCrashSave* Veteran = NewObject<URoadCrashSave>();
+	Veteran->Version = 3;
+	Veteran->Progress.Record(*Small.Campaign, &Small.Level(0), Finished(90, 1.f, 0));
+	Veteran->Upgrade(TEXT("A1"));
+	TestTrue(TEXT("Others are not told how to steer"), Veteran->SeenTips.Contains(FTip::Swipe) && !Veteran->SeenTips.Contains(TEXT("Magnet")));
+	TestEqual(TEXT("Nothing else changes"), Veteran->Progress.GetLevel(TEXT("A1")).Stars(), 3);
 	return true;
 }
 

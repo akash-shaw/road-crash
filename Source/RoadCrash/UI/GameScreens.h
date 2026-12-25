@@ -255,6 +255,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> VolumeButtons;
 	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> MusicButtons;
 	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> VibrationButtons;
+	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> TipButtons;
 };
 
 UCLASS()
@@ -309,6 +310,7 @@ private:
 	float ShownClock = 0.f;
 	bool bDone[3] = {};
 	bool bEnvironmentOpened = false;
+	bool bCrownTip = false;
 	bool bFinale = false;
 
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;

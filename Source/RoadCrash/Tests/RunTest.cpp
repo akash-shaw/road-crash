@@ -599,6 +599,27 @@ bool FGlareTest::RunTest(const FString&)
 	return true;
 }
 
+RUN_TEST(FTidyTest, "Road.UnusedThingsAreClearedInTunnels")
+bool FTidyTest::RunTest(const FString&)
+{
+	FJourney Journey;
+	TestFalse(TEXT("No tunnel without a journey"), Journey.IsDeepInTunnel(149500.0));
+	Journey.Stops = {0, 1, 2};
+	const double Step = Shipped().MaxSpeed / 30.0;   // the largest step of a slow phone
+	for (int32 Stage = 0; Stage < 4; ++Stage)
+	{
+		int32 Frames = 0;
+		for (double Distance = Stage * Journey.StageLength; Distance < (Stage + 1) * Journey.StageLength; Distance += Step)
+		{
+			if (!Journey.IsDeepInTunnel(Distance)) { continue; }
+			++Frames;
+			TestEqual(TEXT("Everything is dark then"), Journey.Inside(Distance), 1.f);
+		}
+		TestTrue(TEXT("There is time for it in every tunnel"), Frames >= 3);
+	}
+	return true;
+}
+
 RUN_TEST(FRestTest, "Track.NoObstacleInATunnel")
 bool FRestTest::RunTest(const FString&)
 {

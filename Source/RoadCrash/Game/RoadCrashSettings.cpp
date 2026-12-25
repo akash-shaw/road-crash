@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
 #include "Progress/Campaign.h"
+#include "Progress/Tips.h"
 #include "RoadCrash.h"
 #include "Scalability.h"
 
@@ -40,6 +41,10 @@ void URoadCrashSave::Upgrade(FName FirstLevelId)
 	if (Version < 3)
 	{
 		MusicStep = VolumeStep;   // who had switched the sound off does not want music now
+	}
+	if (Version < 4 && Progress.AllStars() > 0)
+	{
+		SeenTips.Append(FTip::Basics());
 	}
 	Progress.Clean();
 	Quality = FMath::Clamp(Quality, -1, 2);
@@ -161,6 +166,30 @@ void URoadCrashSettings::SetVibration(bool bEnabled)
 	Save->bVibration = bEnabled;
 	Store();
 	OnChanged.Broadcast();
+}
+
+void URoadCrashSettings::SetTips(bool bEnabled)
+{
+	Save->bTips = bEnabled;
+	if (bEnabled) { Save->SeenTips.Reset(); }
+	Store();
+	OnChanged.Broadcast();
+}
+
+void URoadCrashSettings::TipShown(FName Id)
+{
+	bool bKnown = false;
+	Save->SeenTips.Add(Id, &bKnown);
+	bTipsToStore |= !bKnown;
+}
+
+void URoadCrashSettings::KeepTips()
+{
+	if (bTipsToStore)
+	{
+		bTipsToStore = false;
+		Store();
+	}
 }
 
 FRunRewards URoadCrashSettings::SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run, bool bJourney)

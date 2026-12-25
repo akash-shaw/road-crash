@@ -21,7 +21,7 @@ class ROADCRASH_API URoadCrashSave : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 3;
+	static constexpr int32 CurrentVersion = 4;
 
 	/** 0 in files from before it existed: the accepted first version, with one level and endless mode. */
 	UPROPERTY()
@@ -45,6 +45,13 @@ public:
 
 	UPROPERTY()
 	bool bVibration = true;
+
+	/** Short explanations for new players, and those that were shown. Since version 4. */
+	UPROPERTY()
+	bool bTips = true;
+
+	UPROPERTY()
+	TSet<FName> SeenTips;
 
 	UPROPERTY()
 	int32 BestLevelScore = 0;   // version 0 only; now in Progress.Levels
@@ -91,6 +98,13 @@ public:
 
 	bool GetVibration() const { return Save->bVibration; }
 	void SetVibration(bool bEnabled);
+	bool GetTips() const { return Save->bTips; }
+	/** Switching them on shows all of them again. */
+	void SetTips(bool bEnabled);
+	bool WantsTip(FName Id) const { return Save->bTips && !Save->SeenTips.Contains(Id); }
+	/** Remembers it. The file is written later, by KeepTips or with anything else, because this happens in the middle of a run. */
+	void TipShown(FName Id);
+	void KeepTips();
 
 	/** The road through one environment, or the journey through all of them. */
 	int32 GetBestEndlessScore(bool bJourney = false) const { return bJourney ? Save->BestJourneyScore : Save->BestEndlessScore; }
@@ -126,4 +140,5 @@ private:
 
 	FString Slot;
 	ESaveState SaveState = ESaveState::None;
+	bool bTipsToStore = false;
 };

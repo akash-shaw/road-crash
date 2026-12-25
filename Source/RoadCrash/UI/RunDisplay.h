@@ -41,6 +41,9 @@ private:
 	void ShowNumbers(bool bForce);
 	void ShowPowerUps(bool bForce);
 	void ShowMissions(bool bForce);
+	/** Explains something the first time it happens. One at a time. */
+	void QueueTip(FName Id);
+	void ShowTip(float DeltaSeconds);
 
 	/** A power-up that is active, with the time it has left. */
 	struct FChip
@@ -69,6 +72,15 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SignLarge;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ToolboxChip;
 	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> MissionMarks;
+
+	UPROPERTY(Transient) TObjectPtr<UWidget> TipPlate;
+	UPROPERTY(Transient) TObjectPtr<UImage> TipIcon;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> TipText;
+
+	TArray<FName> Tips;
+	/** Seconds that the first of them has been shown. */
+	float TipAge = 0.f;
+	bool bHasSteered = false;
 
 	FChip Chips[3];
 	int32 ShownMissions[4] = {-1, -1, -1, -1};

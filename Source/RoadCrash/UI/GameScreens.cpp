@@ -285,6 +285,8 @@ UWidget* USettingsScreen::Build(const FScreenBuilder& B)
 		[this](int32 Number) { Settings().SetMusicStep(Number); });
 	AddChoice(LOCTEXT("Vibration", "Vibration"), TEXT("Vibration"), {LOCTEXT("Off", "OFF"), LOCTEXT("On", "ON")}, VibrationButtons,
 		[this](int32 Number) { if (Settings().GetVibration() != (Number == 1)) { Settings().SetVibration(Number == 1); } });
+	AddChoice(LOCTEXT("Tips", "Tips for new players"), TEXT("Flag"), {LOCTEXT("Off", "OFF"), LOCTEXT("On", "ON")}, TipButtons,
+		[this](int32 Number) { Settings().SetTips(Number == 1); });
 	UHorizontalBox* Last = B.Row();
 	B.Add(Last, B.Sized(B.Button(NAME_None, LOCTEXT("Credits", "CREDITS"), 32, B.Style.Slate, [this] { Screens->Open(EScreen::Credits); }), 0.f, UScreenStyle::ButtonHeight), 0.f, true);
 	B.Add(Last, B.Sized(B.Button(NAME_None, LOCTEXT("Done", "DONE"), 42, B.Style.Yellow, [this] { Screens->GoBack(); }), 0.f, UScreenStyle::ButtonHeight), UScreenStyle::Gap, true);
@@ -302,6 +304,7 @@ void USettingsScreen::Refresh()
 	Mark(VolumeButtons, Settings().GetVolumeStep());
 	Mark(MusicButtons, Settings().GetMusicStep());
 	Mark(VibrationButtons, Settings().GetVibration() ? 1 : 0);
+	Mark(TipButtons, Settings().GetTips() ? 1 : 0);
 }
 
 UWidget* UCreditsScreen::Build(const FScreenBuilder& B)
