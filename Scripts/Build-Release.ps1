@@ -12,7 +12,7 @@ Set-Location $Root
 $Version = [regex]::Match([IO.File]::ReadAllText("$Root\Config\DefaultEngine.ini"), '(?m)^VersionDisplayName=(\S+)').Groups[1].Value
 $Out = Join-Path $Root "Saved\Builds\FinalRelease\v$Version"
 $Editions = if ($Edition -eq 'Both') { 'Standard', 'Unlocked' } else { , $Edition }
-. "$PSScriptRoot\Set-BuildEnv.ps1" | Out-Null
+& "$PSScriptRoot\Set-BuildEnv.ps1" | Out-Null   # not with a dot: its variables would replace the ones here
 $Tools = Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1 -ExpandProperty FullName
 
 if (-not $CheckOnly)

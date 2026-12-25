@@ -13,7 +13,7 @@ Set-Location $Root
 $Out = Join-Path $Root "Saved\Builds\$Name"
 $Log = Join-Path $Root "Saved\pack-$Name.log"
 if (Get-ChildItem $Out -Recurse -Filter *.apk -ErrorAction SilentlyContinue) { Write-Error "$Out holds an APK already."; exit 1 }
-. "$PSScriptRoot\Set-BuildEnv.ps1" | Out-Null
+& "$PSScriptRoot\Set-BuildEnv.ps1" | Out-Null   # not with a dot: its variables would replace the ones here
 & "$PSScriptRoot\Test-MachineReady.ps1" -For Package
 if ($LASTEXITCODE -ne 0) { Write-Error 'The computer is not ready. Nothing was built.'; exit 1 }
 
