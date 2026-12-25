@@ -41,6 +41,8 @@ The result is in `Saved/Builds/FinalRelease/v<version>/`: the APKs, `SHA256SUMS.
 
 `Scripts/check_apk.py` then reads the finished files: package, name, version, processor, permissions, backup, not debuggable, signature, ZIP alignment and 16 KB pages, and which edition was really compiled in. If one check fails, do not publish.
 
+Then start both on a phone, or on an Android emulator with a Google Play image of Android 11 or later. Such an image runs the ARM program slowly on a PC, which is enough to see that the game starts and plays.
+
 ## Publishing
 
 1. Merge into `main`, and make an annotated tag `v<version>` on the commit in `source-commit.txt`. Never move a published tag.
