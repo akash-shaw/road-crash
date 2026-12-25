@@ -545,6 +545,127 @@ bool FCampaignTest::RunTest(const FString&)
 	return true;
 }
 
+namespace
+{
+	/** A player for the test below. The numbers are assumptions, not measurements of people. */
+	struct FPlayerKind
+	{
+		const TCHAR* Name;
+		double Slowness;     // needs this part of the reaction time that the rules promise
+		float Overlooks;     // the chance not to react to a row at all
+		int32 Tries;         // plays a finished level this often again for goals and missions
+	};
+
+	/** One run of a level by this player. */
+	FRunSummary PlayAs(const FPlayerKind& Player, const ULevelDefinition& Level, const URunBalance& Balance, FName Machine, FRandomStream& Luck)
+	{
+		constexpr double Step = 1.0 / 30.0;
+		FRunSimulation Run;
+		Run.Reset(Balance, ERunMode::Level, Level.Seed);
+		Run.Start();
+		double RowStart = -1.0;
+		double Waited = 0.0;
+		bool bOverlooked = false;
+		while (Run.GetState() == ERunState::Running)
+		{
+			for (const FTrackRow& Row : Run.GetTrack().GetRows())
+			{
+				if (Row.End + Balance.MachineHalfLength > Run.GetDistance())
+				{
+					if (Row.Start != RowStart)
+					{
+						RowStart = Row.Start;
+						Waited = 0.0;
+						bOverlooked = Luck.FRand() < Player.Overlooks;
+					}
+					break;
+				}
+			}
+			Waited += Step;
+			if (!bOverlooked && Waited >= Balance.ReactionTime * Player.Slowness) { Run.SteerSafely(); }
+			Run.Advance(Step);
+		}
+		FRunSummary Summary = Run.GetSummary();
+		Summary.Machine = Machine;
+		return Summary;
+	}
+}
+
+PROGRESS_TEST(FPlayersTest, "Levels.PlayersOfEverySkillGetThrough")
+bool FPlayersTest::RunTest(const FString&)
+{
+	const UCampaign* Campaign = ShippedGame().GetCampaign();
+	if (!TestNotNull(TEXT("The game has a campaign"), Campaign)) { return false; }
+	const TArray<TObjectPtr<UMachineDefinition>>& Machines = ShippedGame().GetMachines();
+	const FPlayerKind Players[] = {{TEXT("Beginner"), 0.9, 0.12f, 0}, {TEXT("Casual"), 0.8, 0.05f, 1}, {TEXT("Regular"), 0.6, 0.02f, 4}, {TEXT("Expert"), 0.4, 0.002f, 12}};
+	for (const FPlayerKind& Player : Players)
+	{
+		FRandomStream Luck(11);
+		FPlayerProgress Progress;
+		TMap<FString, URunBalance*> Rules;
+		int32 Runs = 0;
+		int32 Failed = 0;
+		int32 MostTries = 0;
+		int32 Earned = 0;
+		FString Hardest;
+		FString Bought;
+		// Plays with what the missions ask for, if it is there, otherwise with the first machine.
+		auto Play = [&](const ULevelDefinition& Level)
+		{
+			const UMachineDefinition* Machine = Machines[0];
+			for (const FMission& Mission : Level.Missions)
+			{
+				const TObjectPtr<UMachineDefinition>* Wanted = Machines.FindByPredicate([&](const UMachineDefinition* One) { return One->Id == Mission.Machine; });
+				if (Mission.Objective == EObjective::Machine && !Progress.IsMissionDone(Mission.Id) && Wanted && Progress.OwnsMachine(**Wanted)) { Machine = *Wanted; }
+			}
+			URunBalance*& Balance = Rules.FindOrAdd(Machine->Id.ToString() + Level.Id.ToString());
+			if (!Balance)
+			{
+				Balance = Machine->MakeBalance(ShippedGame().GetBaseBalance(), GetTransientPackage());
+				Level.ApplyTo(*Balance);
+			}
+			const FRunSummary Run = PlayAs(Player, Level, *Balance, Machine->Id, Luck);
+			Earned += Progress.Record(*Campaign, &Level, Run).Crowns();
+			++Runs;
+			Failed += !Run.bCompleted;
+			for (const UMachineDefinition* Next : Machines)
+			{
+				if (!Progress.OwnsMachine(*Next) && Progress.Buy(*Next, 0)) { Bought += FString::Printf(TEXT(", %s after %s"), *Next->Id.ToString(), *Level.Id.ToString()); }
+			}
+			return Run.bCompleted;
+		};
+		for (int32 Place = 0; Place < Campaign->Environments.Num(); ++Place)
+		{
+			const FCampaignEnvironment& Environment = Campaign->Environments[Place];
+			for (const ULevelDefinition* Level : Environment.Levels)
+			{
+				int32 Tries = 1;
+				while (!Play(*Level) && Tries < 30) { ++Tries; }
+				if (Tries > MostTries)
+				{
+					MostTries = Tries;
+					Hardest = Level->Id.ToString();
+				}
+				auto Complete = [&] { return Progress.GetLevel(Level->Id).Stars() == 3 && !Level->Missions.ContainsByPredicate([&](const FMission& One) { return !Progress.IsMissionDone(One.Id); }); };
+				for (int32 Again = 0; Again < Player.Tries && !Complete(); ++Again) { Play(*Level); }
+			}
+			// Goes back for the stars that open the next road.
+			for (int32 Again = 0; Again < 60 && Progress.StarsIn(*Campaign, Place) < Campaign->StarsToGoOn; ++Again)
+			{
+				const ULevelDefinition* Worst = nullptr;
+				for (const ULevelDefinition* Level : Environment.Levels) { if (Progress.GetLevel(Level->Id).Stars() < 3) { Worst = Level; break; } }
+				if (!Worst) { break; }
+				Play(*(Again % 2 ? Environment.Levels[Again / 2 % Environment.Levels.Num()].Get() : Worst));
+			}
+			TestTrue(FString::Printf(TEXT("%s gets through %s"), Player.Name, *Environment.Id.ToString()), Progress.StarsIn(*Campaign, Place) >= Campaign->StarsToGoOn && Progress.GetLevel(Environment.Levels.Last()->Id).IsFinished());
+		}
+		AddInfo(FString::Printf(TEXT("%s: %d runs, %d broken down, at most %d tries (%s), %d of %d stars, %d crowns without endless mode%s"), Player.Name, Runs, Failed, MostTries, *Hardest, Progress.AllStars(), 3 * Campaign->NumLevels(), Earned, *Bought));
+		TestTrue(FString::Printf(TEXT("%s is not stuck at any level"), Player.Name), MostTries <= 12);
+		TestTrue(FString::Printf(TEXT("%s can buy a machine"), Player.Name), Progress.Purchases.Num() > 0);
+	}
+	return true;
+}
+
 // Power-ups
 
 PROGRESS_TEST(FPowerUpTest, "PowerUps.TimesAndEffects")

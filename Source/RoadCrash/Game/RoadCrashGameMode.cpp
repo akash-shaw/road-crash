@@ -79,6 +79,14 @@ static FAutoConsoleCommandWithWorldAndArgs GiveCommand(TEXT("RoadCrash.Give"), T
 			});
 		}
 	}));
+static FAutoConsoleCommandWithWorldAndArgs VolumeCommand(TEXT("RoadCrash.Volume"), TEXT("Like the buttons of the settings: RoadCrash.Volume <sound 0-3> [music 0-3]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ARoadCrashGameMode* GameMode = FindGameMode(World);
+		if (!GameMode || Args.IsEmpty()) { return; }
+		GameMode->GetSettings()->SetVolumeStep(FCString::Atoi(*Args[0]));
+		GameMode->GetSettings()->SetMusicStep(FCString::Atoi(*Args.Last()));
+	}));
 static FAutoConsoleCommandWithWorldAndArgs MachineCommand(TEXT("RoadCrash.Machine"), TEXT("Chooses a machine and a skin: RoadCrash.Machine 0|1|2 [skin]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
