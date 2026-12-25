@@ -113,14 +113,14 @@ This was measured before the game had content. The first playable version did no
 
 | Part, compressed in the APK | Size | Notes |
 |---|---|---|
-| Game library, `libUnreal.so` | 80 MB | Mostly engine code. Expect it to shrink in a Shipping build; not measured |
+| Game library, `libUnreal.so` | 80 MB | Mostly engine code. Smaller in a Shipping build |
 | Shaders | About 20 MB | Two sets, for Vulkan and OpenGL ES |
 | Vulkan validation layer | 8 MB | Development builds only |
 | Fonts and text support | About 14 MB | Includes a 5.4 MB debug font, interface fonts, translations of engine text, and language data |
 | Android and Google Java code | 4 MB | See [Google libraries](#google-libraries) |
 | Everything else | About 21 MB | Engine content, configuration and the test maps |
 
-No size cuts were made, because the APK is inside its 200 MB budget and a Shipping build should remove part of this. Measure a Shipping build first. After that, the safest savings are engine translations and debug fonts, then supporting only one graphics API if testing on more phones allows it.
+No size cuts were made, because the APK is inside its 200 MB budget. The Shipping APK of 2026-12-25 has 124.8 MB, against 161.8 for Development. Measure a Shipping build first. After that, the safest savings are engine translations and debug fonts, then supporting only one graphics API if testing on more phones allows it.
 
 ## Installing on a phone
 
