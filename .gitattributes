@@ -45,7 +45,7 @@ Scripts/git-hooks/* text eol=lf
 *.jpeg       binary
 *.webp       binary
 *.ico        binary
-*.wav        binary
+*.wav        filter=lfs diff=lfs merge=lfs -text
 *.ogg        binary
 *.mp3        binary
 *.ttf        binary

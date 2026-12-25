@@ -2,7 +2,8 @@
 
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
-#include "Kismet/GameplayStatics.h"
+#include "Progress/Campaign.h"
+#include "Progress/Tips.h"
 #include "RoadCrash.h"
 #include "Scalability.h"
 
@@ -10,7 +11,10 @@
 
 namespace
 {
-	const TCHAR* SlotName = TEXT("RoadCrash");
+	const TCHAR* PlayersSlot = TEXT("RoadCrash");
+
+	/** Id of the level that the first version of the game had. */
+	const FName FirstLevelEver(TEXT("Countryside1"));
 
 	void SetVariable(const TCHAR* Name, int32 Value)
 	{
@@ -22,14 +26,59 @@ namespace
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<FString> CVarSaveSlot(TEXT("RoadCrash.SaveSlot"), TEXT(""), TEXT("Another saved game for the next start, so that tests leave the player's alone."));
+#endif
+
+void URoadCrashSave::Upgrade(FName FirstLevelId)
+{
+	if (Version == 0 && BestLevelScore > 0)
+	{
+		// Whether that level was ever finished was not saved, so only the score can be kept.
+		FLevelRecord& Record = Progress.Levels.FindOrAdd(FirstLevelId);
+		Record.BestScore = FMath::Max(Record.BestScore, BestLevelScore);
+	}
+	if (Version < 3)
+	{
+		MusicStep = VolumeStep;   // who had switched the sound off does not want music now
+	}
+	if (Version < 4 && Progress.AllStars() > 0)
+	{
+		SeenTips.Append(FTip::Basics());
+	}
+	Progress.Clean();
+	Quality = FMath::Clamp(Quality, -1, 2);
+	VolumeStep = FMath::Clamp(VolumeStep, 0, URoadCrashSettings::MaxVolumeStep);
+	MusicStep = FMath::Clamp(MusicStep, 0, URoadCrashSettings::MaxVolumeStep);
+	// A file from a newer version keeps its number, so that version does not upgrade it again.
+	Version = FMath::Max(Version, CurrentVersion);
+}
+
+void URoadCrashSettings::Deinitialize()
+{
+	SaveStore::Flush();
+	Super::Deinitialize();
+}
+
 void URoadCrashSettings::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Save = Cast<URoadCrashSave>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
+	Slot = PlayersSlot;
+#if !UE_BUILD_SHIPPING
+	if (!CVarSaveSlot.GetValueOnGameThread().IsEmpty())
+	{
+		Slot = CVarSaveSlot.GetValueOnGameThread();
+	}
+#endif
+	Save = SaveStore::Load(Slot, SaveState);
 	if (!Save)
 	{
 		Save = NewObject<URoadCrashSave>(this);
 	}
+	const int32 Before = Save->Version;
+	Save->Upgrade(FirstLevelEver);
+	UE_LOG(LogRoadCrash, Log, TEXT("Saved game: version %d, state %d, %d stars, %d crowns"), Before, static_cast<int32>(SaveState),
+		Save->Progress.AllStars(), Save->Progress.GetCrowns());
 	if (Save->Quality >= 0 && !GIsEditor)
 	{
 		ApplyQuality(Save->Quality);
@@ -100,6 +149,18 @@ float URoadCrashSettings::GetVolume() const
 	return FMath::Square(static_cast<float>(Save->VolumeStep) / MaxVolumeStep);
 }
 
+void URoadCrashSettings::SetMusicStep(int32 Step)
+{
+	Save->MusicStep = FMath::Clamp(Step, 0, MaxVolumeStep);
+	Store();
+	OnChanged.Broadcast();
+}
+
+float URoadCrashSettings::GetMusicVolume() const
+{
+	return FMath::Square(static_cast<float>(Save->MusicStep) / MaxVolumeStep);
+}
+
 void URoadCrashSettings::SetVibration(bool bEnabled)
 {
 	Save->bVibration = bEnabled;
@@ -107,24 +168,88 @@ void URoadCrashSettings::SetVibration(bool bEnabled)
 	OnChanged.Broadcast();
 }
 
-int32 URoadCrashSettings::GetBestScore(ERunMode Mode) const
+void URoadCrashSettings::SetTips(bool bEnabled)
 {
-	return Mode == ERunMode::Level ? Save->BestLevelScore : Save->BestEndlessScore;
+	if (bEnabled && !Save->bTips) { Save->SeenTips.Reset(); }
+	Save->bTips = bEnabled;
+	Store();
+	OnChanged.Broadcast();
 }
 
-bool URoadCrashSettings::SubmitScore(ERunMode Mode, int32 Score)
+void URoadCrashSettings::TipShown(FName Id)
 {
-	int32& Best = Mode == ERunMode::Level ? Save->BestLevelScore : Save->BestEndlessScore;
-	if (Score <= Best)
+	bool bKnown = false;
+	Save->SeenTips.Add(Id, &bKnown);
+	bTipsToStore |= !bKnown;
+}
+
+void URoadCrashSettings::KeepTips()
+{
+	if (bTipsToStore)
+	{
+		Store();
+	}
+}
+
+FRunRewards URoadCrashSettings::SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run, bool bJourney)
+{
+	FRunRewards Rewards = Save->Progress.Record(Campaign, Level, Run);
+	if (!Level)
+	{
+		int32& Best = bJourney ? Save->BestJourneyScore : Save->BestEndlessScore;
+		Rewards.bNewBest = Run.Score > Best;
+		Best = FMath::Max(Best, Run.Score);
+	}
+	Store();
+	OnProgressChanged.Broadcast();
+	return Rewards;
+}
+
+void URoadCrashSettings::KeepSafe(const UCampaign& Campaign, const FRunSummary& Run, bool bJourney)
+{
+	const FPlayerProgress Progress = Save->Progress;
+	int32& Best = bJourney ? Save->BestJourneyScore : Save->BestEndlessScore;
+	const int32 BestBefore = Best;
+	Save->Progress.Record(Campaign, nullptr, Run);
+	Best = FMath::Max(Best, Run.Score);
+	Store();
+	Save->Progress = Progress;
+	Best = BestBefore;
+}
+
+bool URoadCrashSettings::Buy(const UMachineDefinition& Definition, int32 Skin)
+{
+	if (!Save->Progress.Buy(Definition, Skin))
 	{
 		return false;
 	}
-	Best = Score;
 	Store();
+	OnProgressChanged.Broadcast();
 	return true;
 }
 
+bool URoadCrashSettings::Choose(const UMachineDefinition& Definition, int32 Skin)
+{
+	if (!Save->Progress.Choose(Definition, Skin))
+	{
+		return false;
+	}
+	Store();
+	OnProgressChanged.Broadcast();
+	return true;
+}
+
+#if !UE_BUILD_SHIPPING
+void URoadCrashSettings::ChangeProgress(TFunctionRef<void(FPlayerProgress&)> Change)
+{
+	Change(Save->Progress);
+	Store();
+	OnProgressChanged.Broadcast();
+}
+#endif
+
 void URoadCrashSettings::Store() const
 {
-	UGameplayStatics::AsyncSaveGameToSlot(Save, SlotName, 0);
+	SaveStore::Store(*Save, Slot);
+	bTipsToStore = false;
 }

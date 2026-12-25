@@ -59,7 +59,7 @@ def check(ob):
     c = np.array([v.co for v in me.vertices], np.float64)
     a = me.color_attributes.get("Col")
     lo, hi = c.min(0), c.max(0)
-    ok = (len(me.materials) == 1 and me.materials[0].name == "M_Stylized" and a is not None and a.domain == "CORNER"
+    ok = (len(me.materials) == 1 and me.materials[0].name.startswith("M_") and a is not None and a.domain == "CORNER"
           and a.data_type == "BYTE_COLOR" and used.all() and (cnt > 0).all() and (cnt <= 2).all()
           and len(me.uv_layers) == 1 and (area > 1e-9).all())
     return dict(name=ob.name, tris=len(me.loop_triangles), lo=lo.round(2).tolist(), hi=hi.round(2).tolist(),
@@ -83,7 +83,10 @@ def export(ob):
         o.select_set(o == ob)
     bpy.context.view_layer.objects.active = ob
     bpy.context.view_layer.update()
-    with contextlib.redirect_stdout(io.StringIO()):
+    # Right after a script has opened a file, Blender has no window in its context, and the exporter needs one.
+    windows = bpy.context.window_manager.windows
+    window = bpy.context.temp_override(window=windows[0]) if windows and not bpy.context.window else contextlib.nullcontext()
+    with window, contextlib.redirect_stdout(io.StringIO()):
         bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, ob.name + ".fbx"), use_selection=True, global_scale=1.0,
                                  apply_unit_scale=True, axis_forward="-Z", axis_up="Y", mesh_smooth_type="FACE",
                                  use_triangles=True, add_leaf_bones=False, bake_anim=False, object_types={"MESH"},
@@ -116,7 +119,7 @@ def sheet(obs, name, views=None, size=250, cols=5):
     tiles = []
     allobs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     was = {o: o.hide_render for o in allobs}
-    tmp = os.path.join(PREV, "_tile.png")
+    tmp = os.path.join(PREV, f"_tile{os.getpid()}.png")
     for ob in obs:
         for o in allobs:
             o.hide_render = o != ob

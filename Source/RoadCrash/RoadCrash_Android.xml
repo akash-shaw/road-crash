@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Changes to the Android manifest that Unreal has no setting for. The game never uses a network. -->
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+	<androidManifestUpdates>
+		<!-- Without this permission nothing in the app can reach a network, also not the check for a connection that Unreal
+			 makes with three public addresses at every start. -->
+		<removePermission android:name="android.permission.INTERNET"/>
+		<removePermission android:name="android.permission.ACCESS_WIFI_STATE"/>
+		<removePermission android:name="com.android.vending.CHECK_LICENSE"/>
+		<!-- ACCESS_NETWORK_STATE stays: Unreal asks for the state of the connection at the start and would crash without it. -->
+		<!-- Games may stay in portrait on tablets and foldables with Android 16. -->
+		<addAttribute tag="application" name="android:appCategory" value="game"/>
+		<!-- The saved game stays on the phone. The rules are for Android 12 and later, the other two for older versions. -->
+		<addAttribute tag="application" name="android:allowBackup" value="false"/>
+		<addAttribute tag="application" name="android:fullBackupContent" value="false"/>
+		<addAttribute tag="application" name="android:dataExtractionRules" value="@xml/data_extraction_rules"/>
+	</androidManifestUpdates>
+	<!-- Release builds keep their Java code as it is, so that they start exactly like the builds that were tested. It is about 2 MB. -->
+	<gradleProperties>
+		<insert>
+			DISABLE_MINIFY=1
+		</insert>
+	</gradleProperties>
+</root>

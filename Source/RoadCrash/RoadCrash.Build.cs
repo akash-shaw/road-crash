@@ -1,3 +1,4 @@
+using System.IO;
 using UnrealBuildTool;
 
 public class RoadCrash : ModuleRules
@@ -12,5 +13,10 @@ public class RoadCrash : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UMG" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput", "InputCore", "Slate", "SlateCore" });
+
+		if (Target.Platform == UnrealTargetPlatform.Android)
+		{
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "RoadCrash_Android.xml"));
+		}
 	}
 }

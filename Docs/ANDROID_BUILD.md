@@ -20,17 +20,23 @@ These live in `Config/DefaultEngine.ini` and `Config/DefaultGame.ini`.
 | Display | Fullscreen, drawing behind the camera cutout | In portrait the cutout is at the top and the gesture bar at the bottom, so UI must stay inside a Safe Zone widget |
 | Data inside the APK | On | One file to install, with no separate OBB |
 | AdMob, Google Play support, in-app purchases | Off | Not used. See [Google libraries](#google-libraries) |
-| Default configuration | Development | Choose Shipping when making a release |
+| Default configuration | Development | Releases are Shipping, made by `Build-Release.ps1` |
 
 On tablets and unfolded phones with Android 16, Unreal asks Android to respect the portrait lock. Android 17 ignores that request for apps targeting API 37, so raising the target API will need a layout that copes with wide screens.
 
-Signing is not configured. Development builds use a debug key.
+Test builds use a debug key. Releases have a permanent key; see [RELEASE.md](RELEASE.md).
+
+Cloud backup and transfer to another phone are off, in `Source/RoadCrash/RoadCrash_Android.xml` and `Build/Android/res/xml/data_extraction_rules.xml`.
 
 ### Permissions
 
-The project adds no permissions. Unreal's own manifest includes `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS`, `VIBRATE` and `CHECK_LICENSE`. No project setting removes them.
+What remains: `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS` and `VIBRATE`. The first stays because Unreal asks for the state of the connection when it starts, and would crash without it.
 
-The Android File Server plugin, a development tool, also adds foreground service and notification permissions. Before the first release, check the merged manifest of a Shipping build and remove what the game does not need.
+`Source/RoadCrash/RoadCrash_Android.xml` changes the manifest. It removes `INTERNET`, `ACCESS_WIFI_STATE` and `CHECK_LICENSE`, which Unreal always adds, and marks the app as a game, so that Android 16 keeps it in portrait on tablets. The Android File Server plugin is off in the project, because it added foreground service and notification permissions.
+
+### Where the game saves
+
+`bUseExternalFilesDir=True` is needed. Without it Unreal writes to a shared folder that current Android versions refuse. A Development build then saves in `Android/data/<package>/files`, and a **Shipping build in the private folder of the app**. So progress does not move from a Development build to a Shipping build.
 
 ### Google libraries
 
@@ -78,22 +84,20 @@ Then verify the SDKs:
 Close the Unreal Editor and Blender. In PowerShell, from the project root:
 
 ```powershell
-.\Scripts\Set-BuildEnv.ps1
-.\Scripts\Test-MachineReady.ps1 -For Package
-& "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$PWD\RoadCrash.uproject" `
-  -platform=Android -cookflavor=Multi -clientconfig=Development `
-  -build -cook -stage -pak -package -archive "-archivedirectory=$PWD\Saved\Builds" -unattended -nop4 -utf8output
+.\Scripts\Package-Android.ps1 -Name my-build              # Development
+.\Scripts\Package-Android.ps1 -Name my-ship -Shipping     # what players would get, with the debug signature
+.\Scripts\Package-Android.ps1 -Name my-test -TestCopy     # installed beside the game, as com.akashshaw.roadcrash.test
 ```
 
-The result is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Git ignores it. The folder also holds install and uninstall scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
+Releases are made with another script; see [RELEASE.md](RELEASE.md#building).
+
+The script checks that the computer is ready, and never replaces an APK. The result is in `Saved/Builds/<name>/Android_Multi/`, and the log in `Saved/pack-<name>.log`. Git ignores both. The folder also holds install scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
+
+Use `-TestCopy` for measurements, so that a player's saved game is never touched. Set `ROADCRASH_PACKAGE=com.akashshaw.roadcrash.test` for `Scripts/phone_benchmark.py`. The script changes `Config/DefaultEngine.ini`, and for the Unlocked edition the icon, for the time of the build. If a build was stopped in the middle, the next build puts them back from `Saved/BeforePackaging/`.
 
 On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. Later builds take 1.5 to 3 minutes.
 
-To measure performance, also include the benchmark map. Add this argument before `-build`. Leave it out of normal builds:
-
-```powershell
-"-map=/Game/Dev/Maps/L_DevRender+/Game/Dev/Maps/L_DevBenchmark"
-```
+To include the benchmark map, add `"-map=/Game/Dev/Maps/L_DevRender+/Game/Dev/Maps/L_DevBenchmark"` before `-build` in the script. Leave it out of normal builds.
 
 ### What the APK contains
 
@@ -113,14 +117,14 @@ This was measured before the game had content. The first playable version did no
 
 | Part, compressed in the APK | Size | Notes |
 |---|---|---|
-| Game library, `libUnreal.so` | 80 MB | Mostly engine code. Expect it to shrink in a Shipping build; not measured |
+| Game library, `libUnreal.so` | 80 MB | Mostly engine code. Smaller in a Shipping build |
 | Shaders | About 20 MB | Two sets, for Vulkan and OpenGL ES |
 | Vulkan validation layer | 8 MB | Development builds only |
 | Fonts and text support | About 14 MB | Includes a 5.4 MB debug font, interface fonts, translations of engine text, and language data |
 | Android and Google Java code | 4 MB | See [Google libraries](#google-libraries) |
 | Everything else | About 21 MB | Engine content, configuration and the test maps |
 
-No size cuts were made, because the APK is inside its 200 MB budget and a Shipping build should remove part of this. Measure a Shipping build first. After that, the safest savings are engine translations and debug fonts, then supporting only one graphics API if testing on more phones allows it.
+No size cuts were made, because the APK is inside its 200 MB budget. The Shipping APK of 2026-12-25 has 124.8 MB, against 161.8 for Development. Measure a Shipping build first. After that, the safest savings are engine translations and debug fonts, then supporting only one graphics API if testing on more phones allows it.
 
 ## Installing on a phone
 

@@ -1,8 +1,8 @@
 # Asset pipeline
 
-Standards for taking assets from Blender to Unreal. The static mesh settings are proven by the 33 prototype meshes. No skeletal mesh has been through this yet. **Test the settings with the first animated mesh, and correct this page if needed.**
+Standards for taking assets from Blender to Unreal. The static mesh settings are proven by every mesh in the game. No skeletal mesh has been through this yet. **Test the settings with the first animated mesh, and correct this page if needed.**
 
-Budgets for the whole frame are in [PERFORMANCE.md](PERFORMANCE.md#budgets), folders are in [PROJECT_MAP.md](PROJECT_MAP.md#content-folders), and the art direction is in [GAME_DESIGN.md](GAME_DESIGN.md).
+Budgets for the whole frame are in [PERFORMANCE.md](PERFORMANCE.md#budgets), folders are in [PROJECT_MAP.md](PROJECT_MAP.md#content-folders), and how things should look is in [ART_DIRECTION.md](ART_DIRECTION.md).
 
 ## Decide the cost first
 
@@ -10,8 +10,8 @@ Spend detail where the player looks. Before modelling, write down where the asse
 
 | Seen as | Triangles at LOD 0 | Texture |
 |---|---|---|
-| Main character or vehicle | Up to 12,000 | 1024, or 2048 if it fills the screen |
-| Close, important object | 1,500 to 4,000 | 512 to 1024 |
+| Main character or vehicle | Up to 17,000 for the whole machine | The shared palette |
+| Close, important object | 1,500 to 4,500 | The shared palette |
 | Repeated obstacle, prop or road piece | 200 to 1,500 | Shared atlas, 512 to 1024 |
 | Background scenery | Under 500 | Shared atlas or vertex colour |
 
@@ -46,26 +46,57 @@ These are provisional. Do not make variants, animations or details that nobody w
 
 ## LODs and collision
 
-- Objects drawn as instances (`BP_Road`) share one LOD for the whole group, so LODs do not help them. Keep their triangle count low instead.
+- Objects drawn as instances share one LOD for the whole group, and unused ones still cost triangles. Things on the road are therefore split into a near group with LOD 0, or LOD 1 on Low, and a far group with the last LOD. Obstacles have three LODs, stars two.
+- Machines have two: LOD 1 is for Low.
 - Every other repeated or distant mesh needs LODs. Let Unreal reduce the mesh first: about 100%, 50% and 20% of the triangles, and check the outline of each. Model LODs by hand only where that looks wrong.
 - Nanite stays off.
 - Collision uses simple boxes, capsules or spheres, or convex shapes named `UCX_<mesh name>_01`. Never use the full mesh. Turn collision off for scenery that nothing touches.
 
-## The prototype style
+## The two kinds of material
 
-- One material slot, using an instance of `/Game/Materials/M_Stylized`. Colour is painted into the vertices as a byte colour attribute named `Col`, exported as sRGB. The material converts it.
-- Soft shading is painted in too: darker near the ground and in corners, lighter on top.
-- `MI_Prop` suits most objects. `MI_Machine` and `MI_Collectible` are shinier, `MI_Dust` is flat, and `MI_Road` and `MI_Ground` add the surface texture.
+| | Palette objects | Vertex-colour objects |
+|---|---|---|
+| Used for | Machines, obstacles, collectibles | Road, scenery, effects |
+| Master | `M_Palette` | `M_Stylized` |
+| Colour | A row of `T_Palette`: 16 paints, each with roughness, metal and glow | Painted into the vertices |
+| Vertex colour `Col` | Shading only | Colour and shading |
+| New look without a new model | Yes, another row | No |
 
-## Rebuilding the prototype assets
+- Every face of a palette object has the U coordinate of its paint. The material adds the row. One 64 × 64 texture serves all machines and skins. It is uncompressed, unfiltered and without mipmaps, because every pixel is one paint.
+- `Col` is a byte colour attribute exported as sRGB; the material converts it. Soft shading is painted in: darker near the ground and in corners, lighter on top and on edges.
+- Every object has one material slot. `MI_Prop` suits most vertex-colour objects.
 
-The prototype assets are generated, so they can be changed as text. Hand edits are lost when a step runs again.
+## Rebuilding the assets
 
-1. Meshes: `blender --background --python Scripts/blender/run_group.py -- <group>`, with `machine`, `road`, `obstacles`, `collectibles`, `fx`, `scenery` or `landmarks`. This writes the `.blend` in `SourceArt/` and the `.fbx` files in `Saved/Export/`.
-2. Sounds, icons, surface texture: `python Scripts/make_audio_and_icons.py`.
-3. In the editor, run the steps of `Scripts/unreal/build_slice_assets.py`; its header shows how. It never replaces `DA_RunBalance`.
+All assets are generated, so they can be changed as text. Hand edits are lost when a step runs again.
 
-To replace one with a production asset, import it by hand and choose it in the Blueprint. The code does not need to change.
+1. Meshes: `blender --background --python Scripts/blender/run_group.py -- <group>`, with `Badger`, `Jackrabbit`, `Mammoth`, `Camel`, `Rhino`, `road`, `obstacles`, `collectibles`, `fx`, `scenery` or `landmarks`. Each other environment has groups that begin with its name: `snow`, `beach`, `village`, `city`, `desert` or `mountain`, followed by `_road`, `_ground`, `_plants`, `_props`, `_landmarks` or `_obstacles`. `preview:snow` renders a whole scene from the game camera, without the editor. This writes the `.blend` in `SourceArt/` and the `.fbx` files in `Saved/Export/`, and checks size, triangles, colours and materials.
+2. Icons, logo, app icon, splash screen, skin patterns, dust and surface textures: `python Scripts/make_pictures.py`. Sounds and music: see [below](#sound-and-music).
+3. In the editor, run the steps of `Scripts/unreal/build_assets.py`; its header shows how. `meshes:SM_Obs,SM_Star` imports only those. For one environment: `palette`, `env_materials:Snow`, `meshes:SM_Snow`, `environment:Snow`, `campaign`. Lock the files it will change first. It never replaces `DA_RunBalance`.
+4. Look at the result from the game camera with `Scripts/unreal/capture_play.py`, which plays by itself and saves the same pictures each time.
+
+## Sound and music
+
+Every sound is computed, so there is nothing to license. Sources are 32 kHz WAV files in `SourceArt/Audio/`.
+
+- `python Scripts/audio/effects.py [name ...]` makes machines, hits, rewards, buttons and the air of each environment. `python Scripts/audio/music.py [name ...]` composes the five pieces of music and the three endings; it prints loudness, crest and the jump at the seam of each loop. `synth.py` holds the instruments.
+- Then run the step `sounds` of `build_assets.py`, and `blueprints` if a new sound must be assigned.
+- One theme in five arrangements: `Workshop` in the menu, `OpenRoad` for Countryside, Beachside and Village, `HighGround` for Snow and Mountains, `CityWorks` for Modern City, `RedDust` for Desert.
+- Loudness: music -16 LUFS, played at half volume, machines -21, air -23 to -29, endings -15. Nothing important lies below 150 Hz, because phone speakers cannot play it.
+- A loop has no silence at its ends and lasts a whole number of bars.
+- Numbers cannot judge a mix. Listen on a phone speaker and with headphones.
+
+## Skins with a pattern
+
+Draw the pattern in `patterns()` of `make_pictures.py` as a grey tile with soft edges, name it in `PATTERN` of `build_assets.py`, and run `patterns` and `skins`. The material lays it on by the direction of each surface, so the models need no second set of UVs. The cost is one more texture sample for machines.
+
+## Icon, splash and store pictures
+
+1. `blender --background --python Scripts/blender/branding.py` renders the machines to `SourceArt/Branding/`.
+2. `python Scripts/make_pictures.py` puts together the icon with its adaptive layers and the splash screen, and writes them to `Build/Android/res/`, where Unreal's Android build finds them.
+3. In the editor, `import store_pictures; store_pictures.store()` takes pictures of the running game, and `store_pictures.cards()` the postcards of the Drive screen. `python Scripts/make_pictures.py store`, or `cards`, adds the logo and captions, or trims them.
+
+Nothing here is published anywhere.
 
 ## Rigs and animation
 
@@ -115,7 +146,7 @@ Exported FBX files go to `Saved/Export/` and are not committed, because the `.bl
 | `T_` | Texture | `IA_`, `IMC_` | Input action, mapping context |
 | `L_` | Level | `S_`, `E_` | Struct, enum |
 
-Texture endings: `_BaseColor`, `_Normal`, `_Masks`, `_Emissive`. The commit check warns about a missing prefix. If you add a prefix, add it to `Scripts/check_project.py` too.
+Fonts keep the name of the font. Texture endings: `_BaseColor`, `_Normal`, `_Masks`, `_Emissive`. The commit check warns about a missing prefix. If you add a prefix, add it to `Scripts/check_project.py` too.
 
 ## Before an asset is finished
 

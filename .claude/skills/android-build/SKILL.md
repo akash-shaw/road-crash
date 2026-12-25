@@ -15,16 +15,11 @@ Settings and reasons are in `Docs/ANDROID_BUILD.md`. Build only when the task ne
 
 ## Build
 
-Environment and variables do not survive between tool calls, so put the setup and the command in **one** PowerShell call:
-
 ```powershell
-.\Scripts\Set-BuildEnv.ps1
-& "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$PWD\RoadCrash.uproject" `
-  -platform=Android -cookflavor=Multi -clientconfig=Development `
-  -build -cook -stage -pak -package -archive "-archivedirectory=$PWD\Saved\Builds" -unattended -nop4 -utf8output
+.\Scripts\Package-Android.ps1 -Name <name>            # add -Shipping, or -TestCopy to install it beside the game
 ```
 
-The APK is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Run the command in the background; times are in `Docs/ANDROID_BUILD.md`. Judge it by the exit code and the APK, not by the last log line. On failure, use the `diagnose-failure` skill.
+The APK is in `Saved/Builds/<name>/Android_Multi/`. Use `-TestCopy` for tests and measurements, so that the player's saved game is never touched. Run the command in the background; times are in `Docs/ANDROID_BUILD.md`. Judge it by the exit code and the APK, not by the last log line. On failure, use the `diagnose-failure` skill.
 
 After a change to plugins, permissions or Android settings, read the manifest with `aapt2.exe dump badging <apk>` and compare it with `Docs/ANDROID_BUILD.md`. The engine adds permissions of its own.
 

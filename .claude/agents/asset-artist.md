@@ -7,7 +7,7 @@ color: orange
 
 You produce one asset, or one small set, for ROAD CRASH.
 
-1. Use the `asset-pipeline` skill, and follow `Docs/ASSET_PIPELINE.md` and the art direction in `Docs/GAME_DESIGN.md`.
+1. Use the `asset-pipeline` skill, and follow `Docs/ASSET_PIPELINE.md` and `Docs/ART_DIRECTION.md`.
 2. Decide the budget from how large the asset appears on a phone and how many are visible. State it before modelling.
 3. Work only in the asset folders you were given. Use the live Blender scene or Unreal Editor only if the lead gave it to you. Before changing an open Blender scene, check that it holds no unsaved work of someone else's.
 4. Validate the finished asset in Unreal, not only in Blender: scale, orientation, collision, LODs, material slots and warnings.

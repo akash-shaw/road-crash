@@ -70,7 +70,7 @@ Do not add `r.Mobile.AntiAliasing` or other preset values to `DefaultEngine.ini`
 ### For later work
 
 - **Settings menu:** `URoadCrashSettings` sets the quality levels and the frame rate limit itself, and saves the choice in the game's own save file. Output size comes from the device profile and does not change with it.
-- **Instances cost triangles even when hidden.** `ARoadView` hides unused ones with zero scale, and all of them are still sent to the GPU, twice with shadows. Keep `ARoadView::MaxShown` close to what is really needed; a test prints the numbers.
+- **Instances cost triangles even when hidden.** `ARoadView` hides unused ones with zero scale, and all of them are still sent to the GPU, twice with shadows. Things on the road are therefore split into a near group with the full model and a far group with the simplest LOD and, below High, no shadow. For the production models this counts about 91,000 triangles on Medium instead of 232,000. Keep `ARoadView::MaxShown` close to what is really needed; a test prints the numbers.
 - **Moving instances:** pass `bMarkRenderStateDirty = false` to the instance update functions. With `true` the engine rebuilds the whole component each time.
 - **Materials:** use a Quality Switch node where a cheaper Low version is worthwhile.
 - **Meshes:** give every repeated mesh LODs.
@@ -98,7 +98,7 @@ The frame time goal applies to the game thread, the draw thread and the GPU sepa
 |---|---|
 | Material textures | Up to 3 for props and scenery, 4 for the main character |
 | Material shader | About 100 pixel instructions for common materials, 200 for the main character |
-| Main character | 12,000 triangles, 60 bones, 4 bone influences for each vertex, 2 materials |
+| Main character | 17,000 triangles in all its parts, 1 material. Raised from 12,000 for the production machines. If it ever has a skeleton: 60 bones, 4 bone influences for each vertex |
 | Other animated objects | 4,000 triangles, 30 bones, 1 material |
 | Animation | 1 ms of game thread. Off-screen characters do not update |
 | Memory used by the app on the phone | 1.0 GB on Low, 1.5 GB on Medium, 2.0 GB on High |
@@ -110,6 +110,150 @@ The frame time goal applies to the game thread, the draw thread and the GPU sepa
 A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs a short note on what players gain from it. Going over a budget is allowed if the whole frame still meets its target and the reason is recorded here.
 
 ## Measurements
+
+### Release candidate
+
+Nothing Phone (2a), 2026-12-25, commit `551a15d`, Vulkan, on USB power. The phone was warm all evening: its skin has 40.5 °C with only the home screen on. Raw recordings are in `Saved/Benchmarks/rc2-*` on the development computer.
+
+| | Accepted build | Release candidate |
+|---|---|---|
+| Low. Before: normal play. Now: one level in each of five environments | 30.0 FPS, 1% low 28–30, 695 MB | 30.0 FPS, 1% low 29.4–29.8, 685 MB |
+| Medium, one long journey of 150 s with two tunnels | A frame of 49 ms every 61 s, 741–780 MB | 59.8 FPS, 1% low 48–51, **worst frame 28 ms**, 691–710 MB |
+| Medium, first five levels right after installing | 59.6–59.9 FPS | 59.8–60.0 FPS, 1% low 51–57; the same levels a second time 58.8–59.4 and 30–45 |
+| Medium, menu, garage, level list, collisions | Not measured | 59.9 FPS, 1% low 53–57 |
+| Medium, repair by a toolbox | Not measured | 59.9 FPS, 1% low 54, started at 41.7 °C |
+| Medium, finish and finale, phone at 43 °C | Not measured | 58.8–59.0 FPS, 1% low 33–38 |
+| **Shipping**, Medium, played by touch | None | 60 FPS, 4 of 1,807 frames later than 25 ms, **604–624 MB** |
+
+- **Memory:** Shipping meets the target of 700 MB on Medium. Development misses it by up to 10 MB, because its program is larger. The gain of about 50 MB comes from the smaller ambient light picture and from clearing in time.
+- **Shipping frame times** come from Android's display statistics, because Shipping has no recorder. The other rows are the game's own recordings, so 1% lows cannot be compared between them.
+- **Heat costs evenness, not the average.** The repair by a toolbox fell to 55.6 FPS and a 1% low of 18 when the phone had reached 44.8 °C. From a cooler start the same scene is even.
+- **A lower render scale does not cool the phone.** Two parts of 107 s from 42.0 °C in the same level: +0.9 °C at the normal 70%, +0.8 at 50%. So the game does not lower its quality when the phone is hot. Low does help: five levels in a row went from 41.8 to 41.4 °C.
+- **High at full output (1072×2400) on a warm phone:** 53.0–53.5 FPS. A render scale of 85% gives 55.1 and 75% gives 55.9, so most of the cost comes from the size of the output, not from the 3D picture. High therefore keeps its scale of 100%. This phone never gets that output by itself: a player who chooses High in the settings keeps 856×1920.
+- **High as a player of this phone gets it**, 856×1920 and chosen in the settings: 55.9–57.6 FPS, 1% low 31–33, 750 MB, and severe heat after about 90 s from 41.5 °C. **It does not hold 60 FPS**, although it did before the scenery and effects of the final content. Tried one by one: no bloom 58.9 FPS, FXAA instead of 4× MSAA 56.1, shadows of Medium 56.1. Only bloom counts, and not enough, so the accepted look stays. The phone gets Medium by default.
+- **Final APK of commit `88336c3`:** 60.0 FPS in a journey on Medium, 1% low 58.5, on a phone at 44.2 °C.
+- **Shaders cause no late frames.** None of the late frames in any recording had shader work in it.
+
+### Final content, before the release work
+
+The accepted build of commit `81c138b`, a Development APK, measured on 2026-12-25 on the Nothing Phone (2a) with Vulkan, on USB power, steering itself. Short recordings of 6 to 10 seconds unless noted. The next section has the build after it.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | GPU ms | Memory (PSS) |
+|---|---|---|---|---|---|---|---|
+| Low | 712×1600 | Normal play | 30.0 | 28–30 | 33.4–33.5 ms | | 695 MB |
+| Medium | 856×1920 | The night level of all seven environments | 59.7–59.9 | 51–55 | 16.7–17.2 ms | 7.5–8.5 | 741–780 MB |
+| Medium | 856×1920 | Full dust in four environments | 59.7–59.9 | 54–56 | | | |
+| Medium | 856×1920 | Journey through a tunnel | 59.6 | 39 | | | |
+| High | 1072×2400 | Short recordings | 59.7–60.0 | 53–58 | | 14.3–15.4 | 848 MB |
+| High | 1072×2400 | **Seven minutes, started on a warm phone** | **55.6–58.4** | 30–40 | 20.1–23.3 ms | 17.1–17.7 | 831–874 MB |
+
+- **High does not hold 60 FPS when the phone is hot.** The skin went from 43.4 to 46.6 °C, and Android reported severe heat throughout. A test copy of the game had been left open in the background, so repeat this from a cool phone.
+- **Memory misses its targets:** below 600 MB on Low and 700 MB on Medium.
+- **First start after installing:** 4.0 s to start, then 58.4 FPS in the menu and 59.6–59.9 in five levels. The old stutter of 39 FPS did not come back in this one attempt.
+- **A later start:** the first level had a 1% low of 37, without any shader work. So shaders do not cause those uneven seconds. The cause is not proven.
+- **The stutter every 61 s** was Unreal clearing unused objects: 34.6 ms on the game thread and one frame of 49 ms. See [how it is handled now](ARCHITECTURE.md#when-unused-objects-are-cleared).
+- **Shipping APK:** 135.2 million bytes, against 174.0 for Development. That one build could not save progress and is replaced by the next.
+
+### Full campaign
+
+The APK of commit `df171e1`, measured on 2026-12-25 on the same phone, with Vulkan, steering itself at the speed of the last third of each level. The phone was on USB power, at 39 to 45 °C of skin temperature and heat status 1 to 3. Recordings of about 8 seconds.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium | 856×1920 | Beachside, level 11, twice | 59.8–59.9 | 50–54 | 16.8–16.9 ms | 6.3 / 6.5 / 11.9 |
+| | | Beachside, level 15, night | 59.8 | 51 | 17.1 ms | 6.3 / 6.4 / 12.1 |
+| | | Modern City, level 21 | 59.8 | 50 | 16.9 ms | 6.3 / 6.4 / 12.1 |
+| | | Snow, level 7 | 59.8 | 50 | 16.9 ms | 6.5 / 6.4 / 12.0 |
+| | | Desert, level 28 | 59.8 | 54 | 16.8 ms | 6.4 / 6.5 / 11.9 |
+| | | Village, level 20 | 59.9 | 54 | 16.9 ms | 6.4 / 6.4 / 11.8 |
+| | | Mountains, level 35 | 59.8 | 53 | 17.1 ms | 6.3 / 7.0 / 11.6 |
+| | | Journey, while the next environment loads | 59.8 | 50 | 16.8 ms | 6.3 / 6.5 / 11.9 |
+| | | Journey, through the tunnel | 59.7 | 48 | 17.0 ms | 6.2 / 6.5 / 12.0 |
+| | | Journey, after nine environments | 59.7 | 45 | 16.9 ms | 6.4 / 6.4 / 12.0 |
+| Low | 712×1600 | Levels 11, 21 and 35 | 29.9–30.0 | 27–28 | 33.6–33.8 ms | 10.6 / 10.6 / 14.3 |
+| | | Journey | 29.4 | 18 | 36.9 ms | 10.4 / 11.3 / 12.4 |
+| High | 1072×2400 | Level 21 | 53.8 | 31 | 24.8 ms | 7.7 / 7.9 / 18.5 |
+| | | Level 11 | 55.6 | 31 | 24.2 ms | 7.2 / 7.2 / 17.8 |
+| | | Level 35 | 56.6 | 36 | 23.4 ms | 6.6 / 6.9 / 17.7 |
+
+- **The six new environments run like the countryside on Medium and Low.** High still misses 60 FPS at full output.
+- **The first three minutes after installing were uneven on Medium:** level 11 ran at 38.8 FPS with a 1% low of 11, level 21 at 53.5 and level 7 at 57.8. Every thread was slower. The same levels ran normally in the repeat four minutes later, which is in the table. This has happened after installing before. The likely causes, new shaders being prepared or the phone's own work on a new app, are not proven. It means that a player's first minutes can stutter.
+- **Loading:** 22 to 120 ms for an environment. The start took 5 seconds on Medium and 11 on Low and High.
+- **Memory on Medium:** 680 MB total PSS after eight cases, and 765 to 781 MB after another start, steady through nine stages of the journey (12 km). 584 MB on Low, 825 MB on High. Actors stayed at 20 to 21.
+- No crash and no engine error in about nine minutes.
+
+The size of the scene, on the development computer: the triangles that the game submits for the scene were counted from its instances and their LODs, on High, in the first and last level of each environment, with Badger. The countryside is the reference, because it was measured on the phone, below.
+
+| Environment | Triangles submitted | Of them in things that cast shadows | Mesh components |
+|---|---|---|---|
+| Countryside | 178,000 to 190,000 | 112,000 to 117,000 | 110 to 117 |
+| Snow | 156,000 to 159,000 | 96,000 | 86 to 88 |
+| Beachside | 172,000 to 191,000 | 101,000 to 110,000 | 92 to 97 |
+| Village | 168,000 to 172,000 | 101,000 to 105,000 | 100 to 105 |
+| Modern City | 159,000 to 163,000 | 92,000 to 94,000 | 90 to 93 |
+| Desert | 166,000 to 169,000 | 100,000 to 105,000 | 88 to 89 |
+| Mountains | 178,000 to 181,000 | 98,000 to 99,000 | 89 to 90 |
+
+These are all instances around the machine, also those outside the picture. They cannot be compared with the 78,000 to 83,000 triangles in view of the earlier table. No environment is heavier than the countryside in this respect, but fill rate can differ, for example with tall buildings or the sea. The phone results above show no such difference on Medium and Low.
+
+**Long journey:** all seven environments twice, 14 changes and 19.6 km, in the editor at six times the speed. Actors stayed at 22 to 23, objects between 77,109 and 77,367, memory between 3,940 and 3,992 MB of the whole editor. Nothing climbed from the first lap to the second.
+
+### Overnight content
+
+The APK of commit `9862cdb`, measured on 2026-12-25 on the same phone, with Vulkan, steering itself at the speed of the last third of each level. The phone was on USB power: 41.7 °C at the start, 43 to 44.4 °C later, heat status 1 to 3. Recordings of 8 seconds.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium | 856×1920 | Level 2, cloudy | 59.0 | 34 | 18.1 ms | 7.2 / 6.7 / 11.9 |
+| | | Level 3, rain | 59.1 | 27 | 17.5 ms | 6.6 / 6.5 / 12.0 |
+| | | Level 4, sunset | 59.8 | 48 | 16.8 ms | 6.2 / 6.4 / 12.0 |
+| | | Level 5, night | 59.8 | 52 | 17.0 ms | 6.1 / 6.4 / 11.9 |
+| | | Empty tank and all three power-ups | 59.7 | 46 | 16.9 ms | 6.2 / 6.4 / 12.3 |
+| Low | 712×1600 | Level 3, rain, right after the start of the app | 28.7 | 14 | 41.8 ms | 13.3 / 10.1 / 12.2 |
+| | | Level 5, night | 29.9 | 27 | 34.4 ms | 8.7 / 9.9 / 12.9 |
+| | | Endless, twice | 29.8–29.9 | 16–25 | 33.7–33.8 ms | 10.8 / 9.4 / 13.6 |
+| High | 1072×2400 | Level 3, rain | 57.3 | 39 | 23.1 ms | 6.6 / 6.7 / 17.5 |
+| | | Level 5, night | 56.5 | 28 | 23.1 ms | 7.7 / 7.2 / 17.5 |
+
+- **Three minutes of level 5 on Medium, again and again:** 59.6 to 59.9 FPS in fourteen of sixteen recordings, 59.0 and 57.2 in the other two. The skin cooled from 44.3 to 43.6 °C, and the memory stayed at 759 to 767 MB (RSS).
+- **Compared with the production assets:** level, on every preset. Rain, night, headlights and more scenery cost nothing that shows.
+- **The uneven frames of Low were the first seconds of the app.** The first recording after a start was uneven on Medium too (level 1: 37.1 FPS, 1% low of 10). Later recordings of Low have a 95th percentile of 33.7 to 34.4 ms. Pacing at 120 Hz instead (29.9 FPS, 34.0 ms) or without the game's own limit (30.0 FPS, 37.5 ms) is not better, so the setting stays.
+- Total PSS: 702 MB on Medium, 602 MB on Low, 818 MB on High. The phone's driver reports no draw calls.
+
+The size of the scene, on the development computer:
+
+High, commit `9862cdb`.
+
+| | Budget Low / Medium / High | Measured |
+|---|---|---|
+| Triangles in view, five levels | 100,000 / 200,000 / 350,000 | 78,000 to 83,000 |
+| Draw calls of the scene, night level | 150 / 250 / 350 | 153 to 165, with the passes of the desktop renderer |
+
+A minute of endless changed neither the number of actors nor the memory.
+
+### Production assets
+
+Commit `25f6702`, measured on 2026-12-25 on the same phone, with Vulkan, at top speed in endless mode, steering itself and driving with Badger unless noted. The phone was on USB power and warm throughout: 43 to 46 °C, heat status 1 to 3. Recordings of 10 seconds, at least 20 seconds after the start of a run.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium | 856×1920 | Normal | 59.7–59.8 | 47–50 | 17.0 ms | 6.3 / 6.3 / 12.2 |
+| | | Dust | 59.9 | 55 | 16.8 ms | 6.3 / 6.2 / 12.3 |
+| | | Jackrabbit | 59.8–59.9 | 53–54 | 16.8–16.9 ms | 6.3 / 6.2 / 12.2 |
+| Low | 712×1600 | Normal | 28.6–30.1 | 8–19 | 37.9–48.7 ms | 14.1 / 11.6 / 12.5 |
+| | | Dust | 30.1 | 25 | 37.4 ms | 12.0 / 10.2 / 13.9 |
+| High, chosen in the settings | 856×1920 | Normal | 59.7 | 48–52 | 17.1–17.3 ms | 6.1 / 6.3 / 13.9 |
+| | | Dust | 59.1 | 38 | 17.8 ms | 6.6 / 6.8 / 14.3 |
+| | | Mammoth | 59.8 | 52 | 16.9 ms | 6.2 / 6.6 / 13.4 |
+| High, full output | 1072×2400 | Normal | 55.2–58.9 | 37–40 | 18.7–24.9 ms | 6.7 / 6.6 / 17.5 |
+| | | Dust | 54.6 | 30 | 24.7 ms | 7.1 / 6.9 / 18.2 |
+
+- **Compared with the prototype assets:** Medium and both kinds of High are level with the results [below](#gameplay). The old build, recorded again half an hour earlier on High at 856×1920, gave 58.9 FPS in normal play and 59.3 in dust, at 14.0–14.2 ms of GPU time.
+- **Low is a little less even than before.** It averages 30 FPS, but its 95th percentile rose from about 34 to 38 ms, and one recording had a short stall. Its GPU has plenty of room; the game and draw threads were slower. The cause is not known: the phone was warmer than in the earlier test, and its processor runs slowly at 30 FPS.
+- **Ten minutes on High at 856×1920:** 59.7 to 59.9 FPS in all eleven recordings, with 1% lows of 46 to 54. The skin went from 43.4 to 45.6 °C and the phone reported severe heat (status 3) from the second minute, without slowing the game. Memory (RSS) rose from 776 to 804 MB.
+- **Ten minutes on Medium were not measured:** the screen locked itself first. High draws more at the same output size.
+- **The first 10 seconds after starting a run from a cooled, idle phone are uneven,** 45 to 59 FPS on every preset. The old build did the same (49.8).
+- Memory (total PSS): 633 MB on Medium, and 753 MB on High after ten minutes. The APK is 141.9 MB, 1.6 MB more than before.
 
 ### Gameplay
 
@@ -270,7 +414,8 @@ Medium used 666 MB (total PSS) in the test scene: 276 MB graphics, 170 MB Unreal
 ### Measuring on a phone
 
 1. Install a Development build that contains the map. For the benchmark map, see [building an APK](ANDROID_BUILD.md#building-an-apk).
-2. Unlock the phone and leave it alone. The script stops if another app comes to the front.
+2. Unlock the phone and leave it alone. The script stops if another app comes to the front. Add `--touch` if the screen would switch itself off.
+   **A graphics preset saved in the game wins over `--profile`.** The log line `Quality preset 2 applied` shows it. Copy the save file to the computer, rename it on the phone for the test, and put it back afterwards.
 3. Run the script from the project root. Results, frame data and screenshots go to `Saved/Benchmarks/<name>/`. Keep them out of Git, because the frame data contains device identifiers.
 
 ```powershell
@@ -286,7 +431,7 @@ python Scripts/phone_benchmark.py --warmup 40 --console "RoadCrash.Autoplay 1" -
 python Scripts/phone_benchmark.py --map /Game/Dev/Maps/L_DevBenchmark --minutes 10 --name sustained
 ```
 
-Short runs flatter the phone: for a decision, add `--warmup 70` to measure after the first minute.
+The first seconds of a run are uneven, so add a case that changes nothing, with `--settle 12`, and use its numbers. Short runs also flatter the phone: for a decision, add `--warmup 70` to measure after the first minute.
 
 Look at the screenshots too. They showed that High had no particles, which no number revealed.
 
