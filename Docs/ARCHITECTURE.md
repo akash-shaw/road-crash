@@ -2,9 +2,9 @@
 
 ## What exists
 
-One map, a campaign of five levels and endless mode, and everything from the menu to the result screen. All rules are in C++; Blueprints choose meshes, sounds, icons and numbers.
+One map, a campaign of 35 levels in seven environments, endless mode in each of them and through all of them, and everything from the menu to the result screen. All rules are in C++; Blueprints choose meshes, sounds, icons and numbers.
 
-- The game runs in one map, `/Game/Maps/L_Game`. It holds only `BP_Road`, `BP_Weather`, `BP_RunFeedback` and the screen effects. Nothing is loaded and no level is reopened between runs.
+- The game runs in one map, `/Game/Maps/L_Game`. It holds only `BP_Road`, `BP_Weather`, `BP_RunFeedback` and the screen effects. No level is reopened between runs. Only the environment that is played is loaded, on a journey also the next one.
 - Two test maps in `/Game/Dev/Maps`, `L_DevRender` and the busier `L_DevBenchmark`, with placeholder materials in `/Game/Dev/Materials`. They are not in the APK.
 - Settings for rendering ([PERFORMANCE.md](PERFORMANCE.md)), Android ([ANDROID_BUILD.md](ANDROID_BUILD.md)) and input ([DECISIONS.md](DECISIONS.md#input)).
 
@@ -46,33 +46,48 @@ A `UMachineDefinition` asset holds four separate things: **stats**, as factors o
 - When a drill strikes, it announces the place, and `ARunFeedback` throws rubble from there.
 - The game mode uses the machine and skin saved in the progress. A machine that is only looked at in the garage is shown, but never used for a run.
 
-**A new skin:** paint a row in `Scripts/blender/palette.py`, add it to `PALETTE` and `MACHINES` in `Scripts/unreal/build_assets.py`, and run the steps `palette`, `materials` and `machines`. No model, texture memory or draw call is added.
+**A new skin:** paint a row in `Scripts/blender/palette.py`, add it to `PALETTE` and `MACHINES` in `Scripts/unreal/build_assets.py`, and run the steps `palette`, `skins` and `machines`. No model, texture memory or draw call is added.
 
 **A new machine:** model its parts in `Scripts/blender/machines.py`, add its stats and skins to `MACHINES`, and add it to the list in that script. The tests then check its fairness, water supply, size and skins by themselves.
 
 ### How the road works
 
 - The machine really drives along +X, with lanes along Y. Positions are 64-bit, and the picture was still exact 1,500 km into a run, so the origin is never shifted.
-- `ARoadView` keeps 8 segments of 30 m. Each kind of mesh is one instanced component with a fixed number of instances. When the machine leaves a segment, its instances move to the front. A run creates no actors, components or instances.
+- `ARoadView` keeps 8 segments of 30 m. Each kind of mesh is one instanced component with a fixed number of instances. When the machine leaves a segment, its instances move to the front. A run creates no actors, components or instances, except while a [journey](#how-a-journey-works) changes its environment.
 - Items on the road are two groups of each kind: the nearest few use the full model and cast shadows, and the rest use the simplest LOD. Colour variants are a number for each instance, which moves the material to another row of the palette.
 - Collisions are arithmetic in `FRunSimulation`: lanes and lengths against the distance covered in the step. No physics, and no collision shapes on meshes.
 - The broken track is a ring of 32 pieces, one for each metre of road. The material `MI_Broken` bends each piece along the path that the drills really took, from two numbers per instance, so that neighbours meet in a curve.
-- Scenery is laid out by hand in sections of 30 m, in a `UEnvironmentDefinition`. A level gives the order of its sections. A lower preset leaves out small objects.
+- A `UEnvironmentDefinition` holds everything that belongs to one environment: road, broken road, rubble, dust colours, horizon, looks of the obstacles, ground heights, light for endless mode, and scenery in sections of 30 m. A level gives the order of its sections. A lower preset leaves out small objects. What an environment leaves empty is taken from the countryside.
+- Looks never change the rules: an obstacle of an environment must be as large as its collision, and a test checks it.
+- The campaign refers to environments softly, so that not all seven are in memory. The menu and the level list load the environment that is chosen in the background.
 
 ### How levels and weather work
 
-- `DA_Campaign` lists the environments, and each lists its `ULevelDefinition` assets: track number, length, difficulty, sections with a pattern (mixed, slalom, corridor, crossing) and a favourite obstacle, missions, weather, and order of scenery. An environment without levels is shown as coming later and can never open.
+- `DA_Campaign` lists the environments, and each lists its `ULevelDefinition` assets: track number, length, difficulty, sections with a pattern (mixed, slalom, corridor, crossing, weave, breather) and a favourite obstacle, missions, weather, and order of scenery. An environment without levels is shown as coming later and can never open.
 - `ULevelDefinition::ApplyTo` writes a level into the machine's copy of the balance, so the rules need no special cases.
-- `AWeatherView` sets the sun, the sky and the parameter collection `MPC_Weather` once when a run starts. Materials read the collection, so any number of objects costs nothing more. Clouds and rain are instanced meshes, moved by their materials. The amount of dust is the same in every weather.
+- `AWeatherView` sets the sun, the sky and the parameter collection `MPC_Weather` when a run starts, and blends them for 1.2 s in the tunnel of a journey. Materials read the collection, so any number of objects costs nothing more. Clouds, rain, snow, sand and leaves are instanced meshes, moved by their materials. The amount of dust is the same in every weather.
 
-**A new level:** add it to `LEVELS` in `Scripts/unreal/countryside.py` and run the step `campaign` of `build_assets.py`. The test `RoadCrash.Levels.FairAndSolvable` then checks it with every machine.
+**A new level:** add it to `LEVELS` in the file of its environment in `Scripts/unreal/layouts/` and run the step `campaign` of `build_assets.py`. The test `RoadCrash.Levels.FairAndSolvable` then checks it with every machine.
+
+**A new environment:** add its ground to `Scripts/blender/terrain.py`, its models to a script of its own beside it, and its sections, light and levels to a file in `Scripts/unreal/layouts/`. Then follow [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets).
+
+### How a journey works
+
+`FJourney` cuts the endless road into stages of 1500 m, each in the next open environment.
+
+1. 700 m before a change, the game mode starts loading the next environment in the background.
+2. `ARoadView` has two sets of scenery. It makes the second one while driving, two meshes in each frame. Road segments beyond the change use it as soon as they come into view.
+3. The two segments at a change are a tunnel. The track generator keeps rows of obstacles 40 m away from it. When the machine and its camera are inside, the rest changes at once: horizon, obstacles, broken road, rubble and weather.
+4. When no segment uses the old set any more, it is taken apart in the same small steps, and the old environment leaves the memory.
+
+The run itself knows nothing of this, so health, water, score, power-ups and difficulty simply go on.
 
 ### How progress is saved
 
 - `FPlayerProgress` keeps a list of rewards that were paid. Crowns are what was earned minus what was bought, so nothing can be paid twice.
 - `SaveStore` puts a mark and a checksum at the end of the file, and keeps a second copy, which is written first. A damaged file is replaced from the copy and kept as `_Damaged`. If neither can be read, the game says so in the log and starts new, and still keeps the damaged file.
 - The save has a version. Files of the first version, with best scores and settings only, are upgraded. Impossible values are corrected while loading.
-- It is saved after a run, a purchase or a changed option, never during a run, and written out at once when the app goes to the background.
+- It is saved after a run, a purchase or a changed option, never during a run, and written out at once when the app goes to the background. An endless run that is hidden is written as if it had ended, and nothing changes in the game itself, so the run counts if Android closes the app, and is not paid twice if it goes on.
 
 ### How the screens work
 
@@ -88,9 +103,9 @@ Not in Shipping builds. They work in the editor's console, and on a phone throug
 
 | Command | Effect |
 |---|---|
-| `RoadCrash.Start Level`, `Endless` or the id of a level such as `Countryside3`, with an optional distance in metres | Starts a run, further along if wanted |
-| `RoadCrash.Do Pause`, `Resume`, `Restart`, `Menu`, `Left`, `Right` | The same as the buttons and swipes |
-| `RoadCrash.Machine 0`, `1` or `2`, with an optional skin number | Changes the machine, for the next run |
+| `RoadCrash.Start Level`, `Endless`, `Journey`, the id of a level such as `Snow3`, or of an environment such as `ModernCity` for endless mode there, with an optional distance in metres | Starts a run, further along if wanted |
+| `RoadCrash.Do Pause`, `Resume`, `Restart`, `Menu`, `Left`, `Right`, `Hide` | The same as the buttons and swipes. `Hide` is what happens when the player leaves the app |
+| `RoadCrash.Machine 0` to `4`, with an optional skin number | Changes the machine, for the next run |
 | `RoadCrash.Open Play`, `Endless`, `Garage`, `Settings`, `Credits`, `Leave` | Opens a screen |
 | `RoadCrash.Give WaterJet`, `Bumper`, `Magnet`, `Toolbox`, `Crowns 12`, `Levels` | Gives a power-up, crowns, or all levels |
 | `RoadCrash.SaveSlot Test` | Uses another saved game from the next start. Use it for every test, so that the player's own is not touched |

@@ -31,13 +31,13 @@ The authority for how ROAD CRASH looks. It applies to every new asset. How to ma
 
 Every machine needs its own outline from behind, its own way of breaking the road, and its own way of moving.
 
-| | Badger | Jackrabbit | Mammoth |
-|---|---|---|---|
-| Idea | Sturdy worker with a hard hat for a roof | Light buggy with two jackhammers for ears | Heavy crawler with tusks and a spiked drum |
-| Outline from behind | Wide fenders, a dome, two drill motors | Narrow body, two tall ears | Broad and square, on tracks |
-| Breaks the road with | Two turning augers | Two hammers, one after the other | One rolling drum |
-| Moves | Firm springs, small bounce | Lively: leans, hops, shakes | Slow, heavy, hardly leans |
-| Water tank | One large glass cylinder | Two bottles on the back | A wide window in the rear |
+| | Badger | Jackrabbit | Mammoth | Camel | Rhino |
+|---|---|---|---|---|---|
+| Idea | Sturdy worker with a hard hat for a roof | Light buggy with two jackhammers for ears | Heavy crawler with tusks and a spiked drum | Long water carrier with two humps, a neck and a head | Low armoured bruiser with one huge drill for a horn |
+| Outline from behind | Wide fenders, a dome, two drill motors | Narrow body, two tall ears | Broad and square, on tracks | Two round tanks behind each other, three wheel arches on each side, a head on top | Two funnel ears, very wide arches, a coil in front |
+| Breaks the road with | Two turning augers | Two hammers, one after the other | One rolling drum | Four saw blades | One giant auger |
+| Moves | Firm springs, small bounce | Lively: leans, hops, shakes | Slow, heavy, hardly leans | Smooth, a little lazy | Heavy but quick |
+| Water tank | One large glass cylinder | Two bottles on the back | A wide window in the rear | Both humps | One small cylinder |
 
 All show the water level at the back, where the camera sees it. Skins repaint the same model: they may change every colour, but keep the lamps red, the water blue and the outline clear on the road.
 
@@ -58,7 +58,26 @@ All show the water level at the back, where the camera sees it. Skins repaint th
 
 ## Light
 
-Five looks: clear, cloudy, light rain, sunset and night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain.
+Every environment has four or five looks, and one of them is night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain.
+
+## The environments
+
+Each must be recognised from one glance at a small screen. The outline on the horizon, the line where road meets land, the ground colour and the broken road all differ, not only the props.
+
+| | Horizon | Edge of the road | Ground and soil | Light |
+|---|---|---|---|---|
+| Countryside | Soft hills | Grass and fences | Fresh green, orange earth | Sun, cloud, light rain, sunset, night |
+| Snow | Sharp white peaks | Banks of ploughed snow with tall orange poles | Blue-white, brown frozen earth. **Snow is never pure white, and stars, bottles and boards keep a dark edge** | Crisp, snowfall, pale dawn, alpenglow, moon |
+| Beachside | Sea and a headland | White and teal rail, sand on the asphalt | Warm sand, yellow soil | Breeze, tide, shower, coral sunset, moon |
+| Village | Flat fields, palms, chimneys | No kerb, tyre tracks, sunburnt asphalt | Red earth, warm greens | Gold, noon, monsoon, dusk, lamps |
+| Modern City | Stepped towers in haze | Kerb, pavement, parked cars | Grey, dark soil with pipes | Rush hour, noon, wet, violet hour, lit windows |
+| Desert | Flat-topped mesas and needles | Sand drifts, thin posts | Yellow sand, deep red soil | Rose morning, noon, sandstorm, red sunset, stars |
+| Mountains | Huge near peaks | Guardrail and valley on the left, rock and walls on the right | Grey-violet granite, deep firs, dark soil | Clear air, golden larches, cloud, storm, last light |
+
+- Buildings turn to the camera, and nothing tall stands so near that it covers a lane.
+- Blown sand is thin, light and moves sideways. **Low water is a thick warm cloud in front of the machine.** The two must stay easy to tell apart.
+- Local styles are shown with respect and from everyday life: lime wash, clay tiles, verandas, wells. No jokes about people, and no religious symbols as decoration.
+- No real brands, signs, flags or landmark buildings.
 
 ## Screens
 
@@ -80,4 +99,17 @@ Used for principles only. Nothing was copied, downloaded or traced.
 | Search results on [Unity's Subway Surfers case study](https://unity.com/resources/subway-surfers) | The quality bar: a cartoon feel with squash and stretch |
 | Search results on [drum cutters](https://yugongmachine.en.made-in-china.com/product/cTkriYWdgLhp/China-Hydraulic-Drum-Cutter-Excavator-Attachment-for-Road-Milling-Rock-Excavation-Pipeline-Excavation.html) and breakers | How real machines break roads: augers, breakers, drums |
 
-Only search summaries were read, not the full pages. Read the Riot guide itself before a larger effects pass.
+Of these, only search summaries were read, not the full pages. Read the Riot guide itself before a larger effects pass.
+
+For the environments, these pages were read, through a tool that summarises them:
+
+| Source | What it was used for |
+|---|---|
+| [Edelweiss hut, Sketchfab](https://sketchfab.com/blogs/community/art-spotlight-edelweis-hut) | Snow: warm wood against blue shadows, little detail on simple forms |
+| [Snow poles, Norwegian road administration](https://www.vegvesen.no/om-oss/presse/aktuelt/2024/01/rode-fluorescerende-broytestikker-vises-best/) | Red poles are seen best in heavy snow, yellow ones get lost |
+| [Modular buildings, 80 Level](https://80.lv/articles/modular-buildings-tips-and-tricks) | City: few parts, varied by colour, windows and props |
+| [Simple stylized environments, 80 Level](https://80.lv/articles/simple-stylized-approach-to-environments/) | Desert: tapered outlines, blue and green accents in one-coloured land |
+| [Readability of Sable, Game Developer](https://www.gamedeveloper.com/marketing/how-shedworks-refined-the-art-of-sable-in-pursuit-of-readability) | Shadows place objects on plain ground; haze for depth, tuned for each land |
+| [Mud houses of Rajasthan, Down To Earth](https://www.downtoearth.org.in/environment/earthen-embrace-rajasthans-thatched-mud-houses-provide-cool-comfort-from-scorching-heat) | Village: earth colours, thatch, few small windows |
+
+Only search summaries were read of [traditional architecture in Madhya Pradesh](https://www.outlookindia.com/traveller/mp/visual-escape/photo-gallery/traditional-architecture-madhya-pradesh/), a [waterfront promenade](https://www.archello.com/project/182waterfront-promenade-vlora), and two pages of the US road administration on [stone walls and timber guardrails](https://www.fhwa.dot.gov/publications/focus/14apr/14apr02.cfm) and [rockfall nets](https://www.fhwa.dot.gov/clas/ctip/context_sensitive_rock_slope_design/ch_6_2.aspx), which could not be opened.

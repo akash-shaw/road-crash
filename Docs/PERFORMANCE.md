@@ -111,6 +111,50 @@ A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs 
 
 ## Measurements
 
+### Full campaign
+
+The APK of commit `df171e1`, measured on 2026-12-25 on the same phone, with Vulkan, steering itself at the speed of the last third of each level. The phone was on USB power, at 39 to 45 °C of skin temperature and heat status 1 to 3. Recordings of about 8 seconds.
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | Game / Draw / GPU ms |
+|---|---|---|---|---|---|---|
+| Medium | 856×1920 | Beachside, level 11, twice | 59.8–59.9 | 50–54 | 16.8–16.9 ms | 6.3 / 6.5 / 11.9 |
+| | | Beachside, level 15, night | 59.8 | 51 | 17.1 ms | 6.3 / 6.4 / 12.1 |
+| | | Modern City, level 21 | 59.8 | 50 | 16.9 ms | 6.3 / 6.4 / 12.1 |
+| | | Snow, level 7 | 59.8 | 50 | 16.9 ms | 6.5 / 6.4 / 12.0 |
+| | | Desert, level 28 | 59.8 | 54 | 16.8 ms | 6.4 / 6.5 / 11.9 |
+| | | Village, level 20 | 59.9 | 54 | 16.9 ms | 6.4 / 6.4 / 11.8 |
+| | | Mountains, level 35 | 59.8 | 53 | 17.1 ms | 6.3 / 7.0 / 11.6 |
+| | | Journey, while the next environment loads | 59.8 | 50 | 16.8 ms | 6.3 / 6.5 / 11.9 |
+| | | Journey, through the tunnel | 59.7 | 48 | 17.0 ms | 6.2 / 6.5 / 12.0 |
+| | | Journey, after nine environments | 59.7 | 45 | 16.9 ms | 6.4 / 6.4 / 12.0 |
+| Low | 712×1600 | Levels 11, 21 and 35 | 29.9–30.0 | 27–28 | 33.6–33.8 ms | 10.6 / 10.6 / 14.3 |
+| | | Journey | 29.4 | 18 | 36.9 ms | 10.4 / 11.3 / 12.4 |
+| High | 1072×2400 | Level 21 | 53.8 | 31 | 24.8 ms | 7.7 / 7.9 / 18.5 |
+| | | Level 11 | 55.6 | 31 | 24.2 ms | 7.2 / 7.2 / 17.8 |
+| | | Level 35 | 56.6 | 36 | 23.4 ms | 6.6 / 6.9 / 17.7 |
+
+- **The six new environments run like the countryside on Medium and Low.** High still misses 60 FPS at full output.
+- **The first three minutes after installing were uneven on Medium:** level 11 ran at 38.8 FPS with a 1% low of 11, level 21 at 53.5 and level 7 at 57.8. Every thread was slower. The same levels ran normally in the repeat four minutes later, which is in the table. This has happened after installing before. The likely causes, new shaders being prepared or the phone's own work on a new app, are not proven. It means that a player's first minutes can stutter.
+- **Loading:** 22 to 120 ms for an environment. The start took 5 seconds on Medium and 11 on Low and High.
+- **Memory on Medium:** 680 MB total PSS after eight cases, and 765 to 781 MB after another start, steady through nine stages of the journey (12 km). 584 MB on Low, 825 MB on High. Actors stayed at 20 to 21.
+- No crash and no engine error in about nine minutes.
+
+The size of the scene, on the development computer: the triangles that the game submits for the scene were counted from its instances and their LODs, on High, in the first and last level of each environment, with Badger. The countryside is the reference, because it was measured on the phone, below.
+
+| Environment | Triangles submitted | Of them in things that cast shadows | Mesh components |
+|---|---|---|---|
+| Countryside | 178,000 to 190,000 | 112,000 to 117,000 | 110 to 117 |
+| Snow | 156,000 to 159,000 | 96,000 | 86 to 88 |
+| Beachside | 172,000 to 191,000 | 101,000 to 110,000 | 92 to 97 |
+| Village | 168,000 to 172,000 | 101,000 to 105,000 | 100 to 105 |
+| Modern City | 159,000 to 163,000 | 92,000 to 94,000 | 90 to 93 |
+| Desert | 166,000 to 169,000 | 100,000 to 105,000 | 88 to 89 |
+| Mountains | 178,000 to 181,000 | 98,000 to 99,000 | 89 to 90 |
+
+These are all instances around the machine, also those outside the picture. They cannot be compared with the 78,000 to 83,000 triangles in view of the earlier table. No environment is heavier than the countryside in this respect, but fill rate can differ, for example with tall buildings or the sea. The phone results above show no such difference on Medium and Low.
+
+**Long journey:** all seven environments twice, 14 changes and 19.6 km, in the editor at six times the speed. Actors stayed at 22 to 23, objects between 77,109 and 77,367, memory between 3,940 and 3,992 MB of the whole editor. Nothing climbed from the first lap to the second.
+
 ### Overnight content
 
 The APK of commit `9862cdb`, measured on 2026-12-25 on the same phone, with Vulkan, steering itself at the speed of the last third of each level. The phone was on USB power: 41.7 °C at the start, 43 to 44.4 °C later, heat status 1 to 3. Recordings of 8 seconds.

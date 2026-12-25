@@ -70,9 +70,9 @@ These are provisional. Do not make variants, animations or details that nobody w
 
 All assets are generated, so they can be changed as text. Hand edits are lost when a step runs again.
 
-1. Meshes: `blender --background --python Scripts/blender/run_group.py -- <group>`, with `Badger`, `Jackrabbit`, `Mammoth`, `road`, `obstacles`, `collectibles`, `fx`, `scenery` or `landmarks`. This writes the `.blend` in `SourceArt/` and the `.fbx` files in `Saved/Export/`, and checks size, triangles, colours and materials.
+1. Meshes: `blender --background --python Scripts/blender/run_group.py -- <group>`, with `Badger`, `Jackrabbit`, `Mammoth`, `Camel`, `Rhino`, `road`, `obstacles`, `collectibles`, `fx`, `scenery` or `landmarks`. Each other environment has groups that begin with its name: `snow`, `beach`, `village`, `city`, `desert` or `mountain`, followed by `_road`, `_ground`, `_plants`, `_props`, `_landmarks` or `_obstacles`. `preview:snow` renders a whole scene from the game camera, without the editor. This writes the `.blend` in `SourceArt/` and the `.fbx` files in `Saved/Export/`, and checks size, triangles, colours and materials.
 2. Sounds, icons, surface texture: `python Scripts/make_audio_and_icons.py`.
-3. In the editor, run the steps of `Scripts/unreal/build_assets.py`; its header shows how. `meshes:SM_Obs,SM_Star` imports only those. Lock the files it will change first. It never replaces `DA_RunBalance`.
+3. In the editor, run the steps of `Scripts/unreal/build_assets.py`; its header shows how. `meshes:SM_Obs,SM_Star` imports only those. For one environment: `palette`, `env_materials:Snow`, `meshes:SM_Snow`, `environment:Snow`, `campaign`. Lock the files it will change first. It never replaces `DA_RunBalance`.
 4. Look at the result from the game camera with `Scripts/unreal/capture_play.py`, which plays by itself and saves the same pictures each time.
 
 ## Rigs and animation

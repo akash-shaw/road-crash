@@ -82,6 +82,18 @@ Decided on 2026-12-25, for the overnight work. The owner has played it and asked
 - **Weather through one material parameter collection.** One write for each run, instead of materials for each weather.
 - **Two open fonts, Bungee and Barlow Condensed,** both under the SIL Open Font License; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
+## Full campaign
+
+Decided on 2026-12-25. The owner has not played it yet.
+
+- **An environment is data and meshes, never code.** All seven share the road, the broken track, the weather, the materials and the pools. Snow, sand and leaves are the rain with another mesh.
+- **Soft references for environments, and two sets of scenery on a journey.** Seven environments in memory would not fit small phones, and making a whole set in one frame would stutter.
+- **A tunnel hides the change.** A fade would interrupt play, and mixing two environments looks like a mistake.
+- **The sea is a flat mesh with a moving material,** and waterfalls are painted. No transparency, simulation or extra pass.
+- **No moving traffic and no slippery roads.** Both would be new rules, and moving obstacles need their own proof of fairness.
+- **New environments start easier than the last one ended.** The scenery and obstacle looks are new, and levels are longer. Raising every single level over the one before would leave no room, because difficulty ends at 100%.
+- **Old prices stay, new machines cost more.** See [GAME_DESIGN.md](GAME_DESIGN.md#provisional-defaults).
+
 ## AI-assisted development
 
 Decided on 2026-12-24. How it works is in [AI_WORKFLOW.md](AI_WORKFLOW.md).

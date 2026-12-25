@@ -55,45 +55,93 @@ The same track number always gives the same track for the same machine, on every
 
 ## Machines
 
-**Approved:** machines may differ in looks and in stats, as different ways to play and not as better and worse ones. Skins change looks only. There is no upgrade system. **Built:** the three below, seen and chosen in the garage. **Provisional:** the roster, the names and every number except Badger's, which are the accepted ones.
+**Approved:** machines may differ in looks and in stats, as different ways to play and not as better and worse ones. Skins change looks only. There is no upgrade system. **Built:** the five below, seen and chosen in the garage. **Provisional:** the roster, the names and every number except Badger's, which are the accepted ones.
 
-| | Badger | Jackrabbit | Mammoth |
-|---|---|---|---|
-| For | The all-rounder, and the first machine | Quick hands: late dodges, little room for error | Steady driving: forgives hits, must plan ahead |
-| Health | 100 | 75 | 150 |
-| Changing one lane | 0.2 s | 0.16 s | 0.25 s |
-| Water | 100, using 2.6 each second | 80, using 2.34 | 130, using 3.12 |
-| Time on a full tank | 38 s | 34 s | 42 s |
-| Price in crowns | Free | 5 | 8 |
-| Skins, the first one included, others 2 crowns each | Sunflower, Polar, Night Shift | Mint, Bubblegum | Amethyst, Jungle |
+| | Badger | Jackrabbit | Mammoth | Camel | Rhino |
+|---|---|---|---|---|---|
+| For | The all-rounder, and the first machine | Quick hands: late dodges, little room for error | Steady driving: forgives hits, must plan ahead | Forgetting about water: rarely any dust, but fragile | Attack: tough and quick, but needs every bottle |
+| Health | 100 | 75 | 150 | 80 | 125 |
+| Changing one lane | 0.2 s | 0.16 s | 0.25 s | 0.22 s | 0.18 s |
+| Water | 100, using 2.6 each second | 80, using 2.34 | 130, using 3.12 | 170, using 2.47 | 65, using 2.86 |
+| Time on a full tank | 38 s | 34 s | 42 s | 69 s | 23 s |
+| Price in crowns | Free | 5 | 8 | 12 | 16 |
+| Skins, the first one included, others 2 crowns each | Sunflower, Polar, Night Shift | Mint, Bubblegum, Lemonade | Amethyst, Jungle, Glacier | Dune, Oasis, Caravan | Cobalt, Volcano, Savanna |
 
 - Speed, damage, collision size, score and what a bottle gives are the same for all, so scores stay roughly comparable. Best scores are kept for each mode, not for each machine.
-- The track leaves time for the chosen machine's own lane change. Tests play every machine on many tracks.
+- The track leaves time for the chosen machine's own lane change. Tests play every machine on many tracks, and check that no machine is simply better than another.
 
 ## Levels and modes
 
 | | Level | Endless |
 |---|---|---|
 | Goal | Reach the finish | Go as far as possible |
-| **Built** | Five countryside levels, below | One endless countryside road, with another weather for each run |
+| **Built** | 35 levels in seven environments, below | One endless road in every environment that is open, with another weather for each run, and the journey through all of them |
 | Difficulty | Set for each level | Rises to the maximum over 3000 m |
 | Ends | At the finish or without health | Without health, or when the player leaves from the pause screen, which still counts (provisional) |
 
-Both use the same rules and systems. A level keeps its best score, also from a failed run.
+Both use the same rules and systems. A level keeps its best score, also from a failed run. The endless roads share one best score, and the journey has its own.
 
-### The countryside levels (built, provisional)
+If Android closes the app during an endless run that was left, the run still counts.
 
-| | Length | Weather | What it asks | Difficulty | Missions |
+### The 35 levels (built, provisional)
+
+Seven environments of five levels. Inside an environment, each level is longer and harder than the one before. A new environment starts easier than the last one ended, but longer and harder than the last one started, so its scenery and obstacles can be learned.
+
+| | Level | Length | Weather and light | Difficulty | Missions |
 |---|---|---|---|---|---|
-| 1 First Shift | 1500 m | Clear | The accepted first level, unchanged | 0 to 50% | No damage. Water above 40% |
-| 2 Orchard Lane | 1700 m | Cloudy | Swing from side to side between barriers | 10 to 60% | No damage. 70 stars |
-| 3 Rainy Harvest | 1900 m | Light rain | One narrow way past parked vans | 20 to 70% | Water above 35%. Finish with Jackrabbit |
-| 4 Golden Hour | 2100 m | Sunset | Cross the whole road around long pipes | 30 to 85% | No damage. Finish with Mammoth |
-| 5 Night Shift | 2400 m | Night | All of it, in the dark | 40 to 100% | No damage. 110 stars |
+| 1 | **Countryside** First Shift | 1500 m | Clear | 0 to 50% | No damage. Water above 40% |
+| 2 | Orchard Lane | 1700 m | Cloudy | 10 to 60% | No damage. 70 stars |
+| 3 | Rainy Harvest | 1900 m | Light rain | 20 to 70% | Water above 35%. Finish with Jackrabbit |
+| 4 | Golden Hour | 2100 m | Sunset | 30 to 85% | No damage. Finish with Mammoth |
+| 5 | Night Shift | 2400 m | Night | 40 to 100% | No damage. 110 stars |
+| 6 | **Snow** First Tracks | 1900 m | Crisp morning | 15 to 60% | No damage. Water above 35% |
+| 7 | Snowplough Pass | 2050 m | Snowfall | 22 to 68% | 80 stars. Finish with Mammoth |
+| 8 | Timber Run | 2250 m | Pale dawn | 28 to 76% | No damage. Health above 75% |
+| 9 | Alpenglow | 2450 m | Alpenglow | 36 to 88% | 105 stars. Finish with Jackrabbit |
+| 10 | Midnight Snow | 2650 m | Snowy night | 44 to 100% | No damage. 120 stars |
+| 11 | **Beachside** Coast Road | 2000 m | Sea breeze | 18 to 64% | No damage. 75 stars |
+| 12 | Boat Day | 2150 m | Morning tide | 24 to 70% | Health above 75%. Finish with Jackrabbit |
+| 13 | Camper Jam | 2350 m | Summer shower | 30 to 79% | No damage. Water above 30% |
+| 14 | Coral Sunset | 2550 m | Coral sunset | 38 to 90% | 110 stars. Finish with Mammoth |
+| 15 | Lighthouse Night | 2800 m | Moonlit bay | 46 to 100% | No damage. 125 stars |
+| 16 | **Village** Red Earth | 2200 m | Golden fields | 21 to 68% | No damage. Water above 35% |
+| 17 | Market Morning | 2350 m | Bright noon | 27 to 74% | 95 stars. Finish with Mammoth |
+| 18 | Monsoon Lane | 2550 m | Monsoon | 33 to 83% | No damage. Health above 75% |
+| 19 | Cow-dust Hour | 2750 m | Cow-dust hour | 41 to 92% | 118 stars. Finish with Jackrabbit |
+| 20 | Festival Night | 3000 m | Festival night | 48 to 100% | No damage. 135 stars |
+| 21 | **Modern City** Rush Hour | 2400 m | Rush hour | 24 to 73% | No damage. 95 stars |
+| 22 | Delivery Lane | 2550 m | Clear blocks | 30 to 78% | Health above 75%. Finish with Jackrabbit |
+| 23 | Road Works | 2750 m | Wet streets | 36 to 86% | No damage. Water above 30% |
+| 24 | Violet Hour | 2950 m | Violet hour | 43 to 94% | 128 stars. Finish with Mammoth |
+| 25 | City Lights | 3200 m | City lights | 50 to 100% | No damage. 145 stars |
+| 26 | **Desert** Dry Season | 2600 m | Rose morning | 27 to 78% | Water above 30%. 105 stars |
+| 27 | Fallen Columns | 2750 m | High noon | 33 to 82% | No damage. Finish with Mammoth |
+| 28 | Sand in the Wind | 2950 m | Sand in the wind | 39 to 89% | Health above 75%. 120 stars |
+| 29 | Red Mesas | 3150 m | Red mesas | 45 to 96% | No damage. Finish with Jackrabbit |
+| 30 | Caravan Night | 3400 m | Caravan night | 52 to 100% | No damage. 155 stars |
+| 31 | **Mountains** The Climb | 2800 m | Mountain air | 30 to 84% | No damage. 115 stars |
+| 32 | Timber Trucks | 3000 m | Golden larches | 36 to 88% | Health above 75%. Finish with Jackrabbit |
+| 33 | Rockfall | 3250 m | Clouds in the pass | 42 to 93% | No damage. Water above 30% |
+| 34 | Storm Pass | 3550 m | Mountain storm | 48 to 97% | 160 stars. Finish with Mammoth |
+| 35 | The Last Road | 4000 m | Last light | 55 to 100% | No damage. 180 stars |
 
-Each level has its own track number, order of scenery and favourite obstacles. Tests drive every level with every machine and check that it is fair, that the water lasts, and that all its goals can be reached. The numbers are in `Scripts/unreal/countryside.py` and in the assets in `Core/Campaign/`.
+Level 1 is the accepted first level, unchanged. The last level puts every pattern and obstacle of the game together, on the longest road, at night, below the castle. It adds no rule.
 
-**Approved for later:** 35 levels in seven environments of five: Countryside, Snow, Beachside, Village, Modern City, Desert and Mountains. The other six are only named in the level list, as coming later. Levels get longer as they get harder. Every environment has several kinds of weather, and day and night. Endless can be played in one environment, or travelling through all of them.
+Each level has its own track number, order of scenery, patterns and favourite obstacles. Tests drive every level with every machine and check that it is fair, that the water lasts, and that all its goals can be reached. The numbers are in `Scripts/unreal/layouts/`, one file for each environment, and in the assets in `Core/Campaign/`.
+
+### Environments (built)
+
+Every environment has its own road, broken road, soil, rubble, dust colour, horizon, scenery and light, and its own look for the van, the long obstacle and the barrier. **They are looks only.** Snow and rain are not slippery, the sea and cliffs cannot be reached, and nothing beside the road moves onto it.
+
+| | Van | Long obstacle | Seen beside the road |
+|---|---|---|---|
+| Countryside | Van | Pipes | Farms, church, windmill |
+| Snow | Snow plough | Snowy logs | Cabins, chapel, ski lift, tall snow poles |
+| Beachside | Camper | Upturned boat | Sea on the left, palms, lifeguard, pier, lighthouse |
+| Village | Tractor with a hay trailer | Bundles of bamboo | Lime-washed and mud houses, well, banyan, animals |
+| Modern City | Delivery van | Road works | Blocks, clock tower, shops, parked cars. No moving traffic |
+| Desert | Expedition car | Fallen column | Mesas, adobe houses, oasis, fuel station, camels |
+| Mountains | Timber truck | Rockfall | Rock on the right, valley on the left, waterfall, viaduct, castle |
 
 ## Progression (approved, built)
 
@@ -104,7 +152,7 @@ Each level has its own track number, order of scenery and favourite obstacles. T
 
 ### Provisional defaults
 
-These answer the open questions of the prototype. All are built, except the rows marked *later*. All are single numbers or tables that can change without rework.
+These answer the open questions of the prototype. All are built. All are single numbers or tables that can change without rework.
 
 | Question | Default | Why |
 |---|---|---|
@@ -112,13 +160,13 @@ These answer the open questions of the prototype. All are built, except the rows
 | Unlocking levels | The next level opens when one is finished. Each new environment also needs 9 of the 15 stars of the one before | Nobody is stuck on one level, but a rush does not skip everything |
 | Stars of a failed run | Not kept. A level keeps its best result | Easy to explain; replaying never loses anything |
 | Earning crowns | 1 for finishing a level for the first time, 1 for each mission, 3 for all 15 stars of an environment, and 1 for each new 1000 m in endless, up to 10. Each is paid once | Every mode gives some, and the total is limited, so prices can be fair |
-| Prices | Skin 2, Jackrabbit 5, Mammoth 8 crowns | Everything costs 21 of the 28 crowns that exist now, so nobody needs every last reward. A test checks that it stays reachable |
-| Roster at release (*later*) | 5 machines with 3 skins each | Enough variety for seven environments, within the memory budget |
+| Prices | Skin 2, Jackrabbit 5, Mammoth 8, Camel 12, Rhino 16 crowns | Everything costs 61 of the 136 crowns that 35 levels and endless give: 35 for finishing, 70 for missions, 21 for full environments, 10 in endless. The first prices stayed, because they still ask for about a level each. The two new machines cost more, because they arrive later. Someone who skips most missions can still buy everything. A test checks that it stays reachable |
+| Roster at release | 5 machines with 3 skins each | Enough variety for seven environments, within the memory budget |
 | Missions | 2 for each level. They count only when the level is finished | Uses what the game already counts |
 | Power-ups | Three: **Water Jet** (clears the dust and stops water use for 6 s), **Bumper** (the next hit does no damage), **Magnet** (pulls stars from all lanes for 8 s). About one every 24 s, on the safe lane. None in level 1 | One for each of the three pressures: dust, hits, collecting. No boost of speed or score |
 | Reviving | Once in a run, by itself, with a repair toolbox found in the same run. Back to half health and at least half water, with 2 s of protection. In endless and from level 3 on | A second chance that is earned, not bought |
-| Weather and light | One look for each level: clear, cloudy, light rain, sunset, night | Every level is recognised at once, and an environment ends on its most striking look |
-| Endless journey (*later*) | A new environment every 1500 m, through a tunnel or bridge of 60 m without obstacles, in the order of the levels | Hides the change of scenery, and gives a moment of rest |
+| Weather and light | One fixed look for each level, and four or five for each environment: for example snowfall, monsoon, sandstorm and mountain storm. Night comes in every environment | Every level is recognised at once, and an environment ends on its most striking look |
+| Endless journey | A new environment every 1500 m, through a tunnel of 60 m without obstacles, in the order of the levels, and only through environments that are open. After the last one it starts again. Health, water, score, power-ups, toolbox and difficulty go on | Hides the change of scenery, and gives a moment of rest |
 
 Weather and light may change looks, never rules, grip or how far the player can see, unless the owner decides otherwise.
 
@@ -140,9 +188,9 @@ Short, friendly, mechanical. A low diesel hum with soft hammering and crumbling 
 
 ## Scope of what is built
 
-One countryside environment with five levels and endless mode, five kinds of weather and light, three machines with seven skins, four obstacles, stars, bottles, three power-ups and the repair toolbox, missions, crowns, unlocking, saving, and all [screens](#screens).
+Seven environments with 35 levels, 35 kinds of weather and light, endless mode in every environment and the endless journey, five machines with fifteen skins, four kinds of obstacle, stars, bottles, three power-ups and the repair toolbox, missions, crowns, unlocking, saving, and all [screens](#screens).
 
-Not built: the other six environments and 30 levels, the endless journey, two more machines, and music.
+Not built: music.
 
 **Tentative, not approved:** crossing animals, mud and traffic signals as obstacles; optional bridges; camera variations; lucky draws.
 
@@ -154,11 +202,10 @@ Where they would connect:
 |---|---|
 | New obstacles and collectibles | `ETrackItem` and `URunBalance`, with a mesh in `BP_Road`. Moving obstacles also need the generator to reserve their whole path |
 | A level or environment | The assets in `Core/Campaign/`; see [ARCHITECTURE.md](ARCHITECTURE.md#how-levels-and-weather-work) |
-| The endless journey | A change of `UEnvironmentDefinition` in `ARoadView` while driving |
 
 ## Open questions
 
 - Should each machine have its own best scores?
-- Does the owner agree with the [machines](#machines), the [levels](#the-countryside-levels-built-provisional) and the [provisional defaults](#provisional-defaults)?
+- Does the owner agree with the [machines](#machines), the [levels](#the-35-levels-built-provisional) and the [provisional defaults](#provisional-defaults)?
 - Should Android's back action resume a paused run, or leave to the menu?
 - Music style. Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.

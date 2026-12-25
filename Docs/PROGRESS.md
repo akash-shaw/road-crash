@@ -12,6 +12,7 @@
 - Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
 - **Production assets, on the branch `feat/production-assets`, not merged. Part of the build that the owner played on 2026-12-25.** Game design completed with provisional defaults, and an [art direction](ART_DIRECTION.md). Three machines with seven skins and their own stats and motion; new pothole, barrier, pipes, van, star, bottle, broken road, finish, rubble, dust and smoke. Models only: crown and repair toolbox. The scenery keeps its prototype models. Machines can be changed only with a console command.
 - **Overnight content, on the branch `feat/overnight-content`, not merged. The owner played it on the phone on 2026-12-25 and reported that everything works well.** The provisional prices, automatic toolbox, endless rewards and fixed weather of the levels stay. Five countryside levels with new scenery, five kinds of weather and light, stars, crowns, missions, garage, three power-ups, toolbox revival, endless mode with rewards, protected saving, and all screens in a design of their own. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md).
+- **Full campaign, on the branch `feat/full-campaign`, not merged. Not played by the owner yet.** All seven environments and 35 levels, a tunnel journey as the second endless mode, five machines with three skins each, and an economy for 35 levels. Balance and prices are provisional. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md); the checklist is [CAMPAIGN.md](CAMPAIGN.md).
 
 ## Checked on 2026-12-24
 
@@ -94,8 +95,27 @@
 | Phone: played by the owner | "Everything works well" |
 | Phone, by script, with a separate saved game: all five levels, dust and power-ups, breaking down at night, all presets, a finished level kept after closing the app, swipe, Back, Home and return, vibration in Android's records | Pass. Speed is in [PERFORMANCE.md](PERFORMANCE.md#overnight-content). High still misses 60 FPS at full output |
 
+### Full campaign, on 2026-12-25
+
+| Check | Result |
+|---|---|
+| Asset validation: 575 assets, none invalid | Pass |
+| Automation tests: 42 found, 42 passed. Every one of the 35 levels is driven with each of the five machines: fair, enough water, every goal reachable, everything drawn. A long endless run and journey for each machine; no machine is better than another in everything | Pass |
+| Pictures of all 35 levels, all kinds of weather and light, the journey, all screens and all machines | Pass by eye |
+| Independent code review | Eight findings: six fixed, two accepted and watched, see below |
+| Independent tester in the editor | Pass. No blocking or major fault. Three small visual faults, all fixed and seen again: the verge inside the tunnel, leaves of the village palm that seemed to float, and a grain of sand right in front of the camera |
+| Last levels of Snow, Beachside and Mountains finished from near their end with Camel and Rhino, and their result screens |
+| Journey of 14 stages and 19.6 km in the editor: actors, objects and memory | Do not grow |
+| 36 quick restarts around the tunnel | Pass, no crash |
+| An endless run that Android ends in the background: rewards saved once, not paid again | Pass, in the editor |
+| APK: package name, portrait, ARM64, API 26 to 36, permissions as before, no billing, debug signature, 16 KB alignment, both font licences, all environments, no test maps, 159.7 MB (152.3 MB in the units of the budget) | Pass |
+| Phone: installed over the old build, saved game file unchanged, no crash or engine error in about nine minutes | Pass |
+| Phone: Medium holds 60 FPS in every environment and through the tunnel, Low holds 30 | Pass, after an uneven first three minutes on Medium; see [PERFORMANCE.md](PERFORMANCE.md#full-campaign) |
+| Phone: High at full output holds 60 FPS | **Missed**, 54 to 57, as before |
+
 ## Not checked
 
+- Full campaign: playing by hand on the phone, how hard the later levels feel, whether an old saved game with progress shows it all in the new build, closing the app during an endless run on the phone, ten minutes of heat, and Low and High in Snow, Village and Desert.
 - Overnight content: night and rain outdoors in daylight. The sound on the phone by a script; the check found no answer in Android's records.
 
 - Production assets: ten minutes on Medium itself, playing by hand on the phone, and sound and vibration after the change to the effects.
@@ -110,17 +130,21 @@
 
 - The first seconds after the app starts are uneven on every preset, down to 37 FPS on Medium. Later runs are even.
 - **Unexplained drop:** one 10-second recording on Medium averaged 50 FPS, with every thread slower, while the phone was charging and its heat status rose to 2. It did not happen again in seven later recordings of that kind, three of them at the same heat status. Watch for it in later measurements.
+- **The first minutes after installing can stutter** on Medium, down to 39 FPS. The same levels ran at 60 FPS minutes later. The cause is not proven.
+- The look of the road changes in one frame inside the tunnel, and obstacles near its exit change with it. Neither was visible as a fault in pictures. Accepted, to be watched.
+- The phone has the build of commit `df171e1`. The build of `88f7e5f`, with the three visual fixes, is packaged and inspected but was never installed: `Saved/Builds/full-campaign/Android_Multi/`.
+- The Unreal Editor crashed once while closing, on 2026-12-25, in the engine's TcpMessaging plugin. Everything was saved. Other exits that day were clean.
 - The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
 - The Nothing Phone (2a) lowers its screen to 60 Hz for a 60 FPS game, where frames have no time to spare. The game now asks for 120 Hz pacing; other phones may act differently.
 - After more than half an hour of tests while charging, that phone reported severe heat at 44 °C. The frame rate held. A later 15-minute run reached moderate heat at most.
 - Packaging needs 7 GB of free memory. With VS Code open, this computer is right at that limit.
 - The APK contains unused Google Play Games and sign-in libraries that Unreal adds; see [ANDROID_BUILD.md](ANDROID_BUILD.md#google-libraries).
-- The Development APK is 144 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
+- The Development APK is 152 MB of the 200 MB budget, nearly all of it a fixed cost of the engine.
 - C++ builds come close to the memory limit of a 16 GB computer. Close other programs first.
 
 ## Next
 
-1. Owner: decide about merging the branch. Confirm or change the [levels](GAME_DESIGN.md#the-countryside-levels-built-provisional), prices and [provisional defaults](GAME_DESIGN.md#provisional-defaults).
-2. Measure heat and battery use with the cable unplugged, and look for the unexplained drop.
+1. Owner: install the newest build over the old one and play it, following the [phone checklist](CAMPAIGN.md#phone-checklist). Confirm or change the [levels](GAME_DESIGN.md#the-35-levels-built-provisional), prices and [provisional defaults](GAME_DESIGN.md#provisional-defaults), and decide about merging the branch.
+2. Measure heat and battery use with the cable unplugged, and look for the uneven first minutes.
 3. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each.
-4. The full campaign: six more environments with levels 6 to 35, both endless modes.
+4. Measure a Shipping build: size, speed and memory.
