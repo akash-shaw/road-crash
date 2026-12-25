@@ -151,7 +151,7 @@
 - The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
 - The Nothing Phone (2a) lowers its screen to 60 Hz for a 60 FPS game, where frames have no time to spare. The game now asks for 120 Hz pacing; other phones may act differently.
 - After more than half an hour of tests while charging, that phone reported severe heat at 44 °C. The frame rate held. A later 15-minute run reached moderate heat at most.
-- Packaging needs 7 GB of free memory. With VS Code open, this computer is right at that limit.
+- Packaging needs 5.5 GB of free memory by the readiness check. It was 7 until 2026-12-25; the owner approved the change. With VS Code open, this computer has about 6.
 - The APK contains unused Google Play Games and sign-in libraries that Unreal adds; see [ANDROID_BUILD.md](ANDROID_BUILD.md#google-libraries).
 - The Development APK is 166 MB of the 200 MB budget, most of it a fixed cost of the engine.
 - C++ builds come close to the memory limit of a 16 GB computer. Close other programs first.

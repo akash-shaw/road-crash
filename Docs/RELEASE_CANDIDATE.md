@@ -14,7 +14,7 @@ Working checklist and results of the branch `perf/release-candidate`, started on
 - [x] Sound comes back after muting, measured from the game's own output
 - [x] Four simulated players go through the campaign
 - [x] Independent code and privacy review, nine findings
-- [ ] Development and Shipping test copies of the current commit (needs 7 GB of free memory)
+- [ ] Development and Shipping test copies of the current commit
 - [ ] The same measurements with the new build, and memory before and after
 - [ ] Shipping: speed, memory, start, saving, no connection attempts in the log
 - [ ] Interruptions: Home and back, screen off, a long time in the background, a stopped app

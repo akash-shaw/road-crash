@@ -15,7 +15,7 @@ param([ValidateSet('Compile', 'Package', 'Render', 'Editor', 'Import')][string]$
 # Provisional minimums in GB for a 16 GB / 4 GB VRAM computer. Adjust them once real runs have been measured.
 $need = @{
     Compile = @{ Ram = 4; Vram = 0;   Disk = 20 }
-    Package = @{ Ram = 7; Vram = 0;   Disk = 40 }
+    Package = @{ Ram = 5.5; Vram = 0; Disk = 40 }   # lowered from 7 with the owner's approval on 2026-12-25; two builds had worked from 6.5 to 6.8
     Render  = @{ Ram = 4; Vram = 2.5; Disk = 5 }
     Editor  = @{ Ram = 5; Vram = 1.5; Disk = 10 }
     Import  = @{ Ram = 3; Vram = 1;   Disk = 10 }
