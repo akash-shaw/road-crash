@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "com.akashshaw.roadcrash"
+PACKAGE = os.environ.get("ROADCRASH_PACKAGE", "com.akashshaw.roadcrash")   # a test copy can have another name
 SAVED = f"/sdcard/Android/data/{PACKAGE}/files/UnrealGame/RoadCrash/RoadCrash/Saved"
 COLUMNS = {"game": "GameThreadTime", "render": "RenderThreadTime", "rhi": "RHIThreadTime", "gpu": "GPUTime",
            "draws": "RHI/DrawCalls", "prims": "RHI/PrimitivesDrawn", "rss_mb": "AndroidMemory/Mem_RSS",
@@ -77,7 +77,7 @@ def launch(options):
     if options.map and not options.map.startswith("/"):
         sys.exit(f"Bad map path: {options.map}. In Git Bash, set MSYS_NO_PATHCONV=1, or use PowerShell.")
     arguments = ["../../../RoadCrash/RoadCrash.uproject", *([options.map] if options.map else []),
-                 "-csvGpuStats", "-csvCategories=RHI"]
+                 "-csvGpuStats", "-csvCategories=RHI,PSOPrecacheCompiling"]
     if options.profile:
         arguments.append(f"-DeviceProfile={options.profile}")
     if options.cvar:

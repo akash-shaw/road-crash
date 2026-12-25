@@ -21,7 +21,7 @@
 
 namespace
 {
-	constexpr float Inside = 992.f;      // between the edges of a 1080 wide screen
+	constexpr float ScreenWidth = 992.f;      // between the edges of a 1080 wide screen
 	/** A postcard of something that is still locked. */
 	const FLinearColor Unlit(0.20f, 0.23f, 0.33f, 1.f);
 	const FName JourneyCard(TEXT("Journey"));
@@ -115,7 +115,7 @@ UWidget* UPlayScreen::BuildEnvironment(const FScreenBuilder& B, int32 Index, int
 	Head.Environment = Index;
 
 	UOverlay* Card = B.Layers();
-	Head.Card = B.Photo(B.Style.Postcards.FindRef(Environment.Id), FVector2D(Inside, 290.0));
+	Head.Card = B.Photo(B.Style.Postcards.FindRef(Environment.Id), FVector2D(ScreenWidth, 290.0));
 	B.Add(Card, Head.Card);
 	B.Add(Card, B.Title(Environment.Name.ToUpper(), 50, B.Style.Paper, 9), HAlign_Left, VAlign_Bottom, FMargin(30.f, 0.f, 0.f, 16.f));
 	UHorizontalBox* Count = B.Row();
@@ -189,7 +189,7 @@ UWidget* UPlayScreen::BuildEndlessPage(const FScreenBuilder& B)
 	UVerticalBox* Page = B.Column();
 	UScrollBox* List = B.Tree.ConstructWidget<UScrollBox>();
 	List->SetScrollBarVisibility(ESlateVisibility::Collapsed);
-	List->AddChild(BuildRoad(B, ARoadCrashGameMode::JourneyPlace, JourneyCard, LOCTEXT("Journey", "JOURNEY"), FVector2D(Inside, 250.0)));
+	List->AddChild(BuildRoad(B, ARoadCrashGameMode::JourneyPlace, JourneyCard, LOCTEXT("Journey", "JOURNEY"), FVector2D(ScreenWidth, 250.0)));
 	const UCampaign* All = Campaign();
 	UHorizontalBox* Pair = nullptr;
 	for (int32 Index = 0; All && Index < All->Environments.Num(); ++Index)
@@ -197,7 +197,7 @@ UWidget* UPlayScreen::BuildEndlessPage(const FScreenBuilder& B)
 		const FCampaignEnvironment& Environment = All->Environments[Index];
 		if (Environment.Levels.IsEmpty()) { continue; }
 		const bool bAlone = !Pair && Index == All->Environments.Num() - 1;   // the last of an odd number takes the whole row
-		UWidget* Road = BuildRoad(B, Index, Environment.Id, Environment.Name.ToUpper(), FVector2D(bAlone ? Inside : 486.0, 226.0));
+		UWidget* Road = BuildRoad(B, Index, Environment.Id, Environment.Name.ToUpper(), FVector2D(bAlone ? ScreenWidth : 486.0, 226.0));
 		if (!Pair)
 		{
 			Pair = B.Row();
