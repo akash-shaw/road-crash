@@ -126,6 +126,26 @@ The final content was made after the last phone measurement. **Its speed, memory
 
 ## Measurements
 
+### Final content, before the release work
+
+The accepted build of commit `81c138b`, a Development APK, measured on 2026-12-25 on the Nothing Phone (2a) with Vulkan, on USB power, steering itself. Short recordings of 6 to 10 seconds unless noted. **The changes made since then have not been measured on a phone.**
+
+| Preset | Output | Case | FPS | 1% low | 95th percentile frame | GPU ms | Memory (PSS) |
+|---|---|---|---|---|---|---|---|
+| Low | 712×1600 | Normal play | 30.0 | 28–30 | 33.4–33.5 ms | | 695 MB |
+| Medium | 856×1920 | The night level of all seven environments | 59.7–59.9 | 51–55 | 16.7–17.2 ms | 7.5–8.5 | 741–780 MB |
+| Medium | 856×1920 | Full dust in four environments | 59.7–59.9 | 54–56 | | | |
+| Medium | 856×1920 | Journey through a tunnel | 59.6 | 39 | | | |
+| High | 1072×2400 | Short recordings | 59.7–60.0 | 53–58 | | 14.3–15.4 | 848 MB |
+| High | 1072×2400 | **Seven minutes, started on a warm phone** | **55.6–58.4** | 30–40 | 20.1–23.3 ms | 17.1–17.7 | 831–874 MB |
+
+- **High does not hold 60 FPS when the phone is hot.** The skin went from 43.4 to 46.6 °C, and Android reported severe heat throughout. A test copy of the game had been left open in the background, so repeat this from a cool phone.
+- **Memory misses its targets:** below 600 MB on Low and 700 MB on Medium.
+- **First start after installing:** 4.0 s to start, then 58.4 FPS in the menu and 59.6–59.9 in five levels. The old stutter of 39 FPS did not come back in this one attempt.
+- **A later start:** the first level had a 1% low of 37, without any shader work. So shaders do not cause those uneven seconds. The cause is not proven.
+- **The stutter every 61 s** was Unreal clearing unused objects: 34.6 ms on the game thread and one frame of 49 ms. See [how it is handled now](ARCHITECTURE.md#when-unused-objects-are-cleared).
+- **Shipping APK:** 135.2 million bytes, against 174.0 for Development. That one build could not save progress and is replaced by the next.
+
 ### Full campaign
 
 The APK of commit `df171e1`, measured on 2026-12-25 on the same phone, with Vulkan, steering itself at the speed of the last third of each level. The phone was on USB power, at 39 to 45 °C of skin temperature and heat status 1 to 3. Recordings of about 8 seconds.

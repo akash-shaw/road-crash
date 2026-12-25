@@ -14,6 +14,7 @@
 - **Overnight content, on the branch `feat/overnight-content`, not merged. The owner played it on the phone on 2026-12-25 and reported that everything works well.** The provisional prices, automatic toolbox, endless rewards and fixed weather of the levels stay. Five countryside levels with new scenery, five kinds of weather and light, stars, crowns, missions, garage, three power-ups, toolbox revival, endless mode with rewards, protected saving, and all screens in a design of their own. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md).
 - **Full campaign, on the branch `feat/full-campaign`, not merged. Not played by the owner yet.** All seven environments and 35 levels, a tunnel journey as the second endless mode, five machines with three skins each, and an economy for 35 levels. Balance and prices are provisional. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md); the checklist is [CAMPAIGN.md](CAMPAIGN.md).
 - **Final content, on the branch `feat/final-content-polish`, not merged. Not seen, heard or played by the owner yet, and never run on a phone.** New screens, workshop garage, painted skins, uneven road breaking, new dust and smoke, a route of its own for every level, a finale, five pieces of music, all new sounds, logo, app icon, splash screen and store pictures. The list is in [CONTENT_FREEZE.md](CONTENT_FREEZE.md). Rules and balance did not change.
+- **Release candidate, on the branch `perf/release-candidate`, in work.** Speed, reliability, tips for new players and release settings. No build of the current state exists yet. What is done and what comes next is in [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md).
 
 ## Checked on 2026-12-24
 
@@ -121,7 +122,7 @@
 | Asset validation: 646 assets, none invalid | Pass |
 | Automation tests: 44 found, 44 passed | Pass |
 | Pictures of all 35 levels, every screen, the tunnel, storm and lightning, hits, power-ups, breaking down, revival, finale | Pass by eye |
-| Independent creative review from pictures, with a look at the code | Twelve points. Eleven fixed and seen again, except the silence after muting, which is fixed but not checked in play. Of the last point, clouds and moon still stand in the same place in every level |
+| Independent creative review from pictures, with a look at the code | Twelve points. All fixed. The silence after muting was measured in play, and clouds and moon got their own place in every level, on the branch of the release candidate |
 | Loudness, seams and spectrum of all sounds, by script | Pass. Nobody has listened |
 | APK of commit `81c138b`: package name, API level, ARM64, permissions as before, no billing, debug signature, 16 KB alignment, new icon and splash screen inside, cooked without errors or warnings, 174.0 MB (165.9 MB in the units of the budget) | Pass |
 

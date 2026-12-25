@@ -22,7 +22,7 @@ Each kind of fact has one home. Other files link to it.
 | [THIRD_PARTY.md](THIRD_PARTY.md) | Outside assets and their licences |
 | [README](../README.md) | Tools to install and how to get the project |
 
-[CONTENT_FREEZE.md](CONTENT_FREEZE.md) lists all finished content and what is left for the next milestone. [CAMPAIGN.md](CAMPAIGN.md) is the working checklist of the branch `feat/full-campaign`. Both go away when their branch is merged.
+[CONTENT_FREEZE.md](CONTENT_FREEZE.md) lists all finished content and what is left for the next milestone. [CAMPAIGN.md](CAMPAIGN.md) is the working checklist of the branch `feat/full-campaign`. Both go away when their branch is merged. [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md) is the checklist of the branch `perf/release-candidate`: what is done, what comes next, and what publishing still needs.
 
 ## Project files
 
@@ -47,6 +47,7 @@ Each kind of fact has one home. Other files link to it.
 |---|---|
 | `Scripts/Set-BuildEnv.ps1` | Prepares one PowerShell window for Android and engine commands |
 | `Scripts/Test-MachineReady.ps1` | Says whether there is enough memory and disk space for a heavy task |
+| `Scripts/Package-Android.ps1` | Makes Development, Shipping and test APKs |
 | `Scripts/phone_benchmark.py` | Measures frame rate, frame times, memory and heat on a connected phone; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone) |
 | `Scripts/phone_heat_test.sh` | Runs on the phone by itself, also without a cable, and compares power, heat and frame times at 120 and 60 Hz; see [PERFORMANCE.md](PERFORMANCE.md#heat-and-battery) |
 | `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets) |
