@@ -109,26 +109,32 @@ The frame time goal applies to the game thread, the draw thread and the GPU sepa
 
 A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs a short note on what players gain from it. Going over a budget is allowed if the whole frame still meets its target and the reason is recorded here.
 
-### To measure next
-
-The final content was made after the last phone measurement. **Its speed, memory and heat on a phone are not known.** These parts cost more than before, so measure them first:
-
-| Part | Before | Now |
-|---|---|---|
-| Broken road, each of 32 pieces | 480 triangles | About 550 |
-| Finish arch | About 1,200 triangles | 2,516 |
-| Dust and smoke | Solid shapes and thin clouds | 52 and 22 translucent sprites with a texture; most overdraw is in low water |
-| Machines | One texture | One more texture sample for the pattern of the skin |
-| Bright tunnel exit | None | One translucent sheet |
-| Garage | Plain ground | A room of 8,826 triangles, only there |
-| Sound | 0.8 MB | About 45 MB in `Content/Audio` before cooking; three loops play at once |
-| Result of level 35 | Confetti | Fireworks for 9 seconds |
-
 ## Measurements
+
+### Release candidate
+
+Nothing Phone (2a), 2026-12-25, commit `551a15d`, Vulkan, on USB power. The phone was warm all evening: its skin has 40.5 °C with only the home screen on. Raw recordings are in `Saved/Benchmarks/rc2-*` on the development computer.
+
+| | Accepted build | Release candidate |
+|---|---|---|
+| Low. Before: normal play. Now: one level in each of five environments | 30.0 FPS, 1% low 28–30, 695 MB | 30.0 FPS, 1% low 29.4–29.8, 685 MB |
+| Medium, one long journey of 150 s with two tunnels | A frame of 49 ms every 61 s, 741–780 MB | 59.8 FPS, 1% low 48–51, **worst frame 28 ms**, 691–710 MB |
+| Medium, first five levels right after installing | 59.6–59.9 FPS | 59.8–60.0 FPS, 1% low 51–57; the same levels a second time 58.8–59.4 and 30–45 |
+| Medium, menu, garage, level list, collisions | Not measured | 59.9 FPS, 1% low 53–57 |
+| Medium, repair by a toolbox | Not measured | 59.9 FPS, 1% low 54, started at 41.7 °C |
+| Medium, finish and finale, phone at 43 °C | Not measured | 58.8–59.0 FPS, 1% low 33–38 |
+| **Shipping**, Medium, played by touch | None | 60 FPS, 4 of 1,807 frames later than 25 ms, **604–624 MB** |
+
+- **Memory:** Shipping meets the target of 700 MB on Medium. Development misses it by up to 10 MB, because its program is larger. The gain of about 50 MB comes from the smaller ambient light picture and from clearing in time.
+- **Shipping frame times** come from Android's display statistics, because Shipping has no recorder. The other rows are the game's own recordings, so 1% lows cannot be compared between them.
+- **Heat costs evenness, not the average.** The repair by a toolbox fell to 55.6 FPS and a 1% low of 18 when the phone had reached 44.8 °C. From a cooler start the same scene is even.
+- **A lower render scale does not cool the phone.** Two parts of 107 s from 42.0 °C in the same level: +0.9 °C at the normal 70%, +0.8 at 50%. So the game does not lower its quality when the phone is hot. Low does help: five levels in a row went from 41.8 to 41.4 °C.
+- **High at full output (1072×2400) on a warm phone:** 53.0–53.5 FPS. A render scale of 85% gives 55.1 and 75% gives 55.9, so most of the cost comes from the size of the output, not from the 3D picture. High therefore keeps its scale of 100%. This phone never gets that output by itself: a player who chooses High in the settings keeps 856×1920.
+- **Shaders cause no late frames.** None of the late frames in any recording had shader work in it.
 
 ### Final content, before the release work
 
-The accepted build of commit `81c138b`, a Development APK, measured on 2026-12-25 on the Nothing Phone (2a) with Vulkan, on USB power, steering itself. Short recordings of 6 to 10 seconds unless noted. **The changes made since then have not been measured on a phone.**
+The accepted build of commit `81c138b`, a Development APK, measured on 2026-12-25 on the Nothing Phone (2a) with Vulkan, on USB power, steering itself. Short recordings of 6 to 10 seconds unless noted. The next section has the build after it.
 
 | Preset | Output | Case | FPS | 1% low | 95th percentile frame | GPU ms | Memory (PSS) |
 |---|---|---|---|---|---|---|---|

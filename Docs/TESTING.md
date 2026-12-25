@@ -41,6 +41,9 @@ A **milestone** needs all automation tests, a smoke test, and a phone run on Low
 - **Android preview** shows appearance only. It says nothing about speed.
 - **Phone test:** the steps are in the `android-build` skill in `.claude/skills/`.
 - **Phone performance:** use `Scripts/phone_benchmark.py`; see [PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-phone).
+- **Interruptions on a phone:** in the middle of a run, press Home and come back after a few seconds and after 90, switch quickly eight times, let Android end the app (`adb shell am kill`), and start again. The run must be paused at the same metre, use no processor time in the background, and lose no saved progress. A call during a run is a test by hand.
+- **Shipping builds** have no console and no recorder. Play them by touch, and read frame times from `dumpsys SurfaceFlinger --timestats` and memory from `dumpsys meminfo`.
+- **Wide screens:** look at every card in a 720×960 window. Settings and the result of a level with three rewards are the longest.
 - **Offline start:** with the owner's agreement, turn on airplane mode, start the game, confirm that it draws and that the log has no errors, then turn airplane mode off again at once:
 
   ```powershell

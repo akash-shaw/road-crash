@@ -38,7 +38,7 @@ Nothing was changed. While making pictures, these points stood out:
 
 ## Next milestone
 
-1. Measure the [parts that cost more](PERFORMANCE.md#to-measure-next) on the phone, then the first minutes after installing, heat and battery.
+1. The phone measurements were made for the [release candidate](PERFORMANCE.md#release-candidate). Heat and battery without the cable are still open.
 2. Test a low-end phone and an Adreno phone.
 3. Long play tests by people, sound on real speakers included.
 4. Shipping build, signing, store page.

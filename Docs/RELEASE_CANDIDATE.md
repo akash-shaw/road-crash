@@ -14,12 +14,13 @@ Working checklist and results of the branch `perf/release-candidate`, started on
 - [x] Sound comes back after muting, measured from the game's own output
 - [x] Four simulated players go through the campaign
 - [x] Independent code and privacy review, nine findings
-- [ ] Development and Shipping test copies of the current commit
-- [ ] The same measurements with the new build, and memory before and after
-- [ ] Shipping: speed, memory, start, saving, no connection attempts in the log
-- [ ] Interruptions: Home and back, screen off, a long time in the background, a stopped app
+- [x] Development and Shipping test copies
+- [x] The same measurements with the new build, and memory before and after
+- [x] Shipping: speed, memory, start, saving, network
+- [x] Interruptions: Home and back, 90 s in the background, quick switches, a stopped app, a call in the menu
+- [ ] By hand: a call and the screen turned off in the middle of a run
 - [ ] Update over the accepted build keeps the saved game
-- [ ] Independent test of the final build
+- [x] Independent test in the editor, five faults, all fixed
 - [ ] Final Development and Shipping APKs
 - [ ] Owner: prices, heat and battery without the cable, listening, other phones
 
@@ -33,6 +34,9 @@ Working checklist and results of the branch `perf/release-candidate`, started on
 | A Shipping build could not be packaged | The same plugin, and two names that clashed when files are compiled together | First attempt |
 | The picture for the ambient light took 17 MB | Memory for detail that is never used | List of the largest resources on the phone |
 | Clouds, sun and moon stood in the same place in every level | Repetition | Creative review of the last milestone |
+| Settings and the longest result card were cut off on 3:4 screens | The lowest buttons were hard to read on tablets | Independent tester |
+| Tips went on for a while after they were switched off, and the one about damage came late | Confusing for new players | Independent tester |
+| A paused journey was called Endless | Wrong name | Independent tester |
 
 ## Prices: a proposal
 
