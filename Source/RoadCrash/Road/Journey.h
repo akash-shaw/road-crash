@@ -45,12 +45,6 @@ struct FJourney
 		const double Before = NearestChange(Distance) - Distance;
 		return IsOn() ? static_cast<float>(FMath::Clamp((Before + 0.35 * HalfTunnel) / (0.5 * HalfTunnel), 0.0, 1.0)) : 0.f;
 	}
-	/** From the change on, while the camera is still between the walls. Nothing can be hit there. */
-	bool IsDeepInTunnel(double Distance) const
-	{
-		const double After = Distance - NearestChange(Distance);
-		return IsOn() && After > -ChangeBefore && After < 0.0;
-	}
 	bool IsInTunnel(int64 Segment, double SegmentLength) const
 	{
 		const double Middle = (Segment + 0.5) * SegmentLength;

@@ -170,8 +170,8 @@ void URoadCrashSettings::SetVibration(bool bEnabled)
 
 void URoadCrashSettings::SetTips(bool bEnabled)
 {
+	if (bEnabled && !Save->bTips) { Save->SeenTips.Reset(); }
 	Save->bTips = bEnabled;
-	if (bEnabled) { Save->SeenTips.Reset(); }
 	Store();
 	OnChanged.Broadcast();
 }
@@ -187,7 +187,6 @@ void URoadCrashSettings::KeepTips()
 {
 	if (bTipsToStore)
 	{
-		bTipsToStore = false;
 		Store();
 	}
 }
@@ -252,4 +251,5 @@ void URoadCrashSettings::ChangeProgress(TFunctionRef<void(FPlayerProgress&)> Cha
 void URoadCrashSettings::Store() const
 {
 	SaveStore::Store(*Save, Slot);
+	bTipsToStore = false;
 }

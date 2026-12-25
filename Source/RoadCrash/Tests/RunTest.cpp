@@ -615,24 +615,14 @@ bool FSkyTest::RunTest(const FString&)
 	return true;
 }
 
-RUN_TEST(FTidyTest, "Road.UnusedThingsAreClearedInTunnels")
+RUN_TEST(FTidyTest, "Run.UnusedThingsAreClearedAtTheRightTime")
 bool FTidyTest::RunTest(const FString&)
 {
-	FJourney Journey;
-	TestFalse(TEXT("No tunnel without a journey"), Journey.IsDeepInTunnel(149500.0));
-	Journey.Stops = {0, 1, 2};
-	const double Step = Shipped().MaxSpeed / 30.0;   // the largest step of a slow phone
-	for (int32 Stage = 0; Stage < 4; ++Stage)
-	{
-		int32 Frames = 0;
-		for (double Distance = Stage * Journey.StageLength; Distance < (Stage + 1) * Journey.StageLength; Distance += Step)
-		{
-			if (!Journey.IsDeepInTunnel(Distance)) { continue; }
-			++Frames;
-			TestEqual(TEXT("Everything is dark then"), Journey.Inside(Distance), 1.f);
-		}
-		TestTrue(TEXT("There is time for it in every tunnel"), Frames >= 3);
-	}
+	using EStep = ARoadCrashGameMode::ECleaning;
+	TestTrue(TEXT("Not in the middle of a run"), ARoadCrashGameMode::CleaningStep(false, 61.f, false) == EStep::Wait);
+	TestTrue(TEXT("At once when an environment is gone"), ARoadCrashGameMode::CleaningStep(true, 0.f, false) == EStep::Start);
+	TestTrue(TEXT("What was begun is finished"), ARoadCrashGameMode::CleaningStep(false, 0.1f, true) == EStep::GoOn);
+	TestTrue(TEXT("Not never"), ARoadCrashGameMode::CleaningStep(false, ARoadCrashGameMode::LongestWithoutCleaning + 1.f, false) == EStep::Start);
 	return true;
 }
 

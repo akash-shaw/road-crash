@@ -77,6 +77,12 @@ public:
 	int32 GetEndlessPlace() const { return EndlessPlace; }
 	static constexpr int32 JourneyPlace = INDEX_NONE;
 	const UWeatherDefinition* GetWeather() const;
+	/** Something large is not used any more, such as an environment, so its memory should come back even during a run. */
+	void CleanSoon() { bCleanSoon = true; }
+	/** What to do about unused objects in this frame of a run. */
+	enum class ECleaning : uint8 { Wait, Start, GoOn };
+	static constexpr float LongestWithoutCleaning = 600.f;
+	static ECleaning CleaningStep(bool bWanted, float Since, bool bStillGivingBack);
 	/** The number of the level, or another for every endless run and stage. The sky is arranged after it. 0 in the menu. */
 	int32 GetSkyNumber() const;
 	const TArray<FName>& GetRoadside() const;
@@ -116,9 +122,9 @@ protected:
 	TArray<TObjectPtr<UMachineDefinition>> Machines;
 
 private:
-	/** Seconds of running since unused objects could last be cleared away, and the most that may be. */
+	/** Seconds of running since unused objects were last cleared away. */
 	float SinceCleaning = 0.f;
-	static constexpr float LongestWithoutCleaning = 600.f;
+	bool bCleanSoon = false;
 
 	void SetUpRun(ERunMode Mode);
 	void SendEvents();

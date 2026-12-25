@@ -100,7 +100,7 @@ The run itself knows nothing of this, so health, water, score, power-ups and dif
 
 ### When unused objects are cleared
 
-Unreal does this about once a minute, which took two or three frames on the phone. While a run is going, the game mode asks for a delay each frame, so it happens in a pause, at the end of a run, or deep in a tunnel of a journey, where nothing can be hit. After ten minutes it happens in any case.
+Unreal does this about once a minute, which took two or three frames on the phone. While a run is going, the game mode asks for a delay each frame, so it happens in a pause or after the run. The road view asks for it during a run when it has cleared away the scenery of an environment: at the start of a run somewhere else, and shortly after a tunnel, where there are no obstacles. After ten minutes without it, it happens in any case. Once begun it may finish, a little in each frame.
 
 ### How music follows the game
 

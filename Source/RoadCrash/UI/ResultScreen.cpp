@@ -215,6 +215,7 @@ void UResultScreen::FillNews()
 		Text = FTip::Find(FTip::Crowns)->Text;
 		bCrownTip = true;   // this screen is filled in again when the progress changes
 		Settings().TipShown(FTip::Crowns);
+		Settings().KeepTips();
 	}
 	NewsBox->SetVisibility(FScreenBuilder::ShownIf(!Title.IsEmpty() || !Text.IsEmpty()));
 	NewsCard->GetParent()->SetVisibility(FScreenBuilder::ShownIf(!Card.IsNone()));

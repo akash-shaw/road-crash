@@ -140,5 +140,5 @@ private:
 
 	FString Slot;
 	ESaveState SaveState = ESaveState::None;
-	bool bTipsToStore = false;
+	mutable bool bTipsToStore = false;   // Store is const
 };

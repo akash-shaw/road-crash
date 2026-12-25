@@ -139,6 +139,7 @@ void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options
 void ARoadCrashGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	FCoreUObjectDelegates::GetPostGarbageCollect().AddWeakLambda(this, [this] { SinceCleaning = 0.f; });
 
 	// These can arrive on another thread, and must not reach a game mode that is gone.
 	TWeakObjectPtr<ARoadCrashGameMode> WeakThis(this);
@@ -197,6 +198,12 @@ FRunSummary ARoadCrashGameMode::GetSummary() const
 	FRunSummary Summary = Run.GetSummary();
 	Summary.Machine = GetMachine() ? GetMachine()->Id : NAME_None;
 	return Summary;
+}
+
+ARoadCrashGameMode::ECleaning ARoadCrashGameMode::CleaningStep(bool bWanted, float Since, bool bStillGivingBack)
+{
+	if (bWanted || Since > LongestWithoutCleaning) { return ECleaning::Start; }
+	return bStillGivingBack ? ECleaning::GoOn : ECleaning::Wait;
 }
 
 int32 ARoadCrashGameMode::GetSkyNumber() const
@@ -447,11 +454,25 @@ void ARoadCrashGameMode::Tick(float DeltaSeconds)
 		ApplyTestOptions();
 		Run.Advance(DeltaSeconds);
 		Travel();
-		// Unreal looks for unused objects about once a minute, which takes two or three frames on a phone. That waits for a
-		// pause, the end of the run or a tunnel, but not for ever.
+		// Unreal looks for unused objects about once a minute, which takes two or three frames on a phone. During a run that
+		// happens only when the scenery of an environment has just been cleared away, or after a very long time.
 		SinceCleaning += DeltaSeconds;
-		if (SinceCleaning > LongestWithoutCleaning || Journey.IsDeepInTunnel(Run.GetDistance())) { SinceCleaning = 0.f; }
-		else if (GEngine) { GEngine->DelayGarbageCollection(); }
+		if (GEngine)
+		{
+			switch (CleaningStep(bCleanSoon, SinceCleaning, IsIncrementalPurgePending()))
+			{
+			case ECleaning::Start:
+				bCleanSoon = false;
+				SinceCleaning = 0.f;
+				GEngine->ForceGarbageCollection(false);
+				break;
+			case ECleaning::Wait:
+				GEngine->DelayGarbageCollection();
+				break;
+			default:
+				break;   // the engine goes on giving memory back, a little in each frame
+			}
+		}
 	}
 	SendEvents();
 	if (Run.GetState() != SentState)

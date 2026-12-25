@@ -301,6 +301,7 @@ void ARoadView::ClearSet(FScenerySet& Set, int32 AtMost)
 	Set.Ready = FMath::Min(Set.Ready, Set.Near.Num());   // what is gone must be made again if this set is wanted after all
 	if (Set.Near.IsEmpty())
 	{
+		if (Set.Environment && GameMode.IsValid()) { GameMode->CleanSoon(); }
 		Set = FScenerySet();
 	}
 }
