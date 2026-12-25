@@ -48,7 +48,7 @@ UWidget* UResultScreen::Build(const FScreenBuilder& B)
 		GoalStars.Add(B.Icon(TEXT("Star"), Size));
 		B.Add(Star, GoalStars.Last(), HAlign_Center, VAlign_Center);
 		B.Add(One, Star, Place == 1 ? 0.f : 44.f, HAlign_Center);
-		GoalTexts.Add(B.Text(FText::GetEmpty(), 29, B.Style.Paper));
+		GoalTexts.Add(B.Text(FText::GetEmpty(), 34, B.Style.Paper));
 		B.Add(One, GoalTexts.Last(), 0.f, HAlign_Center);
 		B.Add(Goals, One, 0.f, true);
 	}
@@ -147,7 +147,7 @@ void UResultScreen::Refresh()
 	const int32 Best = Level ? Settings().GetProgress().GetLevel(Level->Id).BestScore : Settings().GetBestEndlessScore(Game().GetJourney().IsOn());
 	BestText->SetText(Earned.bNewBest ? LOCTEXT("NewBest", "NEW BEST!") : FText::Format(LOCTEXT("Best", "BEST {0}"), Best));
 	BestText->SetColorAndOpacity(FSlateColor(Earned.bNewBest ? Style().Yellow : Style().Faded));
-	FactsText->SetText(FText::Format(LOCTEXT("ResultFacts", "{0} m    {1} stars    {2}"), Run.Metres, Run.Stars,
+	FactsText->SetText(FText::Format(LOCTEXT("ResultFacts", "{0} m    {1} {1}|plural(one=star,other=stars)    {2}"), Run.Metres, Run.Stars,
 		Run.Hits == 0 ? LOCTEXT("NoHits", "no hits") : FText::Format(LOCTEXT("Hits", "{0} {0}|plural(one=hit,other=hits)"), Run.Hits)));
 
 	FillRewards();

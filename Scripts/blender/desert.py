@@ -31,7 +31,7 @@ def on_road(k, rnd, style):
         drift(k, x, s * rnd.uniform(3.7, 4.3), rnd.uniform(1.0, 2.2), rnd.uniform(.25, .75), .025, mix(SAND[1], SAND[2], rnd.random() * .5), seed=i * 7 + count)
     if style != "A":
         for i in range(4):
-            drift(k, 5 + 6 * i, rnd.choice((-2.5, 0, 2.5)) + rnd.uniform(-.3, .3), rnd.uniform(.7, 1.2), rnd.uniform(.25, .45), .008, mix("#A58E82", SAND[1], .55), seed=i * 13 + count)
+            drift(k, 5 + 6 * i, rnd.choice((-1.25, 1.25)) + rnd.uniform(-.25, .25), rnd.uniform(1.0, 1.7), rnd.uniform(.05, .10), .008, mix("#A58E82", SAND[1], .30), seed=i * 13 + count)      # thin and pale, between the lanes
 
 
 ROAD = dict(asphalt="#A08A80", line="#FBEBCB", edge="#D9B98A", gravel=SAND[1], gravel_dry=SAND[0], stones=("#D09A66", "#F0CC98"), wear=2.4,

@@ -172,7 +172,7 @@ Weather and light may change looks, never rules, grip or how far the player can 
 
 ## Screens
 
-Menu, level list and endless, garage, display during a run (health, water, power-ups, stars, score, distance or progress, missions, pause), pause, result with rewards, settings (graphics preset, sound, vibration), credits, and a question before leaving.
+Menu, level list and endless, garage, display during a run (health, water, power-ups, stars, score, distance or progress, missions, pause), pause, result with rewards, settings (graphics preset, sound, music, vibration), credits, and a question before leaving.
 
 ## Vibration
 
@@ -186,7 +186,7 @@ Only for moments that matter, never during ordinary driving: one short pulse for
 
 Short, friendly, mechanical. A low diesel hum with soft hammering and crumbling stone under a run, and bright sounds for rewards. Stars in a line climb a scale. Warnings play once, not in a loop.
 
-**Music (built, not yet heard by the owner):** a cheerful work song on marimba, plucked strings, brass and drums. One theme in five arrangements: the menu, sunny lands, high lands, the city and dry lands. Every environment has its own quiet air, such as birds, waves or crickets, and rain, wind and thunder come with the weather. One volume setting covers everything.
+**Music (built, not yet heard by the owner):** a cheerful work song on marimba, plucked strings, brass and drums. One theme in five arrangements: the menu, sunny lands, high lands, the city and dry lands. Every environment has its own quiet air, such as birds, waves or crickets, and rain, wind and thunder come with the weather. Sound and music each have their own volume setting.
 
 ## Scope of what is built
 
@@ -208,5 +208,5 @@ Where they would connect:
 - Should each machine have its own best scores?
 - Does the owner agree with the [machines](#machines), the [levels](#the-35-levels-built-provisional) and the [provisional defaults](#provisional-defaults)?
 - Should Android's back action resume a paused run, or leave to the menu?
-- Does the owner like the music, and should it have a volume of its own?
+- Does the owner like the music?
 - Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.

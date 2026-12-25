@@ -58,7 +58,7 @@ def sections():
 
 ENDLESS = ["Street", "Fields", "Banyan", "Paddies", "Bazaar", "Grove", "Well", "Tank", "Tower", "Paddies"]
 WEATHERS = {
-    "VillageMorning": dict(name="Golden fields", sky_top=(.05, .28, .68), horizon=(.78, .56, .21), disc=(1.3, .98, .60), disc_size=.4, clouds=(1, .95, .86), sun=(1, .86, .62), sun_intensity=2.9, sun_direction=(-30, -60),
+    "VillageMorning": dict(name="Golden fields", sky_top=(.05, .28, .68), horizon=(.78, .56, .21), clouds=(1, .95, .86), sun=(1, .86, .62), sun_intensity=2.9, sun_direction=(-30, -60),
                            ambient=(.94, .95, 1), ambient_intensity=.58),
     "VillageNoon": dict(name="Bright noon", sky_top=(.02, .24, .70), horizon=(.31, .58, .72), clouds=(1, 1, 1), sun=(1, .95, .82), sun_intensity=3.1, sun_direction=(-52, -38), ambient=(.92, .97, 1), ambient_intensity=.62),
     "Monsoon": dict(name="Monsoon", sky_top=(.10, .18, .28), horizon=(.27, .44, .46), clouds=(.36, .43, .48), sun=(.82, .95, 1), sun_intensity=1.35, sun_direction=(-62, -45), ambient=(.78, .94, 1), ambient_intensity=.80, night=.25, lift=.08,

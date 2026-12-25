@@ -32,7 +32,7 @@ void FSoundLayer::Change(USoundBase* NewSound, float FadeSeconds, float StartTim
 
 void FSoundLayer::SetVolume(float NewVolume)
 {
-	if (FMath::IsNearlyEqual(NewVolume, Volume, 0.002f))
+	if (NewVolume == Volume)   // a tolerance would stop a slow fade before its end
 	{
 		return;
 	}

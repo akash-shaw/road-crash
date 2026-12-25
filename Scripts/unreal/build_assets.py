@@ -491,7 +491,7 @@ def sky():
     clear = g.node("LinearInterpolate", {"A": g.color("Horizon", SKY_HORIZON), "B": g.color("Top", SKY_TOP), "Alpha": height})
     # The sun or the moon above the road, with a glow around it
     # Measured with more weight on the height, because the wide view stretches things near the top of the screen.
-    away = g.node("Distance", {"A": g.node("Multiply", {"A": ray, "B": g.node("Constant3Vector", constant=unreal.LinearColor(1, 1, 1.2, 0))}), "B": g.node("Constant3Vector", constant=unreal.LinearColor(.972, -.150, .216, 0))})
+    away = g.node("Distance", {"A": g.node("Multiply", {"A": ray, "B": g.node("Constant3Vector", constant=unreal.LinearColor(1, 1, 1.2, 0))}), "B": g.node("Constant3Vector", constant=unreal.LinearColor(.972, .150, .216, 0))})
     size = g.scalar("DiscSize", 0)
     disc = g.node("SmoothStep", {"Min": g.node("Multiply", {"A": size}, const_b=.110), "Max": g.node("Multiply", {"A": size}, const_b=.098), "Value": away})
     halo = g.node("Multiply", {"A": g.node("Power", {"Base": g.node("Saturate", {"": g.node("OneMinus", {"": g.node("Divide", {"A": away}, const_b=.75)})})}, const_exponent=4)}, const_b=.32)
@@ -519,7 +519,11 @@ def rain():
     thin = g.node("Multiply", {"A": g.node("PreSkinnedPosition"), "B": g.node("Constant3Vector", constant=unreal.LinearColor(-.988, -.988, -.35, 0))})
     fall = g.node("Frac", {"": g.plus(g.node("Multiply", {"A": g.node("Time")}, const_b=1.7), g.node("PerInstanceRandom"))})
     down = g.node("Multiply", {"A": g.node("Constant3Vector", constant=unreal.LinearColor(-90, 0, -900, 0)), "B": g.node("Subtract", {"A": fall}, const_b=.5)})
-    g.out(g.plus(thin, down), "WORLD_POSITION_OFFSET")
+    # Shrinks to nothing near the camera, where it would be a white bar across the picture.
+    gap = g.node("Distance", {"A": g.plus(g.node("WorldPosition"), down), "B": g.node("CameraPositionWS")})
+    near = g.node("OneMinus", {"": g.node("Saturate", {"": g.node("Multiply", {"A": g.node("Subtract", {"A": gap}, const_b=350)}, const_b=.005)})})
+    shrink = g.times(g.node("Multiply", {"A": g.node("PreSkinnedPosition"), "B": g.node("Constant3Vector", constant=unreal.LinearColor(-.012, -.012, -.65, 0))}), near)
+    g.out(g.plus(g.plus(thin, down), shrink), "WORLD_POSITION_OFFSET")
     g.out(g.node("Constant3Vector", constant=unreal.LinearColor(.50, .60, .70, 1)), "EMISSIVE_COLOR")
     return g.finish()
 
@@ -622,11 +626,12 @@ def headlights():
     g.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     uv = g.node("TextureCoordinate")
     ahead = g.node("ComponentMask", {"": uv}, r=True, g=False, b=False, a=False)
-    side = g.node("Abs", {"": g.node("Subtract", {"A": g.node("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False)}, const_b=.5)})
-    reach = g.node("Add", {"A": g.node("Multiply", {"A": ahead}, const_b=.30)}, const_b=.14)        # the beam widens
-    across = g.node("SmoothStep", {"Min": reach, "Max": g.node("Multiply", {"A": reach}, const_b=.25), "Value": side})
+    middle = g.node("Abs", {"": g.node("Subtract", {"A": g.node("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False)}, const_b=.5)})
+    side = g.node("Abs", {"": g.node("Subtract", {"A": middle}, const_b=.10)})
+    reach = g.node("Add", {"A": g.node("Multiply", {"A": ahead}, const_b=.30)}, const_b=.05)        # two cones that widen and meet
+    across = g.node("SmoothStep", {"Min": reach, "Max": g.node("Multiply", {"A": reach}, const_b=.02), "Value": side})
     along = g.times(g.node("SmoothStep", {"Min": g.number(0), "Max": g.number(.10), "Value": ahead}), g.node("Power", {"Base": g.node("OneMinus", {"": ahead})}, const_exponent=1.4))
-    g.out(g.times(g.color("Color", (.62, .47, .24)), g.times(across, along)), "EMISSIVE_COLOR")
+    g.out(g.times(g.times(g.color("Color", (.62, .47, .24)), g.weather("Night")), g.times(across, along)), "EMISSIVE_COLOR")      # faint at dusk
     return g.finish()
 
 
@@ -675,7 +680,7 @@ def materials():
     parent = master()
     detail = {"SurfaceDetail": True}
     instance("MI_Prop", parent)
-    instance("MI_Tunnel", parent, switches={"AlwaysLit": True})
+    instance("MI_Tunnel", parent, {"Glow": .13}, {"AlwaysLit": True})      # the lining is never quite black
     instance("MI_Broken", parent, {"Lifted": .5}, {"Bend": True})
     instance("MI_Foliage", parent, {"Specular": .12}, {"Leaves": True})
     instance("MI_Blades", parent, switches={"Spin": True})

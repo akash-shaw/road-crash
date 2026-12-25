@@ -28,15 +28,15 @@ def on_road(k, rnd, style):
         x, y = 5 + 6.5 * i + rnd.uniform(-1, 1), rnd.choice((-2.5, 0, 2.5))
         n = 8
         pts = [(x + rnd.uniform(.9, 1.5) * math.cos(TAU * j / n), y + rnd.uniform(.55, .85) * math.sin(TAU * j / n)) for j in range(n)]
-        road.decal(k, pts, "#C4A681" if style == "B" else "#B08259", .005)
+        road.decal(k, pts, "#A9947F" if style == "B" else "#927E6D", .005)
     for i in range(9):
         s = 1 if i % 2 else -1
         drift(k, 2 + 3.1 * i + rnd.uniform(-.5, .5), s * rnd.uniform(4.15, 4.4), rnd.uniform(.5, 1.2), rnd.uniform(.12, .28), .05, mix(GREEN[0], GREEN[1], rnd.random()), seed=i * 5 + 1, n=6)
     for s in (1, -1):                   # tracks of cart wheels
-        road.ribbon(k, [(3, s * 3.1), (10, s * 3.25), (20, s * 3.0), (27, s * 3.1)], .16, "#A87850", .004)
+        road.ribbon(k, [(3, s * 3.1), (10, s * 3.25), (20, s * 3.0), (27, s * 3.1)], .16, "#937A66", .004)
 
 
-ROAD = dict(asphalt="#BC8C62", line="#F3E3C4", edge="#D9BE98", gravel=EARTH[1], gravel_dry=EARTH[0], stones=("#C9A67C", "#E3CBA4"), wear=2.0,
+ROAD = dict(asphalt="#9C8878", line="#F3E3C4", edge="#D9BE98", gravel=EARTH[1], gravel_dry=EARTH[0], stones=("#C9A67C", "#E3CBA4"), wear=2.0,
             bed=("#80523C", "#734734", "#623B2B", "#46291E", "#2C1B16", "#D6A878", "#8E6B50"), bite=("#5E2F1E", "#A05F3E"), slab=("#D3A678", "#A67850"), clods=("#96543A", "#C08A5E"), pebbles=("#DDBE96", "#B08C66"),
             rubble=dict(A=("#C99A6C", "#A87850", "#8A5C3C"), B=("#A86A46", "#C48A60", "#DDB483"), C=("#5E2F1E", "#8A4B30", "#B06C48"), D=("#E0C49C", "#C0986C", "#96684A")),
             gully=False, extra=on_road)

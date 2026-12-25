@@ -83,7 +83,7 @@ UWidget* UPlayScreen::BuildLevelsPage(const FScreenBuilder& B)
 	UVerticalBox* Detail = B.Column();
 	UHorizontalBox* Head = B.Row();
 	DetailTitle = B.Title(FText::GetEmpty(), 38, B.Style.Yellow);
-	DetailFacts = B.Text(FText::GetEmpty(), 30, B.Style.Faded);
+	DetailFacts = B.Text(FText::GetEmpty(), 33, B.Style.Faded);
 	B.Add(Head, DetailTitle, 0.f, true);
 	B.Add(Head, DetailFacts, 16.f);
 	B.Add(Detail, Head);
@@ -94,10 +94,10 @@ UWidget* UPlayScreen::BuildLevelsPage(const FScreenBuilder& B)
 	{
 		UHorizontalBox* One = B.Row();
 		GoalStars.Add(B.Icon(TEXT("Star"), 48.f));
-		GoalTexts.Add(B.Text(FText::GetEmpty(), 30, B.Style.Paper));
+		GoalTexts.Add(B.Text(FText::GetEmpty(), 34, B.Style.Paper));
 		B.Add(One, GoalStars.Last());
 		B.Add(One, GoalTexts.Last(), 10.f);
-		B.Add(Goals, One, Goal == 0 ? 0.f : 34.f);
+		B.Add(Goals, One, Goal == 0 ? 0.f : 22.f);
 	}
 	GoalRow = Goals;
 	B.Add(Detail, Goals, 12.f);
@@ -189,14 +189,15 @@ UWidget* UPlayScreen::BuildEndlessPage(const FScreenBuilder& B)
 	UVerticalBox* Page = B.Column();
 	UScrollBox* List = B.Tree.ConstructWidget<UScrollBox>();
 	List->SetScrollBarVisibility(ESlateVisibility::Collapsed);
-	List->AddChild(BuildRoad(B, ARoadCrashGameMode::JourneyPlace, JourneyCard, LOCTEXT("Journey", "JOURNEY"), FVector2D(Inside, 280.0)));
+	List->AddChild(BuildRoad(B, ARoadCrashGameMode::JourneyPlace, JourneyCard, LOCTEXT("Journey", "JOURNEY"), FVector2D(Inside, 250.0)));
 	const UCampaign* All = Campaign();
 	UHorizontalBox* Pair = nullptr;
 	for (int32 Index = 0; All && Index < All->Environments.Num(); ++Index)
 	{
 		const FCampaignEnvironment& Environment = All->Environments[Index];
 		if (Environment.Levels.IsEmpty()) { continue; }
-		UWidget* Road = BuildRoad(B, Index, Environment.Id, Environment.Name.ToUpper(), FVector2D(486.0, 226.0));
+		const bool bAlone = !Pair && Index == All->Environments.Num() - 1;   // the last of an odd number takes the whole row
+		UWidget* Road = BuildRoad(B, Index, Environment.Id, Environment.Name.ToUpper(), FVector2D(bAlone ? Inside : 486.0, 226.0));
 		if (!Pair)
 		{
 			Pair = B.Row();
@@ -211,14 +212,13 @@ UWidget* UPlayScreen::BuildEndlessPage(const FScreenBuilder& B)
 			Pair = nullptr;
 		}
 	}
-	if (Pair) { B.Add(Pair, B.Sized(nullptr, 0.f, 1.f), 20.f, true); }
 	B.Add(Page, List, 0.f, HAlign_Fill, true);
 
 	UVerticalBox* About = B.Column();
 	EndlessTitle = B.Title(FText::GetEmpty(), 38, B.Style.Yellow);
 	EndlessHint = B.Paragraph(FText::GetEmpty(), 32, B.Style.Paper, 880.f);
 	EndlessBest = B.Text(FText::GetEmpty(), 34, B.Style.Paper);
-	EndlessNext = B.Text(FText::GetEmpty(), 30, B.Style.Faded);
+	EndlessNext = B.Text(FText::GetEmpty(), 34, B.Style.Faded);
 	EndlessBar = B.Bar(B.Style.Yellow);
 	B.Add(About, EndlessTitle);
 	B.Add(About, EndlessHint, 0.f);

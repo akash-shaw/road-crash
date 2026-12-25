@@ -63,7 +63,7 @@ WEATHERS = {
                      ambient=(.86, .94, 1), ambient_intensity=.80, lift=.06, dust_brightness=.9, particles="Snow", particle_amount=1),
     "SnowDawn": dict(name="Pale dawn", sky_top=(.16, .26, .52), horizon=(.77, .46, .32), disc=(1.1, .72, .42), disc_size=.42, clouds=(1, .80, .76), sun=(1, .74, .56), sun_intensity=2.3, sun_direction=(-22, -118),
                      ambient=(.78, .84, 1), ambient_intensity=.62, night=.15, lift=.06, dust_brightness=.92),
-    "AlpenGlow": dict(name="Alpenglow", sky_top=(.10, .09, .36), horizon=(.70, .24, .27), disc=(1.3, .62, .42), disc_size=.5, clouds=(.95, .48, .55), sun=(1, .52, .42), sun_intensity=2.7, sun_direction=(-20, -128),
+    "AlpenGlow": dict(name="Alpenglow", sky_top=(.10, .09, .36), horizon=(.70, .24, .27), disc=(1.3, .70, .56), disc_size=.40, clouds=(.95, .48, .55), sun=(1, .52, .42), sun_intensity=2.7, sun_direction=(-20, -128),
                       ambient=(.70, .64, 1), ambient_intensity=.55, night=.45, lift=.12, dust_brightness=.82),
     "SnowNight": dict(name="Snowy night", sky_top=(.003, .012, .040), horizon=(.030, .085, .150), disc=(.80, .95, 1.1), disc_size=.34, stars=1, clouds=(.05, .085, .15), sun=(.46, .66, 1), sun_intensity=.52,
                       sun_direction=(-50, -140), ambient=(.36, .54, 1), ambient_intensity=.24, night=1, lift=.46, dust_brightness=.34, particles="Snow", particle_amount=.7),

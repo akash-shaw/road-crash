@@ -58,11 +58,11 @@ def sections():
 ENDLESS = ["Cacti", "Dunes", "Station", "Mesa", "Oasis", "Flats", "Pueblo", "Arch", "Ruins", "Cacti"]
 WEATHERS = {
     "DesertNoon": dict(name="High noon", sky_top=(.02, .24, .62), horizon=(.61, .61, .55), clouds=(1, 1, 1), sun=(1, .93, .76), sun_intensity=3.3, sun_direction=(-56, -45), ambient=(1, .95, .90), ambient_intensity=.60),
-    "DesertMorning": dict(name="Rose morning", sky_top=(.08, .24, .56), horizon=(.80, .41, .25), disc=(1.3, .90, .62), disc_size=.44, clouds=(1, .86, .78), sun=(1, .80, .58), sun_intensity=2.9, sun_direction=(-28, -65),
+    "DesertMorning": dict(name="Rose morning", sky_top=(.08, .24, .56), horizon=(.80, .41, .25), clouds=(1, .86, .78), sun=(1, .80, .58), sun_intensity=2.9, sun_direction=(-28, -65),
                           ambient=(.92, .88, 1), ambient_intensity=.54),
     "Sandstorm": dict(name="Sand in the wind", sky_top=(.52, .32, .16), horizon=(.69, .40, .16), clouds=(.86, .64, .44), sun=(1, .84, .60), sun_intensity=1.9, sun_direction=(-48, -50), ambient=(1, .86, .70), ambient_intensity=.72,
                       dust_brightness=.75, particles="Sand", particle_amount=1),
-    "DesertSunset": dict(name="Red mesas", sky_top=(.13, .07, .32), horizon=(.80, .22, .06), disc=(1.9, .62, .24), disc_size=.70, clouds=(1.0, .42, .34), sun=(1, .48, .22), sun_intensity=3.1, sun_direction=(-19, -140),
+    "DesertSunset": dict(name="Red mesas", sky_top=(.17, .045, .14), horizon=(.86, .17, .025), disc=(1.9, .62, .24), disc_size=.70, clouds=(1.0, .42, .34), sun=(1, .48, .22), sun_intensity=3.1, sun_direction=(-19, -140),
                          ambient=(.80, .62, 1), ambient_intensity=.50, night=.5, lift=.12, dust_brightness=.80),
     "DesertNight": dict(name="Caravan night", sky_top=(.003, .008, .045), horizon=(.055, .065, .17), disc=(.98, .98, 1.0), disc_size=.50, stars=1.4, clouds=(.06, .07, .14), sun=(.54, .68, 1), sun_intensity=.62, sun_direction=(-48, -140),
                         ambient=(.42, .52, 1), ambient_intensity=.24, night=1, lift=.42, dust_brightness=.36),

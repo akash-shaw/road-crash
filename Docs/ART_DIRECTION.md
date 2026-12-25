@@ -61,10 +61,11 @@ In the garage the machine stands on a turntable in a workshop: warm lamps, tools
 - An active power-up shows on the machine itself: badges that circle it for the Bumper, a purple magnet above it, blue arcs of water at its sides.
 - A finished level gets a banner arch with pennants, balloons and confetti. Only the last level gets fireworks.
 - Lightning lights the sky and the land for about half a second. It never turns the screen white.
+- Sand, snow and repairs on the asphalt are pale and thin, so that nobody takes them for an obstacle.
 
 ## Light
 
-Every environment has four or five looks, and one of them is night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain. Smoke and dust take the light of the scene, so they are dark at night. The storm is the one dark day.
+Every environment has four or five looks, and one of them is night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain. Smoke and dust take the light of the scene, so they are dark at night. The storm is the one dark day. The sun hangs on the side from which its shadows come, and only when it is low in front of the player.
 
 A tunnel is dark with a row of lamps, and its far end is a bright opening in which the next land appears.
 
@@ -75,9 +76,9 @@ Each must be recognised from one glance at a small screen. The outline on the ho
 | | Horizon | Edge of the road | Ground and soil | Light |
 |---|---|---|---|---|
 | Countryside | Soft hills | Grass and fences | Fresh green, orange earth | Sun, cloud, light rain, sunset, night |
-| Snow | Sharp white peaks | Banks of ploughed snow with tall orange poles | Blue-white, brown frozen earth. **Snow is never pure white, and stars, bottles and boards keep a dark edge** | Crisp, snowfall, pale dawn, alpenglow, moon |
+| Snow | One sharp white peak among lower ones | Banks of ploughed snow with tall orange poles | Blue-white, brown frozen earth. **Snow is never pure white, and stars, bottles and boards keep a dark edge** | Crisp, snowfall, pale dawn, alpenglow, moon |
 | Beachside | Sea and a headland | White and teal rail, sand on the asphalt | Warm sand, yellow soil | Breeze, tide, shower, coral sunset, moon |
-| Village | Flat fields, palms, chimneys | No kerb, tyre tracks, sunburnt asphalt | Red earth, warm greens | Gold, noon, monsoon, dusk, lamps |
+| Village | Flat fields, palms, chimneys | No kerb, tyre tracks, dusty grey-brown asphalt | Red earth, warm greens | Gold, noon, monsoon, dusk, lamps |
 | Modern City | Stepped towers in haze | Kerb, pavement, parked cars | Grey, dark soil with pipes | Rush hour, noon, wet, violet hour, lit windows |
 | Desert | Flat-topped mesas and needles | Sand drifts, thin posts | Yellow sand, deep red soil | Rose morning, noon, sandstorm, red sunset, stars |
 | Mountains | Huge near peaks | Guardrail and valley on the left, rock and walls on the right | Grey-violet granite, deep firs, dark soil | Clear air, golden larches, cloud, storm, last light |
@@ -97,7 +98,7 @@ Road works, not a dashboard: dark blue plates, yellow main buttons with a thick 
 
 ## Name and icon
 
-The wordmark is two rows of lettering like cut asphalt: ROAD stands firm in cream, CRASH is orange and cracked through its A. It keeps its dark outline and is never recoloured or stretched. The icon is the Badger from the front, breaking through a road, on warm rays. Store pictures are captures of the running game with a caption, and show nothing that is not in it.
+The wordmark is two rows of lettering like cut asphalt: ROAD stands firm in cream, CRASH is orange and cracked through its A. It keeps its dark outline and is never recoloured or stretched. The icon is the Badger from the front, breaking through a road, on warm rays. Store pictures are captures of the running game with a caption, and one line-up rendered from the machines' own models. They show nothing that is not in the game.
 
 ## Do not
 

@@ -119,7 +119,7 @@ UWidget* UGarageScreen::BuildSkin(const FScreenBuilder& B, int32 Number)
 	B.Add(Lines, Plate.Name);
 	UHorizontalBox* Under = B.Row();
 	Plate.Crown = B.Icon(TEXT("Crown"), 38.f);
-	Plate.State = B.Text(FText::GetEmpty(), 28, B.Style.Faded);
+	Plate.State = B.Text(FText::GetEmpty(), 32, B.Style.Faded);
 	B.Add(Under, Plate.Crown);
 	B.Add(Under, Plate.State, 4.f);
 	B.Add(Lines, Under, -4.f);

@@ -51,7 +51,7 @@ def on_road(k, rnd, style):
     if style != "A":            # packed snow between the wheel marks
         for i in range(5):
             x, y = 4 + 5 * i, rnd.choice((-2.5, 0, 2.5)) + rnd.uniform(-.2, .2)
-            drift(k, x, y, rnd.uniform(.8, 1.5), rnd.uniform(.05, .11), .008, mix(T_ASPHALT, BODY, .55), seed=i * 13 + count)
+            drift(k, x, y, rnd.uniform(.8, 1.5), rnd.uniform(.05, .11), .008, mix(T_ASPHALT, BODY, .32), seed=i * 13 + count)
 
 
 T_ASPHALT = "#747C8C"
@@ -464,7 +464,7 @@ def igloo():
 def hills():
     """High white mountains with blue shadows, in front of them slopes with dark woods."""
     k = Kit("SM_Snow_Hills")
-    peaks(k, 240, [(-90, 60, 22), (-58, 76, 21), (-27, 58, 19), (2, 84, 20), (31, 62, 19), (60, 78, 21), (92, 62, 22)], "#A9C6E4", "#8CB0D8", "#E6EFF8", "#B3CEEA", .42, seed=4)
+    peaks(k, 240, [(-90, 60, 22), (-58, 76, 21), (-27, 58, 17), (-11, 60, 10), (2, 100, 13), (16, 66, 10), (31, 62, 17), (60, 78, 21), (92, 62, 22)], "#A9C6E4", "#8CB0D8", "#E6EFF8", "#B3CEEA", .42, seed=4)
     peaks(k, 226, [(-74, 38, 17), (-43, 42, 18), (-14, 34, 15), (17, 44, 17), (46, 36, 16), (77, 42, 18)], "#B9D2EA", "#98B9DC", "#F0F5FA", "#C0D7EE", .38, seed=9)
     far, near = roll(24, 7, 1.0), roll(11, 3.4, 3.1)
     band(k, 206, 46, far, "#A9C6E2", "#D5E4F2")

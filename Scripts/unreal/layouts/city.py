@@ -60,12 +60,12 @@ def sections():
 
 ENDLESS = ["Shops", "Towers", "Crossing", "Park", "Avenue", "Works", "Cinema", "Towers", "Square", "Avenue"]
 WEATHERS = {
-    "CityMorning": dict(name="Rush hour", sky_top=(.06, .28, .62), horizon=(.74, .61, .43), disc=(1.2, 1.0, .74), disc_size=.36, clouds=(1, .97, .92), sun=(1, .88, .70), sun_intensity=2.8, sun_direction=(-36, -62),
+    "CityMorning": dict(name="Rush hour", sky_top=(.06, .28, .62), horizon=(.74, .61, .43), clouds=(1, .97, .92), sun=(1, .88, .70), sun_intensity=2.8, sun_direction=(-36, -62),
                         ambient=(.90, .95, 1), ambient_intensity=.62),
     "CityNoon": dict(name="Clear blocks", sky_top=(.02, .22, .66), horizon=(.26, .53, .74), clouds=(1, 1, 1), sun=(1, .96, .88), sun_intensity=2.9, sun_direction=(-54, -40), ambient=(.90, .96, 1), ambient_intensity=.68),
     "CityRain": dict(name="Wet streets", sky_top=(.10, .15, .24), horizon=(.28, .38, .50), clouds=(.38, .43, .52), sun=(.84, .92, 1), sun_intensity=1.25, sun_direction=(-60, -45), ambient=(.80, .90, 1), ambient_intensity=.82, night=.5, lift=.10,
                      dust_brightness=.7, rain=1),
-    "CityDusk": dict(name="Violet hour", sky_top=(.07, .06, .32), horizon=(.68, .22, .30), disc=(1.5, .66, .46), disc_size=.46, clouds=(.82, .42, .56), sun=(1, .56, .44), sun_intensity=2.3, sun_direction=(-22, -128),
+    "CityDusk": dict(name="Violet hour", sky_top=(.045, .035, .30), horizon=(.50, .15, .40), disc=(1.5, .70, .62), disc_size=.36, clouds=(.82, .42, .56), sun=(1, .56, .44), sun_intensity=2.3, sun_direction=(-22, -128),
                      ambient=(.72, .66, 1), ambient_intensity=.58, night=.8, lift=.18, dust_brightness=.80),
     "CityNight": dict(name="City lights", sky_top=(.006, .010, .040), horizon=(.10, .10, .22), disc=(.90, .98, 1.1), disc_size=.28, stars=.35, clouds=(.09, .10, .18), sun=(.54, .66, 1), sun_intensity=.50,
                       sun_direction=(-52, -140), ambient=(.46, .54, 1), ambient_intensity=.27, night=1, lift=.42, dust_brightness=.40),

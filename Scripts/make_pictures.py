@@ -513,6 +513,17 @@ def cards():
         Image.open(shot).convert("RGB").resize((1024, 384), Image.LANCZOS).save(ROOT / "SourceArt" / "UI" / f"T_Card_{shot.stem}.png")
 
 
+def line_up():
+    """All five machines, rendered from the models of the game."""
+    out = sunburst(1080, 1920, (540, 1180))
+    for name, high, x, y in (("Mammoth", 560, 290, 640), ("Rhino", 560, 800, 660), ("Camel", 600, 270, 1130), ("Jackrabbit", 560, 830, 1130), ("Badger", 660, 540, 1560)):
+        picture = machine(name, high, 6)
+        if picture.width > 600:
+            picture = picture.resize((600, round(picture.height * 600 / picture.width)), Image.LANCZOS)
+        out.alpha_composite(picture, (max(0, min(1080 - picture.width, x - picture.width // 2)), y - picture.height // 2))
+    return out
+
+
 CAPTIONS = {"1_Drill": "RIP UP\nTHE ROAD", "2_Places": "7 PLACES\n35 LEVELS", "3_Machines": "5 MACHINES\n15 PAINT JOBS", "4_Storm": "SUN, SNOW\nAND STORM", "5_Night": "NO ADS\nPLAYS OFFLINE"}
 
 
@@ -531,7 +542,7 @@ def store():
     key.resize((1024, 500), Image.LANCZOS).save(art / "Store_Feature_1024x500.png")
     letters = ImageFont.truetype(str(ROOT / "SourceArt" / "UI" / "Fonts" / "Bungee-Regular.ttf"), 112)
     for name, words in CAPTIONS.items():
-        shot = Image.open(shots / f"{name}.png").convert("RGBA")
+        shot = Image.open(shots / f"{name}.png").convert("RGBA") if name != "3_Machines" else line_up()
         text = Image.new("RGBA", shot.size)
         ImageDraw.Draw(text).multiline_text((shot.width / 2, 190), words, font=letters, fill=(255, 244, 222, 255), anchor="mm", align="center", spacing=8, stroke_width=14, stroke_fill=(24, 29, 42, 255))
         shot.alpha_composite(text)

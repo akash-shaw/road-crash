@@ -65,7 +65,7 @@ WEATHERS = {
     "BeachNoon": dict(name="Sea breeze", sky_top=(.015, .26, .74), horizon=(.19, .58, .77), clouds=(1, 1, 1), sun=(1, .95, .84), sun_intensity=3.1, sun_direction=(-46, -42), ambient=(.88, .97, 1), ambient_intensity=.62),
     "BeachMorning": dict(name="Morning tide", sky_top=(.04, .30, .74), horizon=(.80, .45, .14), disc=(1.2, .95, .66), disc_size=.4, clouds=(1, .92, .84), sun=(1, .84, .62), sun_intensity=2.7, sun_direction=(-28, -115),
                          ambient=(.86, .92, 1), ambient_intensity=.58, dust_brightness=.96),
-    "BeachSunset": dict(name="Coral sunset", sky_top=(.12, .10, .40), horizon=(.80, .22, .09), disc=(1.8, .74, .30), disc_size=.62, clouds=(1.0, .50, .42), sun=(1, .52, .28), sun_intensity=3.0, sun_direction=(-19, -150),
+    "BeachSunset": dict(name="Coral sunset", sky_top=(.07, .20, .42), horizon=(.92, .34, .10), disc=(1.8, .74, .30), disc_size=.62, clouds=(1.0, .50, .42), sun=(1, .52, .28), sun_intensity=3.0, sun_direction=(-19, -150),
                         ambient=(.78, .66, 1), ambient_intensity=.52, night=.45, lift=.12, dust_brightness=.84),
     "BeachShower": dict(name="Summer shower", sky_top=(.13, .28, .40), horizon=(.31, .57, .64), clouds=(.55, .64, .70), sun=(.86, .96, 1), sun_intensity=1.55, sun_direction=(-55, -50), ambient=(.80, .94, 1),
                         ambient_intensity=.78, lift=.06, dust_brightness=.8, rain=.8),

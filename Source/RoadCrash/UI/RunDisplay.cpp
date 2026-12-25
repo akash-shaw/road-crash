@@ -120,7 +120,7 @@ TSharedRef<SWidget> URunDisplay::RebuildWidget()
 	}
 	LevelRow = Way;
 	B.Add(Middle, Way, 0.f, HAlign_Center);
-	DistanceText = B.Title(FText::GetEmpty(), 27, Style.Paper, 5);
+	DistanceText = B.Title(FText::GetEmpty(), 34, Style.Paper, 4);
 	B.Add(Middle, DistanceText, 4.f, HAlign_Center);
 	B.Add(Layers, Middle, HAlign_Center, VAlign_Top, FMargin(0.f, 330.f, 0.f, 0.f));
 

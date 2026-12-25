@@ -342,7 +342,7 @@ UWidget* UCreditsScreen::Build(const FScreenBuilder& B)
 	for (const FString& File : Files)
 	{
 		FString Licence;
-		if (FFileHelper::LoadFileToString(Licence, *(Folder / File))) { AddPart(FText::FromString(FPaths::GetBaseFilename(File).ToUpper()), FText::FromString(Licence), 23); }
+		if (FFileHelper::LoadFileToString(Licence, *(Folder / File))) { AddPart(FText::Format(LOCTEXT("LicenceHead", "LICENCE OF {0}"), FText::FromString(FPaths::GetBaseFilename(File).Replace(TEXT("OFL-"), TEXT("")).ToUpper())), FText::FromString(Licence), 23); }
 	}
 	List->AddChild(B.Sized(nullptr, 0.f, 80.f));
 	return Root;
