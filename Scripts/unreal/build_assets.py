@@ -94,19 +94,19 @@ SIMPLER = {name: (.45, .18) if "_Obs_" in name else (.5, .25) if name.startswith
 MACHINES = {  # provisional numbers; see Docs/GAME_DESIGN.md. parts come from Scripts/blender/machines.py
     # skins: (id, name, material, price in crowns, two colours for its button)
     "Badger": dict(stats={}, price=0, motto="An honest all-rounder for every road.",
-                   skins=[("Sunflower", "Sunflower", "MI_Badger", 0, "#FFB81F", "#F2711C"), ("Polar", "Polar", "MI_Badger_Polar", 2, "#F4F0E6", "#2E7BE0"),
-                          ("NightShift", "Night Shift", "MI_Badger_NightShift", 2, "#3B4152", "#E9B13B")]),
+                   skins=[("Sunflower", "Sunflower", "MI_Badger", 0, "#FFB81F", "#F2711C"), ("Polar", "Polar", "MI_Badger_Polar", 3, "#F4F0E6", "#2E7BE0"),
+                          ("NightShift", "Night Shift", "MI_Badger_NightShift", 3, "#3B4152", "#E9B13B")]),
     "Jackrabbit": dict(stats=dict(health=.75, water_tank=.8, water_use=.9, lane_change_time=.8), price=5, motto="Jumps between lanes, but breaks easily.",
-                       skins=[("Mint", "Mint", "MI_Jackrabbit", 0, "#1FC7AE", "#FF6B5E"), ("Bubblegum", "Bubblegum", "MI_Jackrabbit_Bubblegum", 2, "#FF7EA8", "#7A4DE0"), ("Lemonade", "Lemonade", "MI_Jackrabbit_Lemonade", 2, "#FFE14A", "#3B4A8C")],
+                       skins=[("Mint", "Mint", "MI_Jackrabbit", 0, "#1FC7AE", "#FF6B5E"), ("Bubblegum", "Bubblegum", "MI_Jackrabbit_Bubblegum", 3, "#FF7EA8", "#7A4DE0"), ("Lemonade", "Lemonade", "MI_Jackrabbit_Lemonade", 3, "#FFE14A", "#3B4A8C")],
                        wheel_radius=48, drill_tip=(106, 34, 5), track_width=.8, strokes_per_second=7, stroke=14, liveliness=1.35),
-    "Mammoth": dict(stats=dict(health=1.5, water_tank=1.3, water_use=1.2, lane_change_time=1.25), price=8, motto="Takes a beating. Plan every turn early.",
-                    skins=[("Amethyst", "Amethyst", "MI_Mammoth", 0, "#5B4BC4", "#FFB02E"), ("Jungle", "Jungle", "MI_Mammoth_Jungle", 2, "#3F8F52", "#FFC933"), ("Glacier", "Glacier", "MI_Mammoth_Glacier", 2, "#DCEBF5", "#5FA9D6")],
+    "Mammoth": dict(stats=dict(health=1.5, water_tank=1.3, water_use=1.2, lane_change_time=1.25), price=10, motto="Takes a beating. Plan every turn early.",
+                    skins=[("Amethyst", "Amethyst", "MI_Mammoth", 0, "#5B4BC4", "#FFB02E"), ("Jungle", "Jungle", "MI_Mammoth_Jungle", 3, "#3F8F52", "#FFC933"), ("Glacier", "Glacier", "MI_Mammoth_Glacier", 3, "#DCEBF5", "#5FA9D6")],
                     drill_tip=(112, 55, 5), track_width=1.05, turns_per_second=1.6, strokes_per_second=6, stroke=0, liveliness=.55),
-    "Camel": dict(stats=dict(health=.8, water_tank=1.7, water_use=.95, lane_change_time=1.1), price=12, motto="Carries a lake. Hates being bumped.",
-                  skins=[("Dune", "Dune", "MI_Camel", 0, "#F0803C", "#FFE9C4"), ("Oasis", "Oasis", "MI_Camel_Oasis", 2, "#2FA672", "#F6F0D0"), ("Caravan", "Caravan", "MI_Camel_Caravan", 2, "#8A4FC9", "#FFC2D6")],
+    "Camel": dict(stats=dict(health=.8, water_tank=1.7, water_use=.95, lane_change_time=1.1), price=16, motto="Carries a lake. Hates being bumped.",
+                  skins=[("Dune", "Dune", "MI_Camel", 0, "#F0803C", "#FFE9C4"), ("Oasis", "Oasis", "MI_Camel_Oasis", 3, "#2FA672", "#F6F0D0"), ("Caravan", "Caravan", "MI_Camel_Caravan", 3, "#8A4FC9", "#FFC2D6")],
                   wheel_radius=38, drill_tip=(112, 48, 5), track_width=1, turns_per_second=2.4, strokes_per_second=7, stroke=0, liveliness=.8),
-    "Rhino": dict(stats=dict(health=1.25, water_tank=.65, water_use=1.1, lane_change_time=.9), price=16, motto="Tough and quick, but always thirsty.",
-                  skins=[("Cobalt", "Cobalt", "MI_Rhino", 0, "#2F6BE0", "#8DB8F5"), ("Volcano", "Volcano", "MI_Rhino_Volcano", 2, "#3A3438", "#FF6A2B"), ("Savanna", "Savanna", "MI_Rhino_Savanna", 2, "#F4E9DA", "#C98F6B")],
+    "Rhino": dict(stats=dict(health=1.25, water_tank=.65, water_use=1.1, lane_change_time=.9), price=24, motto="Tough and quick, but always thirsty.",
+                  skins=[("Cobalt", "Cobalt", "MI_Rhino", 0, "#2F6BE0", "#8DB8F5"), ("Volcano", "Volcano", "MI_Rhino_Volcano", 3, "#3A3438", "#FF6A2B"), ("Savanna", "Savanna", "MI_Rhino_Savanna", 3, "#F4E9DA", "#C98F6B")],
                   wheel_radius=45, drill_tip=(112, 45, 5), track_width=1, liveliness=.7),
 }
 SKY_HORIZON = (.36, .68, .95)   # equals the clear air colour of ARunFeedback, so the hills melt into the sky
