@@ -54,6 +54,9 @@ ROWS = {
     19: row(paint1=("#2EA8FF", .12, 0, .32), paint2=("#1478E0", .14, 0, .3), accent=("#A9E8FF", .1, 0, .45), light=("#FFFFFF", .3, 0, .25)),
     20: row(paint1=("#FFC21A", .2, .5, .3), paint2=("#E0820F", .24, .5, .2), accent=("#E43B7D", .1, 0, .5), light=("#7B4DFF", .1, 0, .5), extra=("#9B2F4E", .7, 0, .1)),
     21: row(paint1=("#EF4136", .32, 0, .12), paint2=("#C42B2B", .36, 0, .1), accent=("#35D07F", .3, 0, .45), light=("#FFFFFF", .35, 0, .25)),
+    22: row(paint1=("#2B8FF2", .2, 0, .22), paint2=("#FFFFFF", .3, 0, .22), accent=("#FFC22E", .25, 0, .3), light=("#E9FAFF", .15, 0, .5), water=("#37B4FF", .1, 0, .45), foam=("#BDEEFF", .15, 0, .5)),    # water jet
+    23: row(paint1=("#FF8A24", .34, 0, .22), paint2=("#F06A12", .36, 0, .18), accent=("#14BFAE", .3, 0, .3), light=("#FFF6E0", .35, 0, .3)),       # bumper
+    24: row(paint1=("#8A4DF0", .24, 0, .28), paint2=("#6A34CC", .28, 0, .22), accent=("#FFD23E", .2, 0, .55), light=("#F4F1FF", .2, .1, .4)),      # magnet
 }
 
 

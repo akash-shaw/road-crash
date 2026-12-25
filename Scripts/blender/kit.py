@@ -17,7 +17,7 @@ from mathutils.bvhtree import BVHTree
 # Palette, sRGB
 YELLOW, ORANGE, CHARCOAL = "#FFB81C", "#F2711C", "#2F3542"
 TEAL, CREAM = "#18B5A6", "#FFF4DC"
-ASPHALT, LINE = "#646C84", "#FFF8E8"
+ASPHALT, LINE = "#7B7F8A", "#F7F0DF"
 SOIL, SOIL_LIGHT = "#5A3B28", "#8A5C3B"
 GRASS_A, GRASS_B = "#7CC644", "#5FAE3A"
 TRUNK, ROCK = "#8B5A3C", "#A9B0BD"
@@ -103,11 +103,15 @@ class Kit:
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.float_color.new("base")
         self.glow = self.bm.faces.layers.int.new("glow")
+        self.lit = self.bm.faces.layers.int.new("lit")
+        self.soft = self.bm.loops.layers.float_vector.new("soft")
         self.base = Matrix.Identity(4)   # extra transform for every added part
 
     # ---- parts -----------------------------------------------------------
-    def add(self, bm, color, m=None, flat=False, glow=False, ao=True, outward=True):
-        """Append a temporary bmesh. color is hex/rgb or f(local_co, local_normal, face_index)."""
+    def add(self, bm, color, m=None, flat=False, glow=False, ao=True, outward=True, lit=False, soft=None):
+        """Append a temporary bmesh. color is hex/rgb or f(local_co, local_normal, face_index).
+        lit: the faces shine at night (vertex colour alpha 0). soft: (centre, weight 0..1, squash) bends the normals
+        to those of a ball round a point in the space of the mesh, so that several lobes shade as one soft shape."""
         if outward:
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.normal_update()
@@ -122,11 +126,16 @@ class Kit:
             nf = self.bm.faces.new([vs[j] for j in (reversed(idx) if flip else idx)])
             nf.smooth = not flat
             nf[self.glow] = 1 if glow else 0 if ao else 2
+            nf[self.lit] = 1 if lit else 0
             order = list(reversed(f.verts)) if flip else list(f.verts)
             key = f[tag] if tag else i
             for lp, v in zip(nf.loops, order):
                 c = fixed if fixed is not None else rgb(color(v.co, f.normal, key))
                 lp[self.col] = (*c, 1)
+                if soft:
+                    d = lp.vert.co - Vector(soft[0])
+                    d.z *= soft[2] if len(soft) > 2 else 1
+                    lp[self.soft] = d.normalized() * min(soft[1], .999)
         bm.free()
 
     def box(self, size, loc=(0, 0, 0), color=YELLOW, rot=(0, 0, 0), bevel=.03, seg=1, taper=(1, 1),
@@ -285,6 +294,11 @@ class Kit:
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < .004 and
                                        (f.normal_update() or f.normal.z < -.95)], context="FACES")
         bm.normal_update()
+        if not hasattr(self, "slot"):      # not for a PaletteKit: cut bent quads in two, or the search for hidden faces can start under the surface
+            bent = [f for f in bm.faces if len(f.verts) == 4 and
+                    abs((f.verts[3].co - f.verts[0].co).dot((f.verts[1].co - f.verts[0].co).cross(f.verts[2].co - f.verts[0].co).normalized())) > .004]
+            bmesh.ops.triangulate(bm, faces=bent)
+            bm.normal_update()
         if cull:
             bvh = BVHTree.FromBMesh(bm)
             kill = []
@@ -321,6 +335,9 @@ class Kit:
                 for g in fan:
                     s += g.normal * (g.calc_area() ** .75)
                 normals[lp] = s.normalized() if s.length > 1e-9 else f.normal.copy()
+                q = lp[self.soft]
+                if q.length > 1e-6:
+                    normals[lp] = (normals[lp] * (1 - q.length) + q).normalized()
         if normal_fn:
             for lp in normals:
                 q = normal_fn(lp.vert.co)
@@ -336,7 +353,7 @@ class Kit:
             for lp in f.loops:
                 base = Vector(lp[self.col][:3])
                 if f[self.glow] == 1:
-                    lp[self.col] = (*base, 1); continue
+                    lp[self.col] = (*base, 1 - f[self.lit]); continue
                 s = 1.0
                 if ao and not f[self.glow]:
                     p = lp.vert.co.lerp(c, min(.35, .03 / max(size, .01) + .04)) + f.normal * .004
@@ -347,14 +364,16 @@ class Kit:
                 nz = normals[lp].z
                 s *= 1 + top * nz if nz > 0 else 1 + top * 1.6 * nz
                 s *= 1 - grade * (1 - smoothstep(0, .75, (lp.vert.co.z - z0) / max(z1 - z0, 1e-6)))
-                lp[self.col] = (*self.shade(base, s, f), 1)
+                lp[self.col] = (*self.shade(base, s, f), 1 - f[self.lit])
 
         me = bpy.data.meshes.new(self.name)
         order = [normals[lp][:] for f in bm.faces for lp in f.loops]
         cols = [lp[self.col][:] for f in bm.faces for lp in f.loops]
         self.unwrap(bm, bm.loops.layers.uv.new("UVMap"))
         bm.loops.layers.float_color.remove(bm.loops.layers.float_color["base"])
-        bm.faces.layers.int.remove(bm.faces.layers.int["glow"])
+        bm.loops.layers.float_vector.remove(bm.loops.layers.float_vector["soft"])
+        for layer in ("glow", "lit"):
+            bm.faces.layers.int.remove(bm.faces.layers.int[layer])
         bm.to_mesh(me)
         bm.free()
         a = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")

@@ -9,117 +9,156 @@ LENGTH = 30.0
 
 
 # ---- road ----------------------------------------------------------------
-def road_segment():
-    k = Kit("SM_Road_Segment")
-    xs = sorted({round(2.5 * i, 4) for i in range(13)} | {round(1.5 * i, 4) for i in range(21)})
-    # (outer |y|, inner |y|, kind)
-    half = [(-4.5, -.06), (-4.46, .09), (-4.18, .10), (-4.1, 0), (-3.91, 0), (-3.79, 0), (-1.31, 0), (-1.19, 0)]
-    prof = half + [(-y, z) for y, z in reversed(half)]
-    n = len(prof) - 1
+def ribbon(k, path, width, color, z=.006, ends=.35):
+    """A thin painted line on the road, narrower at both ends. path: (x, y) points."""
+    p = [Vector((x, y, z)) for x, y in path]
+    n = len(p) - 1
+    bm = bmesh.new()
+    rows = []
+    for i, q in enumerate(p):
+        d = (p[min(i + 1, n)] - p[max(i - 1, 0)]).normalized()
+        w = width / 2 * (ends + (1 - ends) * math.sin(math.pi * i / n))
+        rows.append([bm.verts.new(q + Vector((-d.y, d.x, 0)) * s) for s in (-w, w)])
+    for a, b in zip(rows, rows[1:]):
+        bm.faces.new((a[0], b[0], b[1], a[1]))
+    k.add(bm, color, outward=False, ao=False)
+
+
+def decal(k, pts, color, z=.005):
+    """A flat painted shape, counter-clockwise from above."""
+    bm = bmesh.new()
+    f = bm.faces.new([bm.verts.new((x, y, z)) for x, y in pts])
+    f.normal_update()
+    if f.normal.z < 0:
+        f.normal_flip()
+    k.add(bm, color, outward=False, ao=False)
+
+
+def wander(rnd, x, y, turn, n, bend=.6, step=(.35, .7)):
+    a, path = math.radians(turn), [(x, y)]
+    for _ in range(n):
+        a += rnd.uniform(-bend, bend)
+        s = rnd.uniform(*step)
+        path.append((path[-1][0] + math.cos(a) * s, path[-1][1] + math.sin(a) * s))
+    return path
+
+
+GRAVEL, GRAVEL_DRY = "#B9AC95", "#A89E7C"
+
+
+def road_segment(name="SM_Road_Segment", style="A"):
+    """30 m of country road: asphalt with a crumbling edge, and a gravel shoulder that dips under the ground mesh.
+    Both ends are the same in every style."""
+    k = Kit(name)
+    rnd = random.Random({"A": 3, "B": 17, "C": 29}[style])
+    xs = [1.5 * i for i in range(21)]
+    wear = {"A": .10, "B": .16, "C": .30}[style]
+    ragged = {"A": .10, "B": .10, "C": .20}[style]
+
+    def inside(x):          # 0 at both ends, where the pieces meet
+        return smoothstep(0, 2.5, x) * smoothstep(0, 2.5, 30 - x)
 
     def tone(x, y):
-        w = 1 + .035 * math.sin(TAU * x / 30 + y) * math.cos(2 * TAU * x / 30 - .7 * y)
-        # lighter where the wheels of other cars roll, darker at the edges
-        lane = abs(((y + 3.75) % 2.5) - 1.25)
-        return w * (1 + .05 * smoothstep(.35, .62, lane) * (1 - smoothstep(.75, 1.0, lane))) * (1 - .12 * smoothstep(3.0, 4.1, abs(y)))
-
+        return 1 + .03 * math.sin(TAU * x / 30 + y) * math.cos(2 * TAU * x / 30 - .7 * y)
+    prof = [-4.05, -3.91, -3.79, -1.31, -1.19, 1.19, 1.31, 3.79, 3.91, 4.05]
     bm = bmesh.new()
     tag = bm.faces.layers.int.new("tag")
-    rows = [[bm.verts.new((x, y, z)) for y, z in prof] for x in xs]
+    rows = [[bm.verts.new((x, y, 0)) for y in prof] for x in xs]
     info = []
-    for i in range(len(xs) - 1):
-        for j in range(n):
-            s = min(j, n - 1 - j)
+    for i in range(20):
+        for j in range(9):
             f = bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]))
             f[tag] = len(info)
-            kind = "kerb" if s < 3 else "line" if s == 4 else "dash" if s == 6 and xs[i] % 3 < 1.49 else "road"
-            block = int(xs[i] // 2.5) % 2
-            info.append((kind, 1, block, s))
+            line = j in (1, 7) or (j in (3, 5) and i % 2 == 0)
+            info.append((line, rnd.random() ** 3 * wear * (2.2 if 1 < i < 18 else 0)))
 
-    def color(co, nn, i):
-        kind, p, block, s = info[i]
-        if kind == "kerb":
-            return mix("#E9E4D6" if block else "#CBD0DA", "#6A7080", .35 if s != 1 else 0)
-        if kind in ("line", "dash"):
-            return rgb(LINE) * (.97 + .03 * math.sin(co.x * 4))
-        return rgb(ASPHALT) * tone(co.x, co.y) * p
+    def paint(co, nn, i):
+        line, fade = info[i]
+        base = rgb(ASPHALT) * tone(co.x, co.y)
+        return mix(rgb(LINE) * .98, base, .06 + fade) if line else base
+    k.add(bm, paint, outward=False)
 
-    k.add(bm, color, outward=False)
-    rnd = random.Random(3)
-    for x, y, turn, n in ((3.2, -2.4, 8, 4), (8.6, .7, 80, 4), (14.1, -.5, 20, 6), (19.5, 3.2, 200, 4), (25.0, -2.6, 65, 5)):   # old cracks filled with tar
-        a, path = math.radians(turn), [Vector((x, y, .005))]
-        for i in range(n):
-            a += rnd.uniform(-.7, .7)
-            path.append(path[-1] + Vector((math.cos(a), math.sin(a), 0)) * rnd.uniform(.35, .7))
-        bm = bmesh.new()
+    for s in (1, -1):
+        edge = [4.25 + (rnd.uniform(-ragged, ragged * .7)) * inside(.75 * i) for i in range(41)]
+        bm = bmesh.new()        # the outermost asphalt breaks off in an uneven line
+        for i in range(20):
+            x = xs[i]
+            q = [(x, 4.05), (x, edge[2 * i]), (x + .75 + rnd.uniform(-.25, .25) * inside(x), edge[2 * i + 1]), (x + 1.5, edge[2 * i + 2]), (x + 1.5, 4.05)]
+            f = bm.faces.new([bm.verts.new((a, s * b, 0)) for a, b in q])
+            f.normal_update()
+            if f.normal.z < 0:
+                f.normal_flip()
+        k.add(bm, lambda co, nn, f: rgb(ASPHALT) * tone(co.x, co.y) if abs(co.y) < 4.06 else mix(ASPHALT, "#A6A6A8", .55), outward=False)
+        bm = bmesh.new()        # gravel
         rows = []
-        for i, p in enumerate(path):
-            d = (path[min(i + 1, n)] - path[max(i - 1, 0)]).normalized()
-            w = .035 * math.sin(math.pi * (i + .35) / (n + .7))
-            rows.append([bm.verts.new(p + Vector((-d.y, d.x, 0)) * q) for q in (-w, w)])
-        for p, q in zip(rows, rows[1:]):
-            bm.faces.new((p[0], q[0], q[1], p[1]))
-        k.add(bm, rgb(ASPHALT) * .74, outward=False, ao=False)
-    return k.finish(ground=False, cull=False, ao=.4, ao_dist=.3, top=0, grade=0, sharp=70)
+        for i, x in enumerate(xs):
+            w = inside(x)
+            rows.append([bm.verts.new((x, s * y, z)) for y, z in ((3.98, -.014), (4.60 + rnd.uniform(-.08, .08) * w, -.012), (4.98 + rnd.uniform(-.16, .14) * w, -.03), (5.25, -.30))])
+        for a, b in zip(rows, rows[1:]):
+            for j in range(3):
+                q = (a[j], b[j], b[j + 1], a[j + 1])
+                bm.faces.new(q if s > 0 else q[::-1])
+        k.add(bm, lambda co, nn, f: mix(GRAVEL, GRAVEL_DRY, smoothstep(4.5, 5.0, abs(co.y))) * (1 + .07 * math.sin(co.x * TAU * 5 / 30 + s) + (-.06 if abs(co.y) < 4.1 else 0)), outward=False)
+        for i in range(8):      # loose stones
+            x, y, r = 2.5 + 25 * (i + rnd.random()) / 8, s * rnd.uniform(4.32, 4.92), rnd.uniform(.04, .085)
+            a0 = rnd.uniform(0, 6)
+            bm = bmesh.new()
+            ring = [bm.verts.new((x + r * math.cos(a0 + TAU * j / 4), y + r * math.sin(a0 + TAU * j / 4), -.02)) for j in range(4)]
+            top = bm.verts.new((x + r * .2, y, r * .75))
+            for j in range(4):
+                bm.faces.new((ring[j], ring[(j + 1) % 4], top))
+            k.add(bm, mix("#A79C8B", "#D2C8B8", rnd.random()), outward=False, flat=True)
+
+    tar = rgb(ASPHALT) * .80
+    if style == "A":
+        for x, y, turn, n in ((4.2, -2.6, 12, 5), (13.6, .4, 70, 4), (22.0, 3.1, 195, 5)):
+            ribbon(k, wander(rnd, x, y, turn, n), .06, tar)
+        for x, y, turn in ((9.0, 4.2, -120), (18.4, -4.2, 70), (26.0, 4.2, -100)):
+            ribbon(k, wander(rnd, x, y, turn, 3, .5, (.25, .5)), .05, tar, ends=.25)
+    if style == "B":
+        def patch(x, y, w, h, t):
+            j = lambda: rnd.uniform(-.07, .07)
+            pts = [(x + j(), y + j()), (x + w / 2, y + j() * .5), (x + w + j(), y + j()), (x + w + j(), y + h + j()), (x + w * .45, y + h + j() * .5), (x + j(), y + h + j())]
+            mid = Vector((x + w / 2, y + h / 2))
+            decal(k, [tuple(mid + (Vector(p) - mid) * (1 + .10 / (Vector(p) - mid).length)) for p in pts], tar, .004)
+            decal(k, pts, rgb(ASPHALT) * t, .008)
+        patch(5.4, -3.55, 3.3, 1.9, .93)
+        patch(16.2, 1.55, 2.2, 1.6, 1.07)
+        patch(20.6, -1.0, 4.2, 1.9, .94)
+        patch(11.0, 2.6, 1.3, 1.0, .92)
+        for x in (3.0, 11.9, 25.6):
+            ribbon(k, [(x + rnd.uniform(-.06, .06), y) for y in (-4.15, -2.6, -1.0, .6, 2.3, 4.15)], .075, tar, .010, ends=.8)
+        ribbon(k, wander(rnd, 25.6, 1.5, 170, 4), .05, tar)
+    if style == "C":
+        for s, x in ((1, 5.0), (-1, 10.2), (1, 16.5), (-1, 22.4)):     # the edge has cracked into pieces
+            main = [(x + 1.0 * i, s * (4.05 - .5 * math.sin(math.pi * i / 4) + rnd.uniform(-.06, .06))) for i in range(5)]
+            ribbon(k, main, .055, tar, ends=.6)
+            for i in (1, 2, 3):
+                ribbon(k, [main[i], (main[i][0] + rnd.uniform(-.2, .2), s * 4.22)], .045, tar, ends=1)
+            decal(k, [(x + .5, s * 4.4), (x + .8, s * rnd.uniform(3.98, 4.08)), (x + 1.4, s * rnd.uniform(3.99, 4.06)), (x + 1.9, s * 4.12), (x + 2.3, s * 4.4)], rgb(GRAVEL) * .93, .005)
+        for x, y, turn, n in ((7.0, -.6, 35, 5), (13.5, 2.9, 200, 4), (19.6, .3, 100, 4), (26.2, -2.9, 25, 3)):
+            path = wander(rnd, x, y, turn, n)
+            ribbon(k, path, .065, tar)
+            ribbon(k, wander(rnd, *path[2], turn + 65, 2), .045, tar, ends=.3)
+        # a gully beside the asphalt
+        x, y = 14.3, -4.42
+        decal(k, [(x - .52, y - .34), (x + .52, y - .34), (x + .52, y + .32), (x - .52, y + .32)], "#9B9FA9", .008)
+        decal(k, [(x - .42, y - .24), (x + .42, y - .24), (x + .42, y + .22), (x - .42, y + .22)], "#333944", .014)
+        for i in range(5):
+            decal(k, [(x - .34 + .17 * i - .035, y - .24), (x - .34 + .17 * i + .035, y - .24), (x - .34 + .17 * i + .035, y + .22), (x - .34 + .17 * i - .035, y + .22)], "#7D8594", .020)
+    return k.finish(ground=False, cull=False, ao=0, top=0, grade=0, sharp=70)
 
 
 def ground_height(x, y):
+    """Height of the countryside in metres. The Unreal build script reads this function as text, so it may use only math,
+    TAU and smoothstep. A shallow ditch follows the shoulder at 5.9 m; the land rolls behind it. Repeats every 30 m."""
     a = abs(y)
     side = 0 if y > 0 else 1.9
-    s = smoothstep(7, 48, a)
+    s = smoothstep(8, 48, a)
     w = .50 + .32 * math.sin(TAU * x / 30 + side + a * .11) + .18 * math.sin(2 * TAU * x / 30 - a * .17 + side * 2)
-    bump = .06 * smoothstep(4.6, 6, a) * (1 + math.sin(TAU * x / 30 * 2 + a + side))
-    return -.05 + 2.45 * s * w + bump
-
-
-def ground_segment():
-    k = Kit("SM_Ground_Segment")
-    ys = [4.4, 5.0, 6.2, 8, 10.5, 13.5, 17.5, 22.5, 28.5, 36, 47, 60]
-    for sgn in (1, -1):
-        bm = bmesh.new()
-        rows = [[bm.verts.new((x, sgn * y, ground_height(x, sgn * y))) for y in ys] for x in [2.5 * i for i in range(13)]]
-        for a, b in zip(rows, rows[1:]):
-            for j in range(len(ys) - 1):
-                q = (a[j], b[j], b[j + 1], a[j + 1])
-                bm.faces.new(q if sgn > 0 else q[::-1])
-
-        def color(co, nn, i):
-            a = abs(co.y)
-            t = .5 + .5 * math.sin(TAU * co.x / 30 * 2 + a * .55 + sgn) * math.cos(TAU * co.x / 30 - a * .33 + sgn * 2)
-            c = mix(GRASS_B, GRASS_A, smoothstep(.25, .75, t))
-            c = c.lerp(rgb("#A5D65A"), .35 * smoothstep(1.0, 2.4, co.z))
-            return c.lerp(rgb("#B9A667"), .75 * (1 - smoothstep(4.4, 5.2, a)))   # dry verge at the kerb
-        k.add(bm, color, outward=False)
-
-        rnd = random.Random(7 + sgn)
-        for t in range(13):                       # grass tufts and a few flowers
-            y = sgn * (5.1 + 9 * rnd.random() ** 1.6)
-            x = 1.2 + 27.6 * (t + rnd.random() * .8) / 13
-            z = ground_height(x, y) - .02
-            flower = t % 4 == 1
-            for b in range(3):
-                a = rnd.uniform(0, TAU)
-                h = rnd.uniform(.28, .5)
-                dx, dy = math.cos(a) * .12, math.sin(a) * .12
-                bm = bmesh.new()
-                base = [bm.verts.new((x + dx * .6 + .075 * math.cos(a + TAU * i / 3), y + dy * .6 + .075 * math.sin(a + TAU * i / 3), z))
-                        for i in range(3)]
-                tip = bm.verts.new((x + dx * 2.2, y + dy * 2.2, z + h))
-                for i in range(3):
-                    bm.faces.new((base[i], base[(i + 1) % 3], tip))
-                c0 = "#4C9A34"
-                c1 = ["#FFFFFF", "#FFD84A", "#FF8FB0"][t // 4 % 3] if flower else "#9ADB55"
-                k.add(bm, lambda co, nn, i, zz=z, c0=c0, c1=c1: c1 if co.z > zz + .1 else c0, outward=False)
-
-    def normal(co):
-        z = ground_height(co.x, co.y)
-        if co.z > z + .03 or co.z < z - .015:
-            return Vector((0, 0, 1)) + Vector((0, 0, .4))
-        e = .05
-        return ((ground_height(co.x - e, co.y) - ground_height(co.x + e, co.y)) / (2 * e),
-                (ground_height(co.x, co.y - e) - ground_height(co.x, co.y + e)) / (2 * e), 1)
-
-    return k.finish(ground=False, cull=False, ao=0, top=0, grade=0, normal_fn=normal)
+    bump = .06 * smoothstep(6.6, 8, a) * (1 + math.sin(TAU * x / 30 * 2 + a + side))
+    ditch = .20 * smoothstep(4.9, 5.9, a) * (1 - smoothstep(6.0, 7.4, a))
+    return -.05 + 2.45 * s * w + bump - ditch
 
 
 def plate(k, pts, z_in, z_out, thick, tone, inner):
@@ -139,78 +178,116 @@ def plate(k, pts, z_in, z_out, thick, tone, inner):
     k.add(bm, lambda co, nn, f: rgb(ASPHALT) * tone if nn.z > .6 else mix("#C9CEDA", "#9BA2B4", .5 * (tone > 1)), outward=False, flat=True)
 
 
-BED = [(.0, "#8A5836"), (.20, "#7A4A2C"), (.36, "#94613C"), (.50, "#5E3822"), (.585, "#2A1814"), (.63, "#3A2A26"), (.66, "#A08D7C"), (.74, "#8B7C72"), (.80, "#5C524E")]
+# Colours across the trench: trodden earth, a wall in shadow, the light layer of gravel, and the underside of the asphalt.
+BED = [(.0, "#8C5B3A"), (.22, "#7C4D30"), (.42, "#6B4029"), (.555, "#452A1E"), (.625, "#2E1E19"), (.70, "#9C8973"), (.82, "#5E5551")]
+
+
+def lump(k, at, r, h, color, rnd, n=5):
+    """A clod or stone with a broad foot, light above and dark below."""
+    a0 = rnd.uniform(0, TAU)
+    ring = [(a0 + (i + rnd.uniform(-.22, .22)) / n * TAU, rnd.uniform(.78, 1.15)) for i in range(n)]
+    lean = Vector((rnd.uniform(-.25, .25), rnd.uniform(-.25, .25))) * r
+    bm = bmesh.new()
+    low = [bm.verts.new((at[0] + r * q * math.cos(a), at[1] + r * q * math.sin(a), .012)) for a, q in ring]
+    top = [bm.verts.new((at[0] + lean.x + r * .62 * q * math.cos(a), at[1] + lean.y + r * .62 * q * math.sin(a), h * rnd.uniform(.8, 1.15))) for a, q in ring]
+    for i in range(n):
+        bm.faces.new((low[i], low[(i + 1) % n], top[(i + 1) % n], top[i]))
+    bm.faces.new(top)
+    c = rgb(color)
+    k.add(bm, lambda co, nn, f: c * (1.10 if nn.z > .75 else .55 if co.z < .02 else .92), flat=True, outward=False, ao=False)
 
 
 def road_damage(letter, seed):
-    """1 m of broken road, 1.3 m with the overlap: a bed of earth, a wall in shadow, a light layer of gravel, and slabs of
-    asphalt that the drills have lifted. Cracks run out into the road. The overlapping ends look the same on every piece."""
+    """1 m of broken road, 1.3 m with the overlap: uneven earth with the bites of the drill across it, a broken edge in
+    layers, and slabs of asphalt of different sizes. The overlapping ends are the same on every piece, also turned round."""
     k = Kit("SM_Road_Damage_" + letter)
     rnd = random.Random(seed)
-    xs = [-.65, -.38, -.13, .13, .38, .65]
+    xs = [-.65, -.35, -.21, -.07, .07, .21, .35, .65]
     half = [y for y, _ in BED]
     ys = [-y for y in reversed(half)] + half[1:]
+    m = len(half) - 1
     bm = bmesh.new()
-    rows = []
+    tag = bm.verts.layers.int.new("i")
+    rows, shades = [], []
+    patch = [(rnd.uniform(-.22, .22), rnd.uniform(-.4, .4), rnd.uniform(.16, .28), t) for t in (.30, -.26, .22)]
     for i, x in enumerate(xs):
-        middle = 1 < i < 4      # only where the next piece does not overlap
-        t = i / 5
-        rows.append([bm.verts.new((x, y + (rnd.uniform(-.035, .035) if middle and .3 < abs(y) < .7 else 0), .026 - .007 * t)) for y in ys])
+        middle = 1 < i < 6      # only where the next piece does not overlap
+        row = []
+        for j, y in enumerate(ys):
+            q = abs(j - m)
+            dy = 0
+            if middle and q:
+                dy = rnd.uniform(-.055, .055) if q in (3, 4) else rnd.uniform(-.05, .05) if q == 5 else rnd.uniform(-.04, .04) if q < 3 else 0
+            v = bm.verts.new((x + (rnd.uniform(-.03, .03) if middle and q < 5 else 0), y + dy, .026 - .006 * i / 7 + (rnd.uniform(-.004, .004) if middle else 0)))
+            c = rgb(BED[q][1])
+            if middle and q < 4:
+                c = c * (1 + rnd.uniform(-.10, .10) + sum(t * max(0, 1 - math.hypot(x - px, y - py) / r) for px, py, r, t in patch))
+            elif middle:
+                c = c * (1 + rnd.uniform(-.14, .10))
+            v[tag] = len(shades)
+            shades.append(c)
+            row.append(v)
+        rows.append(row)
     for a, b in zip(rows, rows[1:]):
         for j in range(len(ys) - 1):
             bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
-    shades = {}
+    look = {tuple(round(q, 5) for q in v.co): shades[v[tag]] for v in bm.verts}
+    k.add(bm, lambda co, nn, f: look[tuple(round(q, 5) for q in co)], outward=False, ao=False)
 
-    def bed(co, nn, f):
-        key = (round(co.x, 3), round(co.y, 3))
-        if key not in shades:
-            a = abs(co.y)
-            for (y0, c0), (y1, c1) in zip(BED, BED[1:]):
-                if a <= y1 + 1e-4 or y1 == BED[-1][0]:
-                    c = mix(c0, c1, (a - y0) / (y1 - y0))
-                    break
-            shades[key] = c * (1 + (rnd.uniform(-.16, .16) if abs(co.x) < .3 else 0))
-        return shades[key]
-    k.add(bm, bed, outward=False, ao=False)
+    side = rnd.choice((1, -1))
+    for i in range(4):          # bites of the drill: short dark gouges, each with a lip of pushed-up earth
+        side = -side
+        x0, y0 = -.42 + .27 * i + rnd.uniform(-.07, .07), side * rnd.uniform(.05, .30)
+        wide, bow, yaw = rnd.uniform(.07, .19), rnd.uniform(.0, .045), rnd.uniform(-.45, .45)
+        deep = rnd.uniform(.03, .055)
+        bm = bmesh.new()
+        strip = []
+        for t, fat in ((-1, deep * .35), (-.4, deep), (.35, deep * .9), (1, deep * .3)):
+            x, y = x0 - bow * t * t + yaw * wide * t, y0 + wide * t
+            strip.append([bm.verts.new((x + d * fat, y, z)) for d, z in ((-.7, .036), (.6, .036), (1.25, .046))])
+        for a, b in zip(strip, strip[1:]):
+            for j in range(2):
+                bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+        k.add(bm, lambda co, nn, f: "#5A3827" if co.z < .04 else "#94643F", outward=False, ao=False)
 
     for s in (1, -1):
-        # a row of slabs beside the trench, with gaps between them that read as cracks
-        cuts = [-.5, -.5 + rnd.uniform(.27, .40), .5 - rnd.uniform(.27, .40), .5]
-        for a, b in zip(cuts, cuts[1:]):
-            g = .014
-            deep = rnd.uniform(.70, .755)
-            out = rnd.uniform(.94, 1.10)
-            mid = (a + b) / 2
-            pts = [(a + g + rnd.uniform(0, .03), s * (deep + rnd.uniform(0, .05))), (mid + rnd.uniform(-.05, .05), s * (deep - rnd.uniform(.02, .06))),
-                   (b - g - rnd.uniform(0, .03), s * (deep + rnd.uniform(0, .05))),
-                   (b - g + rnd.uniform(-.03, .02), s * (out + rnd.uniform(-.05, .02))), (a + g + rnd.uniform(-.02, .03), s * (out + rnd.uniform(-.05, .02)))]
-            plate(k, pts, rnd.uniform(.075, .150), .012, .055, rnd.uniform(.92, 1.12), (1, 1, 1, 0, 0))
-        # a thin dark skirt under the slabs, for the cracks between them
-        bm = bmesh.new()
-        q = [(-.5, .74), (.5, .74), (.5, .93), (.2, .90), (-.1, .94), (-.5, .93)]
-        bm.faces.new([bm.verts.new((x, s * y, .007)) for x, y in (q if s > 0 else q[::-1])])
-        k.add(bm, "#1E212B", outward=False, ao=False)
+        # slabs beside the trench: one large, the others smaller, with gaps that read as cracks
+        big = rnd.uniform(.38, .50)
+        small = rnd.uniform(.14, .20)
+        cuts = [big, small, 1 - big - small]
+        push = [0, rnd.uniform(.05, .11), 0, rnd.uniform(-.02, .05)]          # some have slid away from the trench
+        if cuts[2] > .40 and rnd.random() < .6:
+            cuts[2:] = [cuts[2] * .42, cuts[2] * .58]
+        rnd.shuffle(cuts)
+        x = -.5
+        for c, w in enumerate(cuts):
+            a, b, g = x, x + w, .013
+            x = b
+            size = smoothstep(.12, .45, w)
+            deep = rnd.uniform(.61, .70) + .05 * (1 - size) + push[c]
+            out = deep + .19 + .27 * size + rnd.uniform(-.03, .05)
+            mid = a + w * rnd.uniform(.35, .65)
+            pts = [(a + g + rnd.uniform(0, .02), s * (deep + rnd.uniform(0, .07))), (mid, s * (deep + rnd.uniform(-.11, .02) * (.4 + size))), (b - g - rnd.uniform(0, .02), s * (deep + rnd.uniform(0, .07))),
+                   (b - g + rnd.uniform(-.03, .01), s * (out + rnd.uniform(-.08, .02)))]
+            pts += [(a + w * rnd.uniform(.35, .6), s * (out + rnd.uniform(.03, .08)))] if w > .3 else []
+            pts += [(a + g + rnd.uniform(-.01, .03), s * (out + rnd.uniform(-.08, .02)))]
+            plate(k, pts, rnd.choice((.055, .085, .13)) + rnd.uniform(-.01, .02), .012, .05, rnd.uniform(.86, 1.12), (1, 1, 1) + (0,) * (len(pts) - 3))
+        decal(k, [(-.5, s * .76), (.5, s * .76), (.5, s * .90), (.2, s * .88), (-.1, s * .93), (-.5, s * .90)], "#2A2D37", .007)      # the dark of the gaps
         for i in range(2):                                      # cracks that run on into the road
             x = rnd.uniform(-.42, .42)
-            y0, y1, y2 = .90, rnd.uniform(1.08, 1.16), rnd.uniform(1.22, 1.42)
-            x1, x2 = x + rnd.uniform(-.10, .10), x + rnd.uniform(-.24, .24)
-            w = rnd.uniform(.016, .026)
-            bm = bmesh.new()
-            v = [bm.verts.new((px, s * py, .006)) for px, py in ((x - w, y0), (x + w, y0), (x1 + w * .7, y1), (x1 - w * .7, y1), (x2, y2))]
-            bm.faces.new(v[:4]); bm.faces.new((v[3], v[2], v[4]))
-            bm.normal_update()
-            if bm.faces[:][0].normal.z < 0:
-                bmesh.ops.reverse_faces(bm, faces=bm.faces)
-            k.add(bm, "#262A36", outward=False, ao=False)
-        # broken pieces lying in the trench and on the road
-        for x, y, r, h in ((rnd.uniform(-.4, .4), rnd.uniform(.40, .52), rnd.uniform(.09, .13), .11), (rnd.uniform(-.4, .4), rnd.uniform(1.0, 1.2), rnd.uniform(.035, .055), .05)):
+            y0, y1, y2 = .88, rnd.uniform(1.08, 1.16), rnd.uniform(1.22, 1.42)
+            ribbon(k, [(x, s * y0), (x + rnd.uniform(-.10, .10), s * y1), (x + rnd.uniform(-.24, .24), s * y2)], .038, "#3A3F4D", .006, ends=.15)
+        # a broken piece in the trench and one on the road
+        for x, y, r, h in ((rnd.uniform(-.4, .4), rnd.uniform(.40, .54), rnd.uniform(.07, .125), .10), (rnd.uniform(-.4, .4), rnd.uniform(1.02, 1.24), rnd.uniform(.03, .055), .045)):
             pts = [(x + r * rnd.uniform(.8, 1.2) * math.cos(TAU * i / 4 + .5), s * y + r * rnd.uniform(.7, 1.1) * math.sin(TAU * i / 4 + .5)) for i in range(4)]
             plate(k, pts, h, h * .55, .05, rnd.uniform(.95, 1.15), (1, 0, 0, 1))
-    for i in range(3):                                          # stones and clods in the bed
-        stone = i == 0
-        k.blob((rnd.uniform(.06, .10), rnd.uniform(.06, .09), rnd.uniform(.04, .065)), (rnd.uniform(-.42, .42), rnd.uniform(-.34, .34), .035),
-               mix("#B9A48E", "#D2C2AE", rnd.random()) if stone else mix("#A06A41", "#6E432A", rnd.random()), sub=0, noise=.16, seed=seed + i, flat=True, rot=(0, 0, rnd.uniform(0, 90)))
-    return k.finish(ground=True, cull=False, ao=.5, ao_dist=.2, top=.04, grade=0)
+    spots = [(-.52, .30), (.50, -.28), (-.12, -.46), (.20, .12), (.05, .50), (-.30, -.08), (.34, .42)]
+    for i, (x, y) in enumerate(spots):                          # clods of earth and a few stones
+        big = i < 3
+        r = rnd.uniform(.075, .115) if big else rnd.uniform(.035, .06)
+        c = mix("#C2AF98", "#A8937C", rnd.random()) if i in (3, 6) else mix("#9C6641", "#6A412B", rnd.random())
+        lump(k, (x + rnd.uniform(-.07, .07), y + rnd.uniform(-.08, .08)), r, r * rnd.uniform(.55, .75), c, rnd, 5 if big else 4)
+    return k.finish(ground=True, cull=False, ao=.45, ao_dist=.2, top=.04, grade=0)
 
 
 def road_impact():
@@ -326,12 +403,11 @@ def rubble(letter, seed):
     return k.finish(ground=False, cull=False, ao=0, top=.10, grade=.10)
 
 
-def puff(name="SM_FX_Puff", low="#DDBB8A", high="#FFF2DA"):
-    """A small cloud of several balls, light above and warm below."""
-    k = Kit(name)
-    rnd = random.Random(5)
+def smoke():
+    """A dark cloud of several balls, for a broken machine."""
+    k = Kit("SM_FX_Smoke")
     for i, (r, at) in enumerate(((.17, (0, 0, .02)), (.125, (.13, .05, -.03)), (.115, (-.12, .07, -.02)), (.11, (.01, -.13, -.03)), (.10, (.03, .06, .12)))):
-        k.blob(r, at, lambda co, nn, f: mix(low, high, smoothstep(-.7, .8, co.z)), sub=1 if i == 0 else 0, noise=.04, seed=i)
+        k.blob(r, at, lambda co, nn, f: mix("#2B2D36", "#6A6E7C", smoothstep(-.7, .8, co.z)), sub=1 if i == 0 else 0, noise=.04, seed=i)
     return k.finish(ground=False, cull=True, ao=0, top=0, grade=0, sharp=180)
 
 
@@ -350,7 +426,7 @@ def spark():
 
 
 GROUPS = {
-    "road": (lambda: [road_segment(), ground_segment()] + [road_damage(c, s) for c, s in zip("ABCD", (11, 23, 37, 58))] + [road_impact(), finish_arch()],
-             [1100, 900, 400, 400, 400, 400, 220, 1200]),
-    "fx": (lambda: [rubble("A", 1), rubble("B", 5), rubble("C", 8), rubble("D", 3), puff(), puff("SM_FX_Smoke", "#2B2D36", "#6A6E7C"), drop(), spark()], [40, 40, 40, 40, 180, 180, 40, 40]),
+    "road": (lambda: [road_segment(), road_segment("SM_Road_Segment_B", "B"), road_segment("SM_Road_Segment_C", "C")] + [road_damage(c, s) for c, s in zip("ABCD", (11, 23, 37, 58))] + [road_impact(), finish_arch()],
+             [1100, 1100, 1100, 480, 480, 480, 480, 220, 1200]),
+    "fx": (lambda: [rubble("A", 1), rubble("B", 5), rubble("C", 8), rubble("D", 3)] + [smoke(), drop(), spark()], [40, 40, 40, 40, 180, 40, 40]),
 }

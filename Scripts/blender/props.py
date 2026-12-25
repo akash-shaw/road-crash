@@ -16,6 +16,7 @@ from road import pillow
 BOTH = (1, -1)
 SIGNS, PIPES, BROKEN, VAN = 13, 14, 15, 10
 STAR, BOTTLE, CROWN, TOOLBOX = 18, 19, 20, 21
+JET, BUMPER, MAGNET = 22, 23, 24
 
 
 # ---- obstacles -----------------------------------------------------------
@@ -253,27 +254,103 @@ def crown():
 
 
 def toolbox():
-    """Red toolbox with a spanner sign. For the later revival system; not used yet."""
+    """Red toolbox with a spanner sign, for the revival."""
     k = PaletteKit("SM_Toolbox", TOOLBOX)
-    k.hull([(-.42, .40, .30, -.14, .05), (.42, .40, .30, -.14, .05)], "paint1", m=xf(rot=(0, 0, 90)), round_end=.035)
-    k.hull([(-.44, .43, .055, .015, .02), (.44, .43, .055, .015, .02)], "light", m=xf(rot=(0, 0, 90)), round_end=.015, seg=2)
+    k.hull([(-.42, .40, .30, -.14, .05), (.42, .40, .30, -.14, .05)], "paint1", m=xf(rot=(0, 0, 90)), round_end=.035, seg=1)
+    k.box((.43, .88, .055), (0, 0, .015), "light", bevel=.015)
     lid = [(-.205, .04), (.205, .04), (.205, .10), (.12, .215), (-.12, .215), (-.205, .10)]
-    k.prism(lid, .86, "y", color="paint1", bevel=.03, seg=2)
-    k.tube(curve([(0, -.24, .20), (0, -.23, .32), (0, -.14, .37), (0, .14, .37), (0, .23, .32), (0, .24, .20)], 4), .034, 10, "dark")
+    k.prism(lid, .86, "y", color="paint1", bevel=.03, drop="-z")
+    k.tube([(0, -.24, .20), (0, -.235, .31), (0, -.20, .355), (0, -.13, .372), (0, .13, .372), (0, .20, .355), (0, .235, .31), (0, .24, .20)], .036, 7, "dark", caps=False)
     for s in BOTH:
-        k.box((.09, .09, .05), (0, s * .24, .225), "steel", bevel=.015)
+        k.box((.09, .09, .05), (0, s * .24, .225), "steel", bevel=.015, drop="-z")
         k.box((.42, .05, .30), (0, s * .405, -.14), "paint2", bevel=.02)
         for q in BOTH:
-            k.hull([(-.075, .09, .05, 0, .02), (.055, .09, .05, 0, .02)], "steel", axis="z", m=xf((q * .215, s * .30, .02)), round_end=.015, seg=2)
+            k.box((.05, .09, .13), (q * .215, s * .30, .01), "steel", bevel=.015)
     # spanner on both sides
     shape = [(.24, .045), (.175, .040), (.175, -.040), (.24, -.045), (.205, -.095), (.13, -.095), (.085, -.045), (-.085, -.045), (-.13, -.095), (-.205, -.095), (-.24, -.045), (-.175, -.040), (-.175, .040),
              (-.24, .045), (-.205, .095), (-.13, .095), (-.085, .045), (.085, .045), (.13, .095), (.205, .095)]
     for s in BOTH:
-        k.prism(shape, .022, "x", (s * .205, 0, -.145), "light", rot=(24, 0, 0), bevel=0)
+        k.prism(shape, .022, "x", (s * .205, 0, -.145), "light", rot=(24, 0, 0), bevel=0, drop="-x" if s > 0 else "+x")
     return k.finish(ground=False, ao=.4, ao_dist=.2, top=.05, grade=.10, sharp=40)
+
+
+# ---- pick-ups --------------------------------------------------------------
+def fat_ring(k, big, small, n, m, color, a0=0.0, a1=360.0, bulge=lambda t: 1.0, tilt=None, **kw):
+    """Round bar bent round the X axis, from angle a0 to a1. bulge(t) scales it along the way."""
+    closed = a1 - a0 >= 360
+    bm = bmesh.new()
+    tag = bm.faces.layers.int.new("tag")
+    rings = []
+    for i in range(n if closed else n + 1):
+        t = i / n
+        a = math.radians(a0 + (a1 - a0) * t)
+        r = small * bulge(t)
+        rings.append([bm.verts.new((r * 1.12 * math.cos(TAU * (j + .5) / m), (big + r * math.sin(TAU * (j + .5) / m)) * math.cos(a), (big + r * math.sin(TAU * (j + .5) / m)) * math.sin(a))) for j in range(m)])
+    for i in range(n):
+        a, b = rings[i], rings[(i + 1) % len(rings)]
+        for j in range(m):
+            bm.faces.new((a[j], a[(j + 1) % m], b[(j + 1) % m], b[j]))[tag] = i
+    if not closed:
+        bm.faces.new(rings[0])[tag] = 0
+        bm.faces.new(rings[-1])[tag] = n - 1
+    k.add(bm, color, **kw)
+
+
+def pickup_jet():
+    """Water jet: a chunky white nozzle that throws up a fan of water with round drops at its tips."""
+    k = PaletteKit("SM_Pickup_Jet", JET)
+    k.base = xf((0, 0, -.05), scale=(.90, .92, .88))
+    at = (0, 0, -.12)
+    k.revolve([(0, -.38), (.10, -.38), (.125, -.35), (.125, -.24), (.175, -.22), (.19, -.19), (.19, -.10), (.165, -.07), (.13, .02), (.155, .05), (.155, .11), (.12, .13), (.06, .10)], 12, "z", at,
+              bands=["accent", "accent", "accent", "paint1", "paint1", "paint1", "paint1", "paint2", "paint2", "accent", "accent", "accent"])
+    for i in range(6):                              # ribs of the grip ring
+        a = 30 + 60 * i
+        k.box((.035, .06, .10), (.19, 0, -.145), ("paint1", .82), bevel=.012, m=xf(at, (0, 0, a)), drop="-x")
+    for i, (a, far, w) in enumerate(((-52, .40, .066), (-27, .53, .080), (0, .60, .092), (27, .53, .080), (52, .40, .066))):
+        m = xf((0, 0, .0), (a, 0, 0))
+        prof = [(.028, .0), (w * .62, far * .45), (w, far * .80), (w * .92, far * .93), (w * .5, far * 1.02), (0, far * 1.05)]
+        k.revolve(prof, 8, "z", m=m, bands=["foam", "water", "water", ("water", 1.05), "light"], scale=(1.15, 1, 1))
+    return k.finish(ground=False, ao=.25, ao_dist=.12, top=.05, grade=.04, sharp=50)
+
+
+def pickup_bumper():
+    """Protection: a fat rubber ring of soft cushions with teal straps."""
+    k = PaletteKit("SM_Pickup_Bumper", BUMPER)
+    n, parts = 24, 4
+    fat_ring(k, .315, .150, n, 9, lambda co, nn, i: "paint1", bulge=lambda t: .90 + .14 * abs(math.sin(math.pi * parts * t)) ** .7)
+    for i in range(parts):
+        a = 360 * i / parts
+        fat_ring(k, .315, .152, 2, 9, "accent", a - 10, a + 10)
+        for d in (-12, 12):
+            fat_ring(k, .315, .148, 1, 9, "light", a + d - 2.6, a + d + 2.6)
+    return k.finish(ground=False, ao=.2, ao_dist=.12, top=.05, grade=.06, sharp=60)
+
+
+def pickup_magnet():
+    """A horseshoe magnet with light tips, and two sparks between them."""
+    k = PaletteKit("SM_Pickup_Magnet", MAGNET)
+    turn = xf(rot=(-14, 0, 0))
+    r_in, r_out, d = .165, .405, .115
+    path = [(-1, .44), (-1, .20), (-1, .0)] + [(None, math.radians(a)) for a in range(205, 340, 22)] + [(1, .0), (1, .20), (1, .44)]
+    rings = []
+    for side_, v in path:
+        c = .028
+        sec = [(r_in, -d + c), (r_in, d - c), (r_in + c, d), (r_out - c, d), (r_out, d - c), (r_out, -d + c), (r_out - c, -d), (r_in + c, -d)]
+        if side_ is None:
+            rings.append([(x, r * math.cos(v), r * math.sin(v) - .06) for r, x in sec])
+        else:
+            rings.append([(x, side_ * r, v - .06) for r, x in sec])
+    last = len(rings) - 2
+    k.loft(rings, lambda co, nn, i: "light" if i in (0, last) else "paint1" if abs(nn.x) > .5 or nn.z < 0 else "paint2", m=turn)
+    for s in BOTH:                                  # a dark-violet band under each tip
+        k.box((d * 2 + .03, r_out - r_in + .03, .05), (0, s * (r_in + r_out) / 2, .14), ("paint2", .85), bevel=.012, m=turn)
+    bolt = [(-.035, .15), (.055, .15), (.015, .035), (.065, .035), (-.045, -.15), (-.015, -.015), (-.065, -.015)]
+    k.prism(bolt, .07, "x", (0, 0, .31), "accent", bevel=.010, m=turn)
+    return k.finish(ground=False, ao=.3, ao_dist=.15, top=.05, grade=.05, sharp=40)
 
 
 GROUPS = {
     "obstacles": (lambda: [pothole(), barrier(), pipes(), van()], [950, 1550, 2100, 4400]),
-    "collectibles": (lambda: [star(), bottle(), crown(), toolbox()], [360, 720, 1700, 1500]),
+    "collectibles": (lambda: [star(), bottle(), crown(), toolbox()], [360, 720, 1700, 900]),
+    "pickups": (lambda: [pickup_jet(), pickup_bumper(), pickup_magnet()], [900, 900, 900]),
 }
