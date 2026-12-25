@@ -1,17 +1,36 @@
 #pragma once
 
 #include "GameFramework/SaveGame.h"
+#include "Progress/PlayerProgress.h"
+#include "Progress/SaveStore.h"
 #include "Run/RunTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RoadCrashSettings.generated.h"
 
-/** What is kept on the phone between sessions: options and best results. */
+class UCampaign;
+class ULevelDefinition;
+class UMachineDefinition;
+
+/**
+ * What is kept on the phone between sessions: options, best results and progress. Only add to it. An older file simply
+ * lacks what is new, and Upgrade fills that in.
+ */
 UCLASS()
 class ROADCRASH_API URoadCrashSave : public USaveGame
 {
 	GENERATED_BODY()
 
 public:
+	static constexpr int32 CurrentVersion = 2;
+
+	/** 0 in files from before it existed: the accepted first version, with one level and endless mode. */
+	UPROPERTY()
+	int32 Version = 0;
+
+	/** Goes up with every save, so that the newer of two whole files can be told. */
+	UPROPERTY()
+	int32 SaveCount = 0;
+
 	/** 0, 1 or 2 for Low, Medium and High. -1 keeps the preset the phone was given. */
 	UPROPERTY()
 	int32 Quality = -1;
@@ -24,13 +43,19 @@ public:
 	bool bVibration = true;
 
 	UPROPERTY()
-	int32 BestLevelScore = 0;
+	int32 BestLevelScore = 0;   // version 0 only; now in Progress.Levels
 
 	UPROPERTY()
 	int32 BestEndlessScore = 0;
+
+	UPROPERTY()
+	FPlayerProgress Progress;
+
+	/** Brings a file of an older version up to date, without losing anything. FirstLevel is the level that version 0 had. */
+	void Upgrade(FName FirstLevel);
 };
 
-/** Owns the player's options and best results, and stores them. */
+/** Owns the player's saved game: options, best results and progress. */
 UCLASS()
 class ROADCRASH_API URoadCrashSettings : public UGameInstanceSubsystem
 {
@@ -40,6 +65,7 @@ public:
 	static constexpr int32 MaxVolumeStep = 3;
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 	/** The quality preset in use now: 0 Low, 1 Medium, 2 High. */
 	int32 GetQuality() const;
@@ -55,12 +81,25 @@ public:
 	bool GetVibration() const { return Save->bVibration; }
 	void SetVibration(bool bEnabled);
 
-	int32 GetBestScore(ERunMode Mode) const;
-	/** Returns true if this is a new best. */
-	bool SubmitScore(ERunMode Mode, int32 Score);
+	int32 GetBestEndlessScore() const { return Save->BestEndlessScore; }
+
+	const FPlayerProgress& GetProgress() const { return Save->Progress; }
+	/** Whether the saved game could be read at the start. */
+	ESaveState GetSaveState() const { return SaveState; }
+
+	/** Records a run that has ended, and saves. Level is null in endless mode. */
+	FRunRewards SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run);
+	bool Buy(const UMachineDefinition& Definition, int32 Skin);
+	bool Choose(const UMachineDefinition& Definition, int32 Skin);
+#if !UE_BUILD_SHIPPING
+	/** For testing: puts something into the progress and saves it. */
+	void ChangeProgress(TFunctionRef<void(FPlayerProgress&)> Change);
+#endif
 
 	/** Quality, volume or vibration changed. */
 	FSimpleMulticastDelegate OnChanged;
+	/** Stars, crowns, purchases or the chosen machine changed. */
+	FSimpleMulticastDelegate OnProgressChanged;
 
 private:
 	void ApplyQuality(int32 Quality) const;
@@ -69,4 +108,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<URoadCrashSave> Save;
+
+	FString Slot;
+	ESaveState SaveState = ESaveState::None;
 };

@@ -26,7 +26,11 @@ void FRunSimulation::Reset(const URunBalance& InBalance, ERunMode InMode, int32 
 	Water = Balance->MaxWater;
 	Dust = 0.f;
 	Recovery = 0.0;
-	Stars = 0;
+	Protection = JetLeft = MagnetLeft = 0.0;
+	bBumper = bToolbox = bRepaired = false;
+	Stars = Hits = 0;
+	LowestWater = 1.f;
+	StarsInLevel = Mode == ERunMode::Level ? FTrackGenerator::CountStars(*Balance, Seed) : 0;
 	bInvulnerable = false;
 	Events.Reset();
 	Track.Reset(*Balance, Mode, Seed);
@@ -83,6 +87,32 @@ float FRunSimulation::GetWaterFraction() const
 int32 FRunSimulation::GetScore() const
 {
 	return Balance ? GetMetres() * Balance->PointsPerMetre + Stars * Balance->PointsPerStar : 0;
+}
+
+FRunSummary FRunSimulation::GetSummary() const
+{
+	FRunSummary Summary;
+	Summary.Mode = Mode;
+	Summary.bCompleted = State == ERunState::Completed;
+	Summary.Score = GetScore();
+	Summary.Metres = GetMetres();
+	Summary.Stars = Stars;
+	Summary.StarsInLevel = StarsInLevel;
+	Summary.Hits = Hits;
+	Summary.HealthFraction = GetHealthFraction();
+	Summary.LowestWater = LowestWater;
+	return Summary;
+}
+
+double FRunSimulation::GetPowerUp(ETrackItem PowerUp) const
+{
+	switch (PowerUp)
+	{
+	case ETrackItem::WaterJet: return JetLeft;
+	case ETrackItem::Magnet: return MagnetLeft;
+	case ETrackItem::Bumper: return bBumper ? 1.0 : 0.0;
+	default: return 0.0;
+	}
 }
 
 float FRunSimulation::GetLevelProgress() const
@@ -170,11 +200,13 @@ void FRunSimulation::Step(double DeltaSeconds)
 	const double From = Distance;
 	const double Slowdown = Balance->RecoveryTime > 0.f ? FMath::Clamp(Recovery / Balance->RecoveryTime, 0.0, 1.0) : 0.0;
 	Recovery = FMath::Max(0.0, Recovery - DeltaSeconds);
+	Protection = FMath::Max(0.0, Protection - DeltaSeconds);
 	Speed = Balance->SpeedAt(Mode, Distance) * FMath::Lerp(1.0, static_cast<double>(Balance->HitSpeedFactor), Slowdown);
 	Distance += Speed * DeltaSeconds;
 
 	MoveSideways(DeltaSeconds);
 	UseWater(DeltaSeconds);
+	UsePowerUps(DeltaSeconds);
 	TouchItems(From);
 
 	if (State == ERunState::Running && Mode == ERunMode::Level && Distance >= Balance->LevelLength())
@@ -203,7 +235,9 @@ void FRunSimulation::MoveSideways(double DeltaSeconds)
 void FRunSimulation::UseWater(double DeltaSeconds)
 {
 	const float Before = Water;
-	Water = FMath::Max(0.f, Water - Balance->WaterPerSecond * static_cast<float>(DeltaSeconds));
+	const bool bJet = JetLeft > 0.0;
+	Water = FMath::Max(0.f, Water - (bJet ? 0.f : Balance->WaterPerSecond * static_cast<float>(DeltaSeconds)));
+	LowestWater = FMath::Min(LowestWater, GetWaterFraction());
 
 	const float LowWater = Balance->LowWaterFraction * Balance->MaxWater;
 	if (Before > LowWater && Water <= LowWater)
@@ -216,9 +250,89 @@ void FRunSimulation::UseWater(double DeltaSeconds)
 	}
 
 	const float Shortage = FMath::Clamp(1.f - GetWaterFraction() / Balance->DustStartsBelow, 0.f, 1.f);
-	const float Target = Water <= 0.f ? 1.f : Shortage * Balance->DustAtLastDrop;
+	const float Target = bJet ? 0.f : Water <= 0.f ? 1.f : Shortage * Balance->DustAtLastDrop;
 	const float Time = Target > Dust ? Balance->DustBuildTime : Balance->DustClearTime;
 	Dust = FMath::FInterpConstantTo(Dust, Target, static_cast<float>(DeltaSeconds), 1.f / Time);
+}
+
+void FRunSimulation::UsePowerUps(double DeltaSeconds)
+{
+	auto CountDown = [this, DeltaSeconds](double& Left, ETrackItem Item)
+	{
+		if (Left <= 0.0) { return; }
+		Left = FMath::Max(0.0, Left - DeltaSeconds);
+		if (Left <= 0.0)
+		{
+			Announce(ERunEvent::PowerUpEnded);
+			Events.Last().Item = Item;
+		}
+	};
+	CountDown(JetLeft, ETrackItem::WaterJet);
+	CountDown(MagnetLeft, ETrackItem::Magnet);
+	if (MagnetLeft <= 0.0)
+	{
+		return;
+	}
+	const TArray<FTrackItem>& Items = Track.GetItems();
+	const double Pull = 1.0 - FMath::Exp(-7.0 * DeltaSeconds);
+	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	{
+		const FTrackItem& Item = Items[Index];
+		if (Item.Type == ETrackItem::Star && Item.Distance > Distance && Item.Distance < Distance + Balance->MagnetReach)
+		{
+			Track.PullStar(Index, FMath::Lerp(Item.Offset, Offset, Pull));
+		}
+	}
+}
+
+void FRunSimulation::Give(ETrackItem Item)
+{
+	switch (Item)
+	{
+	// A second one starts the time again. It does not add up.
+	case ETrackItem::WaterJet: JetLeft = Balance->WaterJetTime; break;
+	case ETrackItem::Magnet: MagnetLeft = Balance->MagnetTime; break;
+	case ETrackItem::Bumper: bBumper = true; break;
+	case ETrackItem::Toolbox:
+		// One for the whole run.
+		if (!bToolbox && !bRepaired) { bToolbox = true; }
+		Track.RemoveToolboxes();
+		break;
+	default: break;
+	}
+}
+
+void FRunSimulation::Collect(const FTrackItem& Item)
+{
+	switch (Item.Type)
+	{
+	case ETrackItem::Star:
+		++Stars;
+		Announce(ERunEvent::StarCollected, &Item);
+		break;
+	case ETrackItem::Water:
+		SetWater(Water + Balance->WaterPerBottle);
+		Announce(ERunEvent::WaterCollected, &Item);
+		break;
+	case ETrackItem::Toolbox:
+		Announce(ERunEvent::ToolboxCollected, &Item);
+		Give(Item.Type);
+		break;
+	default:
+		Announce(ERunEvent::PowerUpCollected, &Item);
+		Give(Item.Type);
+		break;
+	}
+}
+
+void FRunSimulation::Repair()
+{
+	bToolbox = false;
+	bRepaired = true;
+	Health = Balance->MaxHealth * Balance->RepairedFraction;
+	Water = FMath::Max(Water, Balance->MaxWater * Balance->RepairedFraction);
+	Protection = Balance->RepairProtection;
+	Announce(ERunEvent::Repaired);
 }
 
 void FRunSimulation::TouchItems(double From)
@@ -226,6 +340,10 @@ void FRunSimulation::TouchItems(double From)
 	const TArray<FTrackItem>& Items = Track.GetItems();
 	for (int32 Index = Items.Num() - 1; Index >= 0 && State == ERunState::Running; --Index)
 	{
+		if (!Items.IsValidIndex(Index))
+		{
+			continue;   // taking a toolbox can remove others
+		}
 		const FTrackItem Item = Items[Index];
 		const bool bObstacle = IsObstacle(Item.Type);
 		const double HalfLength = Balance->MachineHalfLength + (bObstacle ? Balance->GetObstacle(Item.Type).HalfLength : Balance->PickupReach);
@@ -239,9 +357,15 @@ void FRunSimulation::TouchItems(double From)
 		{
 			// Taking it off the track first means one obstacle can never do damage twice.
 			Track.RemoveAt(Index);
-			if (Recovery > 0.0 || bInvulnerable)
+			if (IsRecovering() || bInvulnerable)
 			{
 				Announce(ERunEvent::ObstacleSmashed, &Item);
+			}
+			else if (bBumper)
+			{
+				bBumper = false;
+				Protection = Balance->BumperProtection;
+				Announce(ERunEvent::BumperUsed, &Item);
 			}
 			else
 			{
@@ -250,16 +374,7 @@ void FRunSimulation::TouchItems(double From)
 			continue;
 		}
 		Track.RemoveAt(Index);
-		if (Item.Type == ETrackItem::Star)
-		{
-			++Stars;
-			Announce(ERunEvent::StarCollected, &Item);
-		}
-		else
-		{
-			SetWater(Water + Balance->WaterPerBottle);
-			Announce(ERunEvent::WaterCollected, &Item);
-		}
+		Collect(Item);
 	}
 }
 
@@ -268,7 +383,13 @@ void FRunSimulation::Hit(const FTrackItem& Item)
 	const float Before = Health;
 	Health = FMath::Clamp(Health - Balance->GetObstacle(Item.Type).Damage, 0.f, Balance->MaxHealth);
 	Recovery = Balance->RecoveryTime;
+	++Hits;
 	Announce(ERunEvent::ObstacleHit, &Item);
+	if (Health <= 0.f && bToolbox)
+	{
+		Repair();
+		return;
+	}
 	if (Health <= 0.f)
 	{
 		State = ERunState::Failed;

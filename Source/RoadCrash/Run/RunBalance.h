@@ -77,12 +77,20 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (Units = "m", ClampMin = 100))
 	float EndlessRampMetres = 3000.f;
 
+	/** Difficulty (0 to 1) at the start of a level. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (ClampMin = 0, ClampMax = 1))
+	float LevelStartDifficulty = 0.f;
+
 	/** The highest difficulty (0 to 1) in the level, reached at its end. */
 	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (ClampMin = 0, ClampMax = 1))
 	float LevelEndDifficulty = 0.5f;
 
 	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (Units = "m", ClampMin = 200))
 	float LevelLengthMetres = 1500.f;
+
+	/** Parts of a level with their own pattern, in order. Empty: mixed all the way. A level definition fills this in. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty")
+	TArray<FTrackSection> Sections;
 
 	// Obstacles
 
@@ -207,7 +215,40 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Score", meta = (ClampMin = 0))
 	int32 PointsPerStar = 10;
 
+	// Power-ups and the toolbox
+
+	/** Average time between power-ups. 0: none. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
+	float SecondsBetweenPowerUps = 24.f;
+
+	/** Time until the first toolbox, and from one that was missed to the next. 0: none. There are no more after one was taken. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
+	float SecondsBetweenToolboxes = 55.f;
+
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 1))
+	float WaterJetTime = 6.f;
+
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 1))
+	float MagnetTime = 8.f;
+
+	/** Stars this far ahead are pulled to the machine. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "cm", ClampMin = 100))
+	float MagnetReach = 1600.f;
+
+	/** Protection after the bumper has broken an obstacle, so that a second one in the same row does no damage. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
+	float BumperProtection = 0.8f;
+
+	/** Health and at least this much water after a repair, as parts of the full amounts. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (ClampMin = 0.1, ClampMax = 1))
+	float RepairedFraction = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
+	float RepairProtection = 2.f;
+
 	const FObstacleBalance& GetObstacle(ETrackItem Item) const;
+	/** The section of a level at this distance, or null. */
+	const FTrackSection* SectionAt(ERunMode Mode, double Distance) const;
 
 	double LaneOffset(double Lane) const { return (Lane - RoadCrash::CentreLane) * LaneWidth; }
 	double LevelLength() const { return LevelLengthMetres * RoadCrash::CmPerMetre; }

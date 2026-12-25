@@ -1,0 +1,80 @@
+#pragma once
+
+#include "Blueprint/UserWidget.h"
+#include "Run/RunTypes.h"
+#include "RunDisplay.generated.h"
+
+class UBorder;
+class UImage;
+class UMaterialInstanceDynamic;
+class UProgressBar;
+class URunScreens;
+class UTextBlock;
+class UWidget;
+
+/**
+ * What is on the screen during a run: health, water, score, stars, progress, power-ups and missions. It shows the run and
+ * decides nothing. Texts are laid out again only when their number changes.
+ */
+UCLASS()
+class ROADCRASH_API URunDisplay : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	void OnRunEvent(const FRunEvent& Event);
+	void OnRunStateChanged(ERunState State);
+
+	TWeakObjectPtr<URunScreens> Screens;
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
+
+private:
+	void BeginRun();
+	void ShowMessage(const FText& Text, const FLinearColor& Color, float Seconds);
+	void ShowNumbers(bool bForce);
+	void ShowPowerUps(bool bForce);
+	void ShowMissions(bool bForce);
+
+	/** A power-up that is active, with the time it has left. */
+	struct FChip
+	{
+		UWidget* Widget = nullptr;
+		UProgressBar* Bar = nullptr;
+		bool bShown = false;
+	};
+
+	UPROPERTY(Transient) TObjectPtr<UWidget> Panel;
+	UPROPERTY(Transient) TObjectPtr<UImage> DustImage;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DustInstance;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> HealthBar;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> WaterBar;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> LevelBar;
+	UPROPERTY(Transient) TObjectPtr<UWidget> LevelRow;
+	UPROPERTY(Transient) TObjectPtr<UImage> HealthImage;
+	UPROPERTY(Transient) TObjectPtr<UImage> WaterImage;
+	UPROPERTY(Transient) TObjectPtr<UImage> StarImage;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> ScoreText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> StarText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DistanceText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MessageText;
+	UPROPERTY(Transient) TObjectPtr<UWidget> ToolboxChip;
+	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> MissionMarks;
+
+	FChip Chips[3];
+	int32 ShownMissions[4] = {-1, -1, -1, -1};
+	int32 ShownScore = -1;
+	int32 ShownStars = -1;
+	int32 ShownMetres = -1;
+	float ShownHealth = 1.f;
+	float ShownWater = 1.f;
+	float ShownDust = -1.f;
+	bool bLowHealthShown = false;
+	float StarPulse = 0.f;
+	float WaterPulse = 0.f;
+	float HealthPulse = 0.f;
+	float MessageLeft = 0.f;
+	float Clock = 0.f;
+};

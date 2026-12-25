@@ -41,9 +41,15 @@ public:
 	float GetHealthFraction() const;
 	float GetWater() const { return Water; }
 	float GetWaterFraction() const;
+	/** Seconds left of a power-up. The bumper has no time limit: 1 while it is held. */
+	double GetPowerUp(ETrackItem PowerUp) const;
+	bool HasToolbox() const { return bToolbox; }
+	bool WasRepaired() const { return bRepaired; }
+	/** Machine is left empty, because the rules do not know who drives. */
+	FRunSummary GetSummary() const;
 	/** 0 is clear air, 1 is the thickest dust. */
 	float GetDust() const { return Dust; }
-	bool IsRecovering() const { return Recovery > 0.0; }
+	bool IsRecovering() const { return Recovery > 0.0 || Protection > 0.0; }
 	int32 GetStars() const { return Stars; }
 	int32 GetMetres() const { return static_cast<int32>(Distance / RoadCrash::CmPerMetre); }
 	int32 GetScore() const;
@@ -56,6 +62,7 @@ public:
 
 	/** For tests and performance runs. */
 	void SetWater(float Value);
+	void Give(ETrackItem Item);
 	void SkipTo(double NewDistance);
 	void SetInvulnerable(bool bValue) { bInvulnerable = bValue; }
 
@@ -69,6 +76,9 @@ private:
 	void UseWater(double DeltaSeconds);
 	void TouchItems(double From);
 	void Hit(const FTrackItem& Item);
+	void Collect(const FTrackItem& Item);
+	void UsePowerUps(double DeltaSeconds);
+	void Repair();
 	void Announce(ERunEvent Type, const FTrackItem* Item = nullptr, int32 Direction = 0);
 
 	const URunBalance* Balance = nullptr;
@@ -91,6 +101,16 @@ private:
 	float Water = 0.f;
 	float Dust = 0.f;
 	double Recovery = 0.0;
+	/** Obstacles do no damage, but unlike recovery it does not slow the machine. */
+	double Protection = 0.0;
+	double JetLeft = 0.0;
+	double MagnetLeft = 0.0;
+	bool bBumper = false;
+	bool bToolbox = false;
+	bool bRepaired = false;
 	int32 Stars = 0;
+	int32 StarsInLevel = 0;
+	int32 Hits = 0;
+	float LowestWater = 1.f;
 	bool bInvulnerable = false;
 };

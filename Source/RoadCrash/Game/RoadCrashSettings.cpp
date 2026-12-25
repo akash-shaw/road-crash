@@ -2,7 +2,7 @@
 
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
-#include "Kismet/GameplayStatics.h"
+#include "Progress/Campaign.h"
 #include "RoadCrash.h"
 #include "Scalability.h"
 
@@ -10,7 +10,10 @@
 
 namespace
 {
-	const TCHAR* SlotName = TEXT("RoadCrash");
+	const TCHAR* PlayersSlot = TEXT("RoadCrash");
+
+	/** Id of the level that the first version of the game had. */
+	const FName FirstLevel(TEXT("Countryside1"));
 
 	void SetVariable(const TCHAR* Name, int32 Value)
 	{
@@ -22,14 +25,50 @@ namespace
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<FString> CVarSaveSlot(TEXT("RoadCrash.SaveSlot"), TEXT(""), TEXT("Another saved game for the next start, so that tests leave the player's alone."));
+#endif
+
+void URoadCrashSave::Upgrade(FName FirstLevelId)
+{
+	if (Version == 0 && BestLevelScore > 0)
+	{
+		// Whether that level was ever finished was not saved, so only the score can be kept.
+		FLevelRecord& Record = Progress.Levels.FindOrAdd(FirstLevelId);
+		Record.BestScore = FMath::Max(Record.BestScore, BestLevelScore);
+	}
+	Progress.Clean();
+	Quality = FMath::Clamp(Quality, -1, 2);
+	VolumeStep = FMath::Clamp(VolumeStep, 0, URoadCrashSettings::MaxVolumeStep);
+	// A file from a newer version keeps its number, so that version does not upgrade it again.
+	Version = FMath::Max(Version, CurrentVersion);
+}
+
+void URoadCrashSettings::Deinitialize()
+{
+	SaveStore::Flush();
+	Super::Deinitialize();
+}
+
 void URoadCrashSettings::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Save = Cast<URoadCrashSave>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
+	Slot = PlayersSlot;
+#if !UE_BUILD_SHIPPING
+	if (!CVarSaveSlot.GetValueOnGameThread().IsEmpty())
+	{
+		Slot = CVarSaveSlot.GetValueOnGameThread();
+	}
+#endif
+	Save = SaveStore::Load(Slot, SaveState);
 	if (!Save)
 	{
 		Save = NewObject<URoadCrashSave>(this);
 	}
+	const int32 Before = Save->Version;
+	Save->Upgrade(FirstLevel);
+	UE_LOG(LogRoadCrash, Log, TEXT("Saved game: version %d, state %d, %d stars, %d crowns"), Before, static_cast<int32>(SaveState),
+		Save->Progress.AllStars(), Save->Progress.GetCrowns());
 	if (Save->Quality >= 0 && !GIsEditor)
 	{
 		ApplyQuality(Save->Quality);
@@ -107,24 +146,51 @@ void URoadCrashSettings::SetVibration(bool bEnabled)
 	OnChanged.Broadcast();
 }
 
-int32 URoadCrashSettings::GetBestScore(ERunMode Mode) const
+FRunRewards URoadCrashSettings::SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run)
 {
-	return Mode == ERunMode::Level ? Save->BestLevelScore : Save->BestEndlessScore;
+	FRunRewards Rewards = Save->Progress.Record(Campaign, Level, Run);
+	if (!Level)
+	{
+		Rewards.bNewBest = Run.Score > Save->BestEndlessScore;
+		Save->BestEndlessScore = FMath::Max(Save->BestEndlessScore, Run.Score);
+	}
+	Store();
+	OnProgressChanged.Broadcast();
+	return Rewards;
 }
 
-bool URoadCrashSettings::SubmitScore(ERunMode Mode, int32 Score)
+bool URoadCrashSettings::Buy(const UMachineDefinition& Definition, int32 Skin)
 {
-	int32& Best = Mode == ERunMode::Level ? Save->BestLevelScore : Save->BestEndlessScore;
-	if (Score <= Best)
+	if (!Save->Progress.Buy(Definition, Skin))
 	{
 		return false;
 	}
-	Best = Score;
 	Store();
+	OnProgressChanged.Broadcast();
 	return true;
 }
 
+bool URoadCrashSettings::Choose(const UMachineDefinition& Definition, int32 Skin)
+{
+	if (!Save->Progress.Choose(Definition, Skin))
+	{
+		return false;
+	}
+	Store();
+	OnProgressChanged.Broadcast();
+	return true;
+}
+
+#if !UE_BUILD_SHIPPING
+void URoadCrashSettings::ChangeProgress(TFunctionRef<void(FPlayerProgress&)> Change)
+{
+	Change(Save->Progress);
+	Store();
+	OnProgressChanged.Broadcast();
+}
+#endif
+
 void URoadCrashSettings::Store() const
 {
-	UGameplayStatics::AsyncSaveGameToSlot(Save, SlotName, 0);
+	SaveStore::Store(*Save, Slot);
 }

@@ -6,56 +6,17 @@
 
 class ARoadCrashGameMode;
 class UInstancedStaticMeshComponent;
-class UMaterialInstanceDynamic;
-class UMaterialInterface;
+class UEnvironmentDefinition;
 class UStaticMesh;
 class UStaticMeshComponent;
-
-/** One kind of roadside object, repeated along the road. It never touches gameplay. */
-USTRUCT(BlueprintType)
-struct FSceneryKind
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, Category = "Scenery")
-	TObjectPtr<UStaticMesh> Mesh;
-
-	/** How many stand along each road segment, both sides together, on High. */
-	UPROPERTY(EditAnywhere, Category = "Scenery", meta = (ClampMin = 0, ClampMax = 32))
-	int32 PerSegment = 4;
-
-	/** Chance that each of them is there. */
-	UPROPERTY(EditAnywhere, Category = "Scenery", meta = (ClampMin = 0, ClampMax = 1))
-	float Chance = 1.f;
-
-	/** Nearest and furthest distance from the middle of the road. */
-	UPROPERTY(EditAnywhere, Category = "Scenery", meta = (Units = "cm"))
-	float Near = 700.f;
-
-	UPROPERTY(EditAnywhere, Category = "Scenery", meta = (Units = "cm"))
-	float Far = 3000.f;
-
-	UPROPERTY(EditAnywhere, Category = "Scenery", meta = (ClampMin = 0.1))
-	float MinScale = 0.8f;
-
-	UPROPERTY(EditAnywhere, Category = "Scenery", meta = (ClampMin = 0.1))
-	float MaxScale = 1.25f;
-
-	/** On: evenly spaced and facing along the road, as for fences and signs. Off: scattered and turned at random. */
-	UPROPERTY(EditAnywhere, Category = "Scenery")
-	bool bInLine = false;
-
-	/** Fewer of them on Low and Medium. */
-	UPROPERTY(EditAnywhere, Category = "Scenery")
-	bool bReduceOnLowerQuality = true;
-};
 
 /**
  * Draws the road, the roadside, the broken track behind the drills, and everything standing on the road.
  *
- * It keeps a fixed number of segments. When the machine leaves one behind, that segment moves to the front. Each kind of
- * mesh is one instanced component with a fixed number of instances, so a long run creates no actors, components or
- * instances. Unused instances have zero scale.
+ * It keeps a fixed number of segments. When the machine leaves one behind, that segment moves to the front and gets the
+ * next section of the roadside. Each kind of mesh is two instanced components: one for the nearest segments with the full
+ * model, one for the others with the simplest. How many instances they need is counted before the run, so a long run
+ * creates no actors, components or instances. Unused instances have zero scale.
  */
 UCLASS(Blueprintable)
 class ROADCRASH_API ARoadView : public AActor
@@ -78,7 +39,7 @@ public:
 		return Shown == MIN_int64 || First < Shown || First - Shown >= NumSegments ? First : Shown + NumSegments;
 	}
 	/** The place in a fixed list of segments that belongs to this one. Neighbours never share a place. */
-	static int32 SlotOf(int64 Segment, int32 NumSegments) { return static_cast<int32>(((Segment % NumSegments) + NumSegments) % NumSegments); }
+	static constexpr int32 SlotOf(int64 Segment, int32 NumSegments) { return static_cast<int32>(((Segment % NumSegments) + NumSegments) % NumSegments); }
 
 	/** Where the road that is shown ends. Nothing is shown beyond it. */
 	static double RoadEnd(double Distance, double SegmentLength, int32 NumSegments) { return (FirstSegment(Distance, SegmentLength) + NumSegments) * SegmentLength; }
@@ -93,10 +54,11 @@ public:
 		{
 		case ETrackItem::Star: return 48;
 		case ETrackItem::Pothole:
-		case ETrackItem::Barrier: return 16;
-		case ETrackItem::Van: return 12;
-		case ETrackItem::Pipes: return 6;
-		default: return 4;
+		case ETrackItem::Barrier: return 20;
+		case ETrackItem::Van: return 16;
+		case ETrackItem::Pipes: return 8;
+		case ETrackItem::Water: return 4;
+		default: return 2;
 		}
 	}
 
@@ -107,9 +69,19 @@ public:
 		{
 		case ETrackItem::Star: return 10;
 		case ETrackItem::Pipes: return 2;
-		default: return 4;
+		default: return FMath::Min(4, MaxShown(Item));
 		}
 	}
+
+	/** Which kind of road a segment gets. Mostly the usual one, because marks of wear would be noticed if they came often. */
+	static constexpr int32 RoadKind(int64 Segment, int32 Kinds)
+	{
+		const int32 Place = SlotOf(Segment, 5);
+		return Place == 1 && Kinds > 1 ? 1 : Place == 3 && Kinds > 2 ? 2 : 0;
+	}
+
+	/** Segments with the full models of scenery, counted from the one behind the machine. */
+	static constexpr int32 NearSegments = 3;
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Road", meta = (Units = "cm", ClampMin = 500))
@@ -117,24 +89,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Road", meta = (ClampMin = 3, ClampMax = 16))
 	int32 NumSegments = 8;
-
-	/** Repeating pieces that are one segment long: the road itself and the ground beside it. */
-	UPROPERTY(EditDefaultsOnly, Category = "Road")
-	TArray<TObjectPtr<UStaticMesh>> SegmentMeshes;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Road")
-	TArray<FSceneryKind> Scenery;
-
-	/** Heights of the ground mesh in cm, so that scenery stands on it: one row for each step along a segment, from left to right. */
-	UPROPERTY(EditDefaultsOnly, Category = "Road")
-	TArray<float> GroundHeights;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Road", meta = (Units = "cm", ClampMin = 50))
-	float GroundStep = 250.f;
-
-	/** Part of the scenery that is shown on Low, Medium and High. */
-	UPROPERTY(EditDefaultsOnly, Category = "Road")
-	FVector SceneryDensity = FVector(0.5, 0.8, 1.0);
 
 	// Broken road
 
@@ -175,35 +129,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Items")
 	TObjectPtr<UStaticMesh> ShadowMesh;
 
-	// Backdrop: moves along with the machine, so it is never reached.
-
-	UPROPERTY(EditDefaultsOnly, Category = "Backdrop")
-	TObjectPtr<UStaticMesh> HillsMesh;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Backdrop")
-	TObjectPtr<UStaticMesh> CloudMesh;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Backdrop")
-	TArray<FTransform> Clouds;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Backdrop")
-	TObjectPtr<UStaticMesh> SkyMesh;
-
-	/** Needs a scalar parameter "Dust", from 0 to 1. */
-	UPROPERTY(EditDefaultsOnly, Category = "Backdrop")
-	TObjectPtr<UMaterialInterface> SkyMaterial;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Backdrop", meta = (ClampMin = 1))
-	float SkyScale = 600.f;
-
 private:
 	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, int32 CustomData = 0);
-	UStaticMeshComponent* AddBackdrop(UStaticMesh* Mesh);
 	void OnRunStateChanged(ERunState State);
 	void OnQualityChanged();
 	void ResetForRun();
-	double GroundHeightAt(double Along, double Side) const;
-	void FillSegment(int64 Segment);
+	/** Makes sure that every mesh of the roadside has as many instances as this run can need. */
+	void PrepareRoadside();
+	void FillSegment(int64 Segment, bool bNear);
+	void EmptySegment(int32 Slot);
+	void MoveSegments();
 	void LayDamage();
 	void StartDamage(const FVector2D& Drill);
 	void PlaceDamage(const FVector2D& Position, double Slope, double Curve);
@@ -213,13 +148,30 @@ private:
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 
 	UPROPERTY(Transient)
-	TObjectPtr<USceneComponent> Backdrop;
+	TObjectPtr<UStaticMeshComponent> Hills;
+
+	/** The environment that Near- and FarScenery were made for. */
+	UPROPERTY(Transient)
+	TObjectPtr<const UEnvironmentDefinition> Environment;
+
+	/** One for each mesh of the environment, then one for each kind of road. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> NearScenery;
 
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> SegmentInstances;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> FarScenery;
 
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> SceneryInstances;
+	struct FUsed { int32 Mesh = 0; int32 Instance = 0; bool bNear = false; };
+	/** Free instances of each mesh. */
+	TArray<TArray<int32>> FreeNear;
+	TArray<TArray<int32>> FreeFar;
+	/** What stands in each segment, by SlotOf. */
+	TArray<TArray<FUsed>> Used;
+	/** Sections of the roadside in their order. */
+	TArray<int32> Order;
+	int32 PreparedQuality = -1;
+	/** This segment is filled in the next frame, so that the work of one frame stays small. */
+	int64 NextFar = MIN_int64;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> DamageInstances;
@@ -237,9 +189,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Finish;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> Sky;
-
 	TArray<FTransform> Scratch;
 	int64 ShownFirst = MIN_int64;
 	uint32 ShownRevision = 0;
@@ -251,7 +200,6 @@ private:
 	double NextDamageAt = 0.0;
 	/** Sideways position of the path at the last two places of pieces. */
 	double DamagePath[2] = {};
-	float ShownDust = -1.f;
 	int32 ShownShadows = 0;
 	int32 ShownRun = -1;
 };

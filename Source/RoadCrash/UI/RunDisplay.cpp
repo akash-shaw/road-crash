@@ -1,0 +1,348 @@
+#include "UI/RunDisplay.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/HorizontalBox.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/ProgressBar.h"
+#include "Components/SafeZone.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Game/RoadCrashGameMode.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Progress/Campaign.h"
+#include "Road/WeatherDefinition.h"
+#include "Run/RunBalance.h"
+#include "UI/RunScreens.h"
+#include "UI/ScreenStyle.h"
+
+#include UE_INLINE_GENERATED_CPP_BY_NAME(RunDisplay)
+
+#define LOCTEXT_NAMESPACE "RunDisplay"
+
+namespace
+{
+	constexpr ETrackItem PowerUps[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet};
+	const FName PowerUpIcons[] = {TEXT("Jet"), TEXT("Bumper"), TEXT("Magnet")};
+}
+
+TSharedRef<SWidget> URunDisplay::RebuildWidget()
+{
+	if (WidgetTree->RootWidget || !Screens.IsValid())
+	{
+		return Super::RebuildWidget();
+	}
+	const FScreenBuilder B{*WidgetTree, Screens->GetStyle()};
+	const UScreenStyle& Style = B.Style;
+	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	UOverlay* Root = B.Layers();
+	WidgetTree->RootWidget = Root;
+
+	DustImage = WidgetTree->ConstructWidget<UImage>();
+	DustImage->SetVisibility(ESlateVisibility::Collapsed);
+	if (Style.DustMaterial)
+	{
+		DustInstance = UMaterialInstanceDynamic::Create(Style.DustMaterial, this);
+		DustImage->SetBrushFromMaterial(DustInstance);
+	}
+	B.Add(Root, DustImage);
+
+	USafeZone* Safe = WidgetTree->ConstructWidget<USafeZone>();
+	Safe->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	UOverlay* Layers = B.Layers();
+	Safe->AddChild(Layers);
+	B.Add(Root, Safe);
+	Panel = Safe;
+
+	// Left: health and water
+	UVerticalBox* Left = B.Column();
+	auto AddGauge = [&B, Left](FName Icon, const FLinearColor& Color, float Above, TObjectPtr<UImage>& OutIcon, TObjectPtr<UProgressBar>& OutBar)
+	{
+		UHorizontalBox* Row = B.Row();
+		OutIcon = B.Icon(Icon, 74.f);
+		OutBar = B.Bar(Color);
+		B.Add(Row, OutIcon);
+		B.Add(Row, B.Sized(OutBar, 300.f, 44.f), 10.f);
+		B.Add(Left, Row, Above);
+	};
+	AddGauge(TEXT("Health"), Style.Teal, 0.f, HealthImage, HealthBar);
+	AddGauge(TEXT("Water"), Style.Blue, 2.f, WaterImage, WaterBar);
+
+	// Under them: what the machine carries
+	UHorizontalBox* Carried = B.Row();
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		UVerticalBox* Chip = B.Column();
+		B.Add(Chip, B.Icon(PowerUpIcons[Index], 82.f), 0.f, HAlign_Center);
+		Chips[Index].Bar = B.Bar(Style.Yellow);
+		B.Add(Chip, B.Sized(Chips[Index].Bar, 84.f, 18.f), 2.f);
+		B.Add(Carried, Chip, 6.f, false, VAlign_Top);
+		Chip->SetVisibility(ESlateVisibility::Collapsed);
+		Chips[Index].Widget = Chip;
+	}
+	ToolboxChip = B.Icon(TEXT("Toolbox"), 82.f);
+	B.Add(Carried, ToolboxChip, 6.f, false, VAlign_Top);
+	B.Add(Left, Carried, 8.f, HAlign_Left);
+	B.Add(Layers, Left, HAlign_Left, VAlign_Top, FMargin(36.f, 36.f, 0.f, 0.f));
+
+	// Right: pause, with score and stars beside it
+	UHorizontalBox* Right = B.Row();
+	UVerticalBox* Numbers = B.Column();
+	ScoreText = B.Title(FText::AsNumber(0), 46, Style.Paper, 6);
+	B.Add(Numbers, ScoreText, 0.f, HAlign_Right);
+	UHorizontalBox* StarRow = B.Row();
+	StarImage = B.Icon(TEXT("Star"), 60.f);
+	StarText = B.Title(FText::AsNumber(0), 32, Style.Yellow, 5);
+	B.Add(StarRow, StarImage);
+	B.Add(StarRow, StarText, 10.f);
+	B.Add(Numbers, StarRow, 2.f, HAlign_Right);
+	B.Add(Right, Numbers);
+	UGameButton* PauseButton = B.Button(TEXT("Pause"), FText::GetEmpty(), 46, Style.Slate, [this] { Screens->GetGameMode()->PauseRun(); });
+	B.Add(Right, B.Sized(PauseButton, 140.f, 140.f), 26.f);
+	B.Add(Layers, Right, HAlign_Right, VAlign_Top, FMargin(0.f, 32.f, 32.f, 0.f));
+
+	// Below them: the way to the finish with the missions, or the distance
+	UVerticalBox* Middle = B.Column();
+	UHorizontalBox* Way = B.Row();
+	LevelBar = B.Bar(Style.Yellow);
+	B.Add(Way, B.Sized(LevelBar, 430.f, 30.f));
+	B.Add(Way, B.Icon(TEXT("Flag"), 48.f), 8.f);
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		MissionMarks.Add(B.Icon(TEXT("Crown"), 48.f));
+		B.Add(Way, MissionMarks.Last(), Index == 0 ? 20.f : 6.f);
+	}
+	LevelRow = Way;
+	B.Add(Middle, Way, 0.f, HAlign_Center);
+	DistanceText = B.Title(FText::GetEmpty(), 27, Style.Paper, 5);
+	B.Add(Middle, DistanceText, 4.f, HAlign_Center);
+	B.Add(Layers, Middle, HAlign_Center, VAlign_Top, FMargin(0.f, 330.f, 0.f, 0.f));
+
+	MessageText = B.Title(FText::GetEmpty(), 54, Style.Yellow, 9);
+	MessageText->SetRenderOpacity(0.f);
+	B.Add(Layers, MessageText, HAlign_Center, VAlign_Top, FMargin(0.f, 470.f, 0.f, 0.f));
+	return Super::RebuildWidget();
+}
+
+void URunDisplay::OnRunStateChanged(ERunState State)
+{
+	Panel->SetVisibility(State == ERunState::Running || State == ERunState::Paused ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	if (State == ERunState::Running && Screens->GetGameMode()->GetRun().GetDistance() <= 0.0)
+	{
+		BeginRun();
+	}
+}
+
+void URunDisplay::BeginRun()
+{
+	const bool bLevel = Screens->GetGameMode()->GetRun().GetMode() == ERunMode::Level;
+	ShownHealth = ShownWater = 1.f;
+	HealthBar->SetPercent(1.f);
+	WaterBar->SetPercent(1.f);
+	LevelBar->SetPercent(0.f);
+	HealthBar->SetFillColorAndOpacity(Screens->GetStyle().Teal);
+	bLowHealthShown = false;
+	StarPulse = WaterPulse = HealthPulse = 0.f;
+	LevelRow->SetVisibility(bLevel ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	if (DustInstance)
+	{
+		const UWeatherDefinition* Weather = Screens->GetGameMode()->GetWeather();
+		DustInstance->SetScalarParameterValue(TEXT("Light"), Weather ? Weather->DustBrightness : 1.f);
+	}
+	ShowNumbers(true);
+	ShowPowerUps(true);
+	ShowMissions(true);
+	ShowMessage(LOCTEXT("Go", "DRILL!"), Screens->GetStyle().Yellow, 1.1f);
+}
+
+void URunDisplay::OnRunEvent(const FRunEvent& Event)
+{
+	const UScreenStyle& Style = Screens->GetStyle();
+	const FLinearColor LightBlue(0.25f, 0.72f, 1.f);
+	const FLinearColor Alarm(1.f, 0.22f, 0.12f);
+	switch (Event.Type)
+	{
+	case ERunEvent::StarCollected:
+		StarPulse = 1.f;
+		break;
+	case ERunEvent::WaterCollected:
+		WaterPulse = 1.f;
+		ShowMessage(LOCTEXT("Refill", "+ WATER"), LightBlue, 0.8f);
+		break;
+	case ERunEvent::ObstacleHit:
+		HealthPulse = 1.f;
+		ShowMissions(false);
+		break;
+	case ERunEvent::PowerUpCollected:
+		ShowMessage(Event.Item == ETrackItem::WaterJet ? LOCTEXT("Jet", "WATER JET!") : Event.Item == ETrackItem::Bumper ? LOCTEXT("Bumper", "BUMPER!") : LOCTEXT("Magnet", "STAR MAGNET!"), Style.Yellow, 1.1f);
+		break;
+	case ERunEvent::ToolboxCollected:
+		ShowMessage(LOCTEXT("Toolbox", "TOOLBOX ON BOARD"), Style.Yellow, 1.4f);
+		break;
+	case ERunEvent::BumperUsed:
+		ShowMessage(LOCTEXT("Saved", "SAVED!"), Style.Yellow, 0.9f);
+		break;
+	case ERunEvent::Repaired:
+		HealthPulse = 1.f;
+		ShowMessage(LOCTEXT("Repaired", "REPAIRED!"), Style.Yellow, 1.6f);
+		break;
+	case ERunEvent::LowHealth:
+		ShowMessage(LOCTEXT("LowHealth", "BADLY DAMAGED!"), Alarm, 1.6f);
+		break;
+	case ERunEvent::LowWater:
+		ShowMessage(LOCTEXT("LowWater", "LOW WATER!"), LightBlue, 1.6f);
+		break;
+	case ERunEvent::WaterEmpty:
+		ShowMessage(LOCTEXT("NoWater", "OUT OF WATER!"), Alarm, 1.8f);
+		break;
+	default:
+		break;
+	}
+}
+
+void URunDisplay::ShowMessage(const FText& Text, const FLinearColor& Color, float Seconds)
+{
+	MessageText->SetText(Text);
+	MessageText->SetColorAndOpacity(FSlateColor(Color));
+	MessageLeft = Seconds;
+}
+
+void URunDisplay::ShowNumbers(bool bForce)
+{
+	const FRunSimulation& Run = Screens->GetGameMode()->GetRun();
+	if (bForce || Run.GetScore() != ShownScore)
+	{
+		ShownScore = Run.GetScore();
+		ScoreText->SetText(FText::AsNumber(ShownScore));
+	}
+	if (bForce || Run.GetStars() != ShownStars)
+	{
+		ShownStars = Run.GetStars();
+		const UCampaign* Campaign = Screens->GetGameMode()->GetCampaign();
+		const int32 Needed = Campaign && Screens->GetGameMode()->GetLevel() ? Campaign->StarsNeeded(Run.GetSummary().StarsInLevel) : 0;
+		// Until the goal is reached the player sees how many it takes.
+		StarText->SetText(ShownStars < Needed ? FText::Format(LOCTEXT("StarsOf", "{0}/{1}"), ShownStars, Needed) : FText::AsNumber(ShownStars));
+	}
+	const bool bLevel = Run.GetMode() == ERunMode::Level;
+	const int32 Metres = bLevel ? FMath::Max(0, FMath::CeilToInt32(Screens->GetGameMode()->GetBalance().LevelLengthMetres) - Run.GetMetres()) : Run.GetMetres();
+	if (bForce || Metres / 5 != ShownMetres / 5)
+	{
+		ShownMetres = Metres;
+		DistanceText->SetText(FText::Format(bLevel ? LOCTEXT("ToGo", "{0} M TO GO") : LOCTEXT("Distance", "{0} M"), Metres / 5 * 5));
+	}
+}
+
+void URunDisplay::ShowPowerUps(bool bForce)
+{
+	const FRunSimulation& Run = Screens->GetGameMode()->GetRun();
+	const URunBalance& Balance = Screens->GetGameMode()->GetBalance();
+	const float Times[] = {Balance.WaterJetTime, 1.f, Balance.MagnetTime};
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		FChip& Chip = Chips[Index];
+		const float Left = static_cast<float>(Run.GetPowerUp(PowerUps[Index])) / Times[Index];
+		if (bForce || Chip.bShown != (Left > 0.f))
+		{
+			Chip.bShown = Left > 0.f;
+			Chip.Widget->SetVisibility(Chip.bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			Chip.Bar->SetVisibility(PowerUps[Index] == ETrackItem::Bumper ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
+		}
+		if (Chip.bShown && FMath::Abs(Chip.Bar->GetPercent() - Left) > 0.015f)
+		{
+			Chip.Bar->SetPercent(Left);
+		}
+	}
+	const ESlateVisibility Toolbox = Run.HasToolbox() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+	if (bForce || ToolboxChip->GetVisibility() != Toolbox)
+	{
+		ToolboxChip->SetVisibility(Toolbox);
+	}
+}
+
+void URunDisplay::ShowMissions(bool bForce)
+{
+	const ULevelDefinition* Level = Screens->GetGameMode()->GetLevel();
+	const FRunSummary Summary = Screens->GetGameMode()->GetSummary();
+	for (int32 Index = 0; Index < MissionMarks.Num(); ++Index)
+	{
+		// A bright crown can still be earned, a dark one has been missed.
+		const int32 State = Level && Level->Missions.IsValidIndex(Index) ? static_cast<int32>(Level->Missions[Index].Judge(Summary)) : -1;
+		if (bForce || State != ShownMissions[Index])
+		{
+			ShownMissions[Index] = State;
+			MissionMarks[Index]->SetVisibility(State < 0 ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			MissionMarks[Index]->SetColorAndOpacity(State == static_cast<int32>(EMissionState::Missed) ? FLinearColor(0.12f, 0.13f, 0.17f, 0.8f) : FLinearColor::White);
+		}
+	}
+}
+
+void URunDisplay::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
+{
+	Super::NativeTick(Geometry, DeltaSeconds);
+	const ARoadCrashGameMode* GameMode = Screens.IsValid() ? Screens->GetGameMode() : nullptr;
+	if (!GameMode)
+	{
+		return;
+	}
+	const FRunSimulation& Run = GameMode->GetRun();
+	const float Dust = Run.GetDust();
+	if (DustInstance && !FMath::IsNearlyEqual(Dust, ShownDust, 0.004f))
+	{
+		ShownDust = Dust;
+		DustInstance->SetScalarParameterValue(TEXT("Dust"), Dust);
+		DustImage->SetVisibility(Dust > 0.01f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (Run.GetState() != ERunState::Running)
+	{
+		return;
+	}
+	Clock += DeltaSeconds;
+	ShowNumbers(false);
+	ShowPowerUps(false);
+
+	auto Follow = [DeltaSeconds](float& Shown, float Target, UProgressBar* Bar)
+	{
+		if (!FMath::IsNearlyEqual(Shown, Target, 0.001f))
+		{
+			Shown = FMath::FInterpTo(Shown, Target, DeltaSeconds, 12.f);
+			Bar->SetPercent(Shown);
+		}
+	};
+	Follow(ShownHealth, Run.GetHealthFraction(), HealthBar);
+	Follow(ShownWater, Run.GetWaterFraction(), WaterBar);
+	if (Run.GetMode() == ERunMode::Level && FMath::Abs(LevelBar->GetPercent() - Run.GetLevelProgress()) > 0.004f)
+	{
+		LevelBar->SetPercent(Run.GetLevelProgress());
+		ShowMissions(false);
+	}
+	const URunBalance& Balance = GameMode->GetBalance();
+	const bool bLowHealth = Run.GetHealthFraction() <= Balance.LowHealthFraction;
+	const bool bLowWater = Run.GetWaterFraction() <= Balance.LowWaterFraction;
+	if (bLowHealth != bLowHealthShown)
+	{
+		bLowHealthShown = bLowHealth;
+		HealthBar->SetFillColorAndOpacity(bLowHealth ? Screens->GetStyle().Red : Screens->GetStyle().Teal);
+	}
+
+	auto Pulse = [DeltaSeconds, this](float& Amount, bool bWarning, UWidget* Widget)
+	{
+		Amount = FMath::Max(0.f, Amount - DeltaSeconds * 4.f);
+		const float Scale = 1.f + 0.4f * Amount + (bWarning ? 0.12f + 0.12f * FMath::Sin(Clock * 9.f) : 0.f);
+		if (Widget->GetRenderTransform().Scale.X != Scale)
+		{
+			Widget->SetRenderScale(FVector2D(Scale));
+		}
+	};
+	Pulse(StarPulse, false, StarImage);
+	Pulse(HealthPulse, bLowHealth, HealthImage);
+	Pulse(WaterPulse, bLowWater, WaterImage);
+
+	if (MessageLeft > 0.f)
+	{
+		MessageLeft = FMath::Max(0.f, MessageLeft - DeltaSeconds);
+		MessageText->SetRenderOpacity(FMath::Min(1.f, MessageLeft * 4.f));
+	}
+}
+
+#undef LOCTEXT_NAMESPACE

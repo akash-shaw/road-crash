@@ -10,6 +10,7 @@
 #include "Game/RoadCrashSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/DrillMachine.h"
+#include "Road/WeatherDefinition.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RunFeedback)
@@ -24,7 +25,7 @@ ARunFeedback::ARunFeedback()
 	RubbleB = {nullptr, 24, 0.7f, 1500.f, 1.f, 1.f};
 	RubbleC = {nullptr, 24, 0.7f, 1500.f, 1.f, 1.f};
 	Slab = {nullptr, 12, 0.85f, 1500.f, 1.f, 1.f};
-	Dust = {nullptr, 40, 0.6f, -120.f, 0.3f, 1.25f};
+	Dust = {nullptr, 52, 0.9f, -80.f, 0.3f, 1.35f};
 	Smoke = {nullptr, 14, 1.3f, -260.f, 0.4f, 1.9f};
 	Drop = {nullptr, 32, 0.6f, 1300.f, 1.f, 1.f};
 	Spark = {nullptr, 32, 0.55f, 500.f, 1.f, 1.f};
@@ -193,6 +194,24 @@ void ARunFeedback::OnRunEvent(const FRunEvent& Event)
 		Burst(EBit::RubbleA, 10, At, 520.f, 620.f);
 		Burst(EBit::Dust, 8, At, 420.f, 160.f);
 		break;
+	case ERunEvent::PowerUpCollected:
+		Play(PowerUpSound);
+		Ring(EBit::Spark, 10, At, 380.f);
+		break;
+	case ERunEvent::ToolboxCollected:
+		Play(PowerUpSound, 1.f, 0.84f);
+		Ring(EBit::Spark, 14, At, 420.f);
+		break;
+	case ERunEvent::BumperUsed:
+		Play(CrashSound, 0.6f, 1.3f);
+		Play(RepairSound, 0.5f, 1.3f);
+		Burst(EBit::RubbleA, 10, At, 520.f, 620.f);
+		Ring(EBit::Spark, 10, At, 420.f);
+		break;
+	case ERunEvent::Repaired:
+		Play(RepairSound);
+		Ring(EBit::Spark, 24, At + FVector(0.0, 0.0, 60.0), 460.f);
+		break;
 	case ERunEvent::LowHealth:
 		Play(LowHealthSound);
 		break;
@@ -302,7 +321,8 @@ void ARunFeedback::ThrowFromDrills(float DeltaSeconds)
 	{
 		const bool bRight = Random.FRand() < 0.5f;
 		const double Outwards = (bRight ? 1.0 : -1.0) * Random.FRandRange(30.f, 190.f);
-		Throw(EBit::Dust, Tip(bRight), FVector(Speed * Random.FRandRange(0.35f, 0.7f), Outwards, Random.FRandRange(40.f, 150.f)), 0.8f + 0.35f * Dryness);
+		// Low and dragged along at first, then left behind while it opens up and thins out.
+		Throw(EBit::Dust, Tip(bRight), FVector(Speed * Random.FRandRange(0.30f, 0.62f), Outwards, Random.FRandRange(20.f, 110.f)), 0.7f + 0.4f * Dryness);
 	}
 
 	DropsDue += Run.GetWater() > 0.f ? 14.f * Density * DeltaSeconds : 0.f;
@@ -315,6 +335,10 @@ void ARunFeedback::ThrowFromDrills(float DeltaSeconds)
 
 void ARunFeedback::MoveBits(float DeltaSeconds)
 {
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const FVector Look = Camera ? Camera->GetCameraRotation().Vector() : FVector::ForwardVector;
+	const FQuat Facing = FRotationMatrix::MakeFromZ(-Look).ToQuat();
+	const double Rise = FMath::Sqrt(FMath::Max(0.0, 1.0 - Look.Z * Look.Z));   // how upright a sprite stands
 	for (int32 Index = 0; Index < static_cast<int32>(EBit::Count); ++Index)
 	{
 		const FBitKind& Kind = GetKind(static_cast<EBit>(Index));
@@ -338,9 +362,27 @@ void ARunFeedback::MoveBits(float DeltaSeconds)
 				Bit.Velocity *= FVector(0.6, 0.6, -0.35);
 			}
 			const float Age = FMath::Min(Bit.Age, 1.f);
+			const bool bDust = Index == static_cast<int32>(EBit::Dust);
+			const bool bSoft = bDust || Index == static_cast<int32>(EBit::Smoke);
+			if (bSoft)
+			{
+				Bit.Velocity.X *= 1.0 - FMath::Min(1.0, 1.6 * DeltaSeconds);   // air slows it down
+			}
 			const float Growth = FMath::Lerp(Kind.StartSize, Kind.EndSize, 1.f - FMath::Square(1.f - Age));
+			if (bDust)
+			{
+				// Dust faces the camera and fades. The flat sprite has no use for its third scale, so that one tells the material how much is left.
+				const double Wide = Bit.Size * Growth;
+				const double Left = FMath::Min(1.f, Age * 8.f) * FMath::Square(1.f - Age);
+				const FQuat Turned = Facing * FQuat(FVector::UpVector, FMath::DegreesToRadians(Bit.Spin.Yaw * (0.3 + 0.1 * Age)));
+				// Lifted by its own height, or the road would cut it off in a hard line.
+				Scratch.Add(FTransform(Turned, Bit.Position + FVector(0.0, 0.0, 50.0 * Wide * Rise), FVector(Wide, Wide, Left)));
+				continue;
+			}
 			const float Shrink = FMath::Clamp((1.f - Age) / 0.35f, 0.f, 1.f);
-			Scratch.Add(FTransform(Bit.Spin * (Age * Kind.Life), Bit.Position, FVector(Bit.Size * Growth * Shrink)));
+			// A cloud flattens and spreads as it settles, instead of shrinking like a ball.
+			const FVector Size = bSoft ? FVector(1.0 + 0.25 * Age, 1.0 + 0.25 * Age, Shrink) * (Bit.Size * Growth * FMath::Sqrt(Shrink)) : FVector(Bit.Size * Growth * Shrink);
+			Scratch.Add(FTransform(Bit.Spin * (Age * Kind.Life * (bSoft ? 0.15f : 1.f)), Bit.Position, Size));
 		}
 		if (bAny || Pool.bShown)
 		{
@@ -363,18 +405,21 @@ double ARunFeedback::SightAt(float Amount, double Clear, double Dusty)
 void ARunFeedback::ShowAir()
 {
 	const float Amount = GameMode->GetRun().GetDust();
-	if (FMath::IsNearlyEqual(Amount, ShownDust, 0.002f))
+	const UWeatherDefinition* Weather = GameMode->GetWeather();
+	if (FMath::IsNearlyEqual(Amount, ShownDust, 0.002f) && Weather == ShownWeather)
 	{
 		return;
 	}
 	ShownDust = Amount;
+	ShownWeather = Weather;
+	Weather = Weather ? Weather : GetDefault<UWeatherDefinition>();
 	// Unreal's fog lets 2^(-density * distance / 1000) of the light through. At the sight distance about 10% is left.
 	const double Sight = SightAt(Amount, ClearSight, GameMode->GetBalance().FullDustSight);
 	const double Thick = FMath::Max(100.0, Sight - ClearAroundMachine * 0.5);
 	Fog->SetFogDensity(static_cast<float>(3.3 * 1000.0 / Thick));
 	Fog->SetStartDistance(ClearAroundMachine);
 	const float Tint = FMath::Clamp(Amount * 2.5f, 0.f, 1.f);
-	Fog->SetFogInscatteringColor(ClearAirColor * (1.f - Tint) + DustColor * Tint);
+	Fog->SetFogInscatteringColor(Weather->Horizon * (1.f - Tint) + DustColor * Weather->DustBrightness * Tint);
 }
 
 void ARunFeedback::Tick(float DeltaSeconds)

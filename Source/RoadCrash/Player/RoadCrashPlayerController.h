@@ -18,6 +18,7 @@ class ROADCRASH_API ARoadCrashPlayerController : public APlayerController
 
 public:
 	ARoadCrashPlayerController();
+	URunScreens* GetScreens() const { return Screens; }
 
 protected:
 	virtual void BeginPlay() override;

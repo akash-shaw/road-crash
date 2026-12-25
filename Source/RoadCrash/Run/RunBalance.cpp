@@ -27,11 +27,17 @@ const FObstacleBalance& URunBalance::GetObstacle(ETrackItem Item) const
 	}
 }
 
+const FTrackSection* URunBalance::SectionAt(ERunMode Mode, double Distance) const
+{
+	return Mode != ERunMode::Level ? nullptr
+		: Sections.FindByPredicate([Part = Distance / LevelLength()](const FTrackSection& Section) { return Part < Section.Until; });
+}
+
 float URunBalance::DifficultyAt(ERunMode Mode, double Distance) const
 {
 	const double Length = Mode == ERunMode::Level ? LevelLength() : EndlessRampMetres * RoadCrash::CmPerMetre;
 	const float Progress = static_cast<float>(FMath::Clamp(Distance / Length, 0.0, 1.0));
-	return Mode == ERunMode::Level ? Progress * LevelEndDifficulty : Progress;
+	return Mode == ERunMode::Level ? FMath::Lerp(LevelStartDifficulty, LevelEndDifficulty, Progress) : Progress;
 }
 
 float URunBalance::SpeedAt(ERunMode Mode, double Distance) const

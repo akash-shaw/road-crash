@@ -57,13 +57,13 @@ UMaterialInterface* UMachineDefinition::GetSkin(int32 Index) const
 #if WITH_EDITOR
 EDataValidationResult UMachineDefinition::IsDataValid(FDataValidationContext& Context) const
 {
-	if (Name.IsEmpty())
+	if (Id.IsNone() || Name.IsEmpty())
 	{
-		Context.AddError(LOCTEXT("Name", "The machine has no name."));
+		Context.AddError(LOCTEXT("Name", "The machine has no Id or no name."));
 	}
-	if (Skins.IsEmpty() || Skins.ContainsByPredicate([](const FMachineSkin& Skin) { return !Skin.Material || Skin.Name.IsEmpty(); }))
+	if (Skins.IsEmpty() || Skins.ContainsByPredicate([](const FMachineSkin& Skin) { return !Skin.Material || Skin.Id.IsNone() || Skin.Name.IsEmpty(); }))
 	{
-		Context.AddError(LOCTEXT("Skins", "A machine needs at least one skin, and each skin a name and a material."));
+		Context.AddError(LOCTEXT("Skins", "A machine needs at least one skin, and each skin an Id, a name and a material."));
 	}
 	if (Parts.IsEmpty() || Parts.ContainsByPredicate([](const FMachinePart& Part) { return !Part.Mesh; }))
 	{

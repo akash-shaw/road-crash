@@ -7,10 +7,18 @@ void FTrackGenerator::Reset(const URunBalance& InBalance, ERunMode InMode, int32
 	Balance = &InBalance;
 	Mode = InMode;
 	Random.Initialize(Seed);
+	ExtraRandom.Initialize(Seed ^ 0x5EED);
 	Items.Reset(128);
 	Rows.Reset(32);
 	LastRowEnd = Balance->ClearStartMetres * RoadCrash::CmPerMetre;
 	NextWater = Balance->SpeedAt(Mode, 0.0) * Balance->SecondsBetweenBottles;
+	NextPowerUp = Balance->SpeedAt(Mode, 0.0) * Balance->SecondsBetweenPowerUps * 0.6;
+	NextToolbox = Balance->SpeedAt(Mode, 0.0) * Balance->SecondsBetweenToolboxes;
+	bToolboxes = true;
+	LastPowerUp = ETrackItem::Count;
+	Sweep = 1;
+	RowsInCorridor = 0;
+	StarsPlaced = 0;
 	SafeLane = RoadCrash::CentreLane;
 	NextId = 1;
 	bFinished = false;
@@ -22,7 +30,8 @@ void FTrackGenerator::SkipTo(double Distance)
 	Items.Reset();
 	Rows.Reset();
 	LastRowEnd = Distance + Balance->ClearStartMetres * RoadCrash::CmPerMetre;
-	NextWater = LastRowEnd;
+	NextWater = NextPowerUp = LastRowEnd;
+	NextToolbox = LastRowEnd + Balance->SpeedAt(Mode, LastRowEnd) * Balance->SecondsBetweenToolboxes;
 	++Revision;
 }
 
@@ -54,13 +63,31 @@ void FTrackGenerator::RemoveAt(int32 Index)
 	++Revision;
 }
 
+void FTrackGenerator::RemoveToolboxes()
+{
+	bToolboxes = false;
+	if (Items.RemoveAll([](const FTrackItem& Item) { return Item.Type == ETrackItem::Toolbox; }) > 0)
+	{
+		++Revision;
+	}
+}
+
+int32 FTrackGenerator::CountStars(const URunBalance& Balance, int32 Seed)
+{
+	FTrackGenerator Whole;
+	Whole.Reset(Balance, ERunMode::Level, Seed);
+	Whole.GenerateTo(Balance.LevelLength());
+	return Whole.StarsPlaced;
+}
+
 void FTrackGenerator::AddItem(ETrackItem Type, double Distance, double Offset)
 {
+	StarsPlaced += Type == ETrackItem::Star;
 	Items.Add({NextId++, Type, Distance, Offset});
 	++Revision;
 }
 
-ETrackItem FTrackGenerator::ChooseObstacle(float Difficulty, bool bAllowPipes)
+ETrackItem FTrackGenerator::ChooseObstacle(float Difficulty, bool bAllowPipes, ETrackItem Favourite)
 {
 	const ETrackItem Types[] = {ETrackItem::Pothole, ETrackItem::Barrier, ETrackItem::Van, ETrackItem::Pipes};
 	float Weights[UE_ARRAY_COUNT(Types)] = {};
@@ -68,8 +95,9 @@ ETrackItem FTrackGenerator::ChooseObstacle(float Difficulty, bool bAllowPipes)
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Types); ++Index)
 	{
 		const FObstacleBalance& Obstacle = Balance->GetObstacle(Types[Index]);
-		const bool bAllowed = Difficulty >= Obstacle.MinDifficulty && (bAllowPipes || Types[Index] != ETrackItem::Pipes);
-		Weights[Index] = bAllowed ? Obstacle.Weight : 0.f;
+		const bool bFavourite = Types[Index] == Favourite;
+		const bool bAllowed = (bFavourite || Difficulty >= Obstacle.MinDifficulty) && (bAllowPipes || Types[Index] != ETrackItem::Pipes);
+		Weights[Index] = !bAllowed ? 0.f : bFavourite ? 8.f * Obstacle.Weight : Obstacle.Weight;
 		Total += Weights[Index];
 	}
 	float Pick = Random.FRand() * Total;
@@ -84,32 +112,82 @@ ETrackItem FTrackGenerator::ChooseObstacle(float Difficulty, bool bAllowPipes)
 	return ETrackItem::Barrier;
 }
 
-void FTrackGenerator::AddRow()
+int32 FTrackGenerator::ChooseSafeLane(const FTrackSection* Section)
 {
-	const float Difficulty = Balance->DifficultyAt(Mode, LastRowEnd);
-	// Speed rises with distance. Looking a little ahead keeps the promised time true for the whole gap.
-	const double Speed = Balance->SpeedAt(Mode, LastRowEnd + 10000.0);
-
-	// A new safe lane: often the same, usually the next one, sometimes all the way across.
+	constexpr int32 LastLane = RoadCrash::NumLanes - 1;
 	const int32 PreviousLane = SafeLane;
+	const ETrackPattern Pattern = Section ? Section->Pattern : ETrackPattern::Mixed;
+	if (Pattern == ETrackPattern::Crossing)
+	{
+		return PreviousLane == RoadCrash::CentreLane ? (Random.FRand() < 0.5f ? 0 : LastLane) : LastLane - PreviousLane;
+	}
+	RowsInCorridor = Pattern == ETrackPattern::Corridor ? RowsInCorridor + 1 : 0;
+	if (Pattern == ETrackPattern::Slalom || Pattern == ETrackPattern::Corridor)
+	{
+		if (Pattern == ETrackPattern::Corridor && RowsInCorridor % 3 != 1)
+		{
+			return PreviousLane;
+		}
+		if (PreviousLane + Sweep < 0 || PreviousLane + Sweep > LastLane) { Sweep = -Sweep; }
+		return PreviousLane + Sweep;
+	}
+
+	// Mixed: often the same lane, usually the next one, sometimes all the way across.
 	const float LaneRoll = Random.FRand();
 	int32 NewLane = PreviousLane;
 	if (LaneRoll > Balance->SameLaneChance)
 	{
 		const int32 Step = LaneRoll > 1.f - Balance->FarLaneChance ? 2 : 1;
 		const int32 Direction = Random.FRand() < 0.5f ? -1 : 1;
-		NewLane = FMath::Clamp(PreviousLane + Step * Direction, 0, RoadCrash::NumLanes - 1);
+		NewLane = FMath::Clamp(PreviousLane + Step * Direction, 0, LastLane);
 		if (NewLane == PreviousLane)
 		{
-			NewLane = FMath::Clamp(PreviousLane - Step * Direction, 0, RoadCrash::NumLanes - 1);
+			NewLane = FMath::Clamp(PreviousLane - Step * Direction, 0, LastLane);
 		}
 	}
+	return NewLane;
+}
+
+ETrackItem FTrackGenerator::ChooseExtra(double Distance)
+{
+	const double Speed = Balance->SpeedAt(Mode, Distance);
+	if (Balance->SecondsBetweenToolboxes > 0.f && Distance >= NextToolbox)
+	{
+		NextToolbox = Distance + Speed * Balance->SecondsBetweenToolboxes;
+		return ETrackItem::Toolbox;
+	}
+	if (Balance->SecondsBetweenPowerUps > 0.f && Distance >= NextPowerUp)
+	{
+		NextPowerUp = Distance + Speed * Balance->SecondsBetweenPowerUps * ExtraRandom.FRandRange(0.8f, 1.2f);
+		// Never the same one twice in a row.
+		static constexpr ETrackItem Kinds[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet};
+		const int32 Last = static_cast<int32>(LastPowerUp) - static_cast<int32>(Kinds[0]);
+		const int32 Pick = LastPowerUp == ETrackItem::Count ? ExtraRandom.RandHelper(3) : (Last + 1 + ExtraRandom.RandHelper(2)) % 3;
+		LastPowerUp = Kinds[Pick];
+		return LastPowerUp;
+	}
+	return ETrackItem::Count;
+}
+
+void FTrackGenerator::AddRow()
+{
+	const float Difficulty = Balance->DifficultyAt(Mode, LastRowEnd);
+	// Speed rises with distance. Looking a little ahead keeps the promised time true for the whole gap.
+	const double Speed = Balance->SpeedAt(Mode, LastRowEnd + 10000.0);
+
+	const FTrackSection* Section = Balance->SectionAt(Mode, LastRowEnd);
+	const ETrackItem Favourite = Section ? Section->Favourite : ETrackItem::Count;
+	const int32 PreviousLane = SafeLane;
+	const int32 NewLane = ChooseSafeLane(Section);
 	const int32 LaneChanges = FMath::Abs(NewLane - PreviousLane);
 
 	// Which obstacles stand in the other lanes?
 	struct FPlaced { ETrackItem Type; double Offset; };
 	TArray<FPlaced, TInlineAllocator<RoadCrash::NumLanes>> Placed;
-	const float BlockChance = FMath::Lerp(Balance->BlockChanceEasy, Balance->BlockChanceHard, Difficulty);
+	// A corridor and a crossing have both other lanes closed, and a slalom usually, or the pattern could not be seen.
+	const ETrackPattern Pattern = Section ? Section->Pattern : ETrackPattern::Mixed;
+	const float BlockChance = FMath::Max(FMath::Lerp(Balance->BlockChanceEasy, Balance->BlockChanceHard, Difficulty),
+		Pattern == ETrackPattern::Corridor || Pattern == ETrackPattern::Crossing ? 1.1f : Pattern == ETrackPattern::Slalom ? 0.7f : 0.f);
 	TArray<int32, TInlineAllocator<RoadCrash::NumLanes>> Blocked;
 	for (int32 Lane = 0; Lane < RoadCrash::NumLanes; ++Lane)
 	{
@@ -124,7 +202,7 @@ void FTrackGenerator::AddRow()
 		Blocked.Add(PreviousLane != NewLane ? PreviousLane : (NewLane == RoadCrash::CentreLane ? (Random.FRand() < 0.5f ? 0 : 2) : RoadCrash::CentreLane));
 	}
 	const bool bPipesFit = Blocked.Num() == 2 && Blocked[1] - Blocked[0] == 1;
-	const ETrackItem First = ChooseObstacle(Difficulty, bPipesFit);
+	const ETrackItem First = ChooseObstacle(Difficulty, bPipesFit, Favourite);
 	if (First == ETrackItem::Pipes)
 	{
 		Placed.Add({First, Balance->LaneOffset(0.5 * (Blocked[0] + Blocked[1]))});
@@ -134,7 +212,7 @@ void FTrackGenerator::AddRow()
 		Placed.Add({First, Balance->LaneOffset(Blocked[0])});
 		for (int32 Index = 1; Index < Blocked.Num(); ++Index)
 		{
-			Placed.Add({ChooseObstacle(Difficulty, false), Balance->LaneOffset(Blocked[Index])});
+			Placed.Add({ChooseObstacle(Difficulty, false, Favourite), Balance->LaneOffset(Blocked[Index])});
 		}
 	}
 	double HalfLength = 0.0;
@@ -169,9 +247,15 @@ void FTrackGenerator::AddRow()
 		AddItem(ETrackItem::Water, Centre, SafeOffset);
 		NextWater += Balance->SpeedAt(Mode, Centre) * Balance->SecondsBetweenBottles;
 	}
+	const ETrackItem PowerUp = bWater ? ETrackItem::Count : ChooseExtra(Centre);
+	// Without toolboxes the place stays empty, so that the stars of a level never depend on how it is played.
+	if (PowerUp != ETrackItem::Count && (PowerUp != ETrackItem::Toolbox || bToolboxes))
+	{
+		AddItem(PowerUp, Centre, SafeOffset);
+	}
 	if (Random.FRand() < Balance->StarLineChance)
 	{
-		const double Last = bWater ? Centre - Balance->StarSpacing : Centre;
+		const double Last = bWater || PowerUp != ETrackItem::Count ? Centre - Balance->StarSpacing : Centre;
 		const double Earliest = LastRowEnd + 2.0 * Balance->MachineHalfLength + Speed * (Balance->StarDelay + LaneChanges * Balance->LaneChangeTime);
 		const int32 Wanted = Random.RandRange(FMath::Min(Balance->MinStarsInLine, Balance->MaxStarsInLine), Balance->MaxStarsInLine);
 		for (int32 Index = 0; Index < Wanted && Last - Index * Balance->StarSpacing > Earliest; ++Index)

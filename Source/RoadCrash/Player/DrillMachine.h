@@ -33,6 +33,13 @@ public:
 	/** Replaces the machine. The run does not notice. */
 	void ShowMachine(const UMachineDefinition* NewMachine, int32 NewSkin);
 	const UMachineDefinition* GetMachine() const { return Machine; }
+
+	/** In the garage: the camera comes closer and the machine turns slowly. Only in the menu. */
+	void SetShowcase(bool bOn) { bShowcase = bOn; }
+
+	/** Part of the way from the menu view to the run view. It goes on during a pause, or a pause right after the start would freeze the camera on its way. */
+	static float NextCameraBlend(float Blend, ERunState State, float DeltaSeconds, float BlendTime);
+	float GetCameraBlend() const { return CameraBlend; }
 	/** Everything the machine is made of now, without the broken road around the drills. */
 	TArray<UStaticMeshComponent*> GetPieces() const;
 
@@ -50,6 +57,10 @@ protected:
 	/** Broken road around the drills. It moves along with them and jumps at every stroke. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
 	TObjectPtr<UStaticMeshComponent> Impact;
+
+	/** Light of the headlights on the road. A flat glowing shape, because a real lamp would cost every pixel it reaches. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
+	TObjectPtr<UStaticMeshComponent> Headlights;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> Camera;
@@ -85,6 +96,16 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Camera")
 	FRotator MenuCameraRotation = FRotator(-12.f, -142.f, 0.f);
+
+	/** Place in the garage. */
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	FVector GarageCameraLocation = FVector(640.f, 0.f, 250.f);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	FRotator GarageCameraRotation = FRotator(-32.f, 180.f, 0.f);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Camera", meta = (Units = "deg"))
+	float GarageTurnPerSecond = 28.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Camera", meta = (Units = "s", ClampMin = 0.05))
 	float CameraBlendTime = 0.7f;
@@ -171,6 +192,10 @@ private:
 	float CameraSide = 0.f;
 	/** 0 is the menu view, 1 the view during a run. */
 	float CameraBlend = 0.f;
+	bool bShowcase = false;
+	/** 0 is the menu view, 1 the garage view. */
+	float GarageBlend = 0.f;
+	double GarageTurn = 0.0;
 	/** 1 at a hit, then falls. Shakes the camera. */
 	float HitPulse = 0.f;
 	float ShownFlash = 0.f;

@@ -7,8 +7,9 @@
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
 #include "HAL/IConsoleManager.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/MachineDefinition.h"
+#include "Progress/Campaign.h"
+#include "Road/EnvironmentDefinition.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RoadView)
@@ -52,18 +53,6 @@ UInstancedStaticMeshComponent* ARoadView::AddInstances(UStaticMesh* Mesh, int32 
 	return Component;
 }
 
-UStaticMeshComponent* ARoadView::AddBackdrop(UStaticMesh* Mesh)
-{
-	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
-	Component->SetStaticMesh(Mesh);
-	Component->SetMobility(EComponentMobility::Movable);
-	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Component->SetCastShadow(false);
-	Component->SetupAttachment(Backdrop);
-	Component->RegisterComponent();
-	return Component;
-}
-
 void ARoadView::BeginPlay()
 {
 	Super::BeginPlay();
@@ -77,18 +66,6 @@ void ARoadView::BeginPlay()
 	AddTickPrerequisiteActor(GameMode.Get());
 	GameMode->OnRunStateChanged.AddUObject(this, &ARoadView::OnRunStateChanged);
 
-	Backdrop = NewObject<USceneComponent>(this);
-	Backdrop->SetupAttachment(RootComponent);
-	Backdrop->RegisterComponent();
-
-	for (UStaticMesh* Mesh : SegmentMeshes)
-	{
-		SegmentInstances.Add(AddInstances(Mesh, NumSegments, false));
-	}
-	for (const FSceneryKind& Kind : Scenery)
-	{
-		SceneryInstances.Add(AddInstances(Kind.Mesh, NumSegments * Kind.PerSegment, true));
-	}
 	for (UStaticMesh* Mesh : DamageMeshes)
 	{
 		DamageInstances.Add(AddInstances(Mesh, PiecesOfEachDamageMesh, false, 2));
@@ -117,23 +94,13 @@ void ARoadView::BeginPlay()
 		Finish->SetupAttachment(RootComponent);
 		Finish->RegisterComponent();
 	}
-	if (HillsMesh)
-	{
-		AddBackdrop(HillsMesh);
-	}
-	if (CloudMesh && Clouds.Num() > 0)
-	{
-		UInstancedStaticMeshComponent* Component = AddInstances(CloudMesh, 0, false);
-		Component->AttachToComponent(Backdrop, FAttachmentTransformRules::SnapToTargetIncludingScale);
-		Component->AddInstances(Clouds, false);
-	}
-	if (SkyMesh && SkyMaterial)
-	{
-		UStaticMeshComponent* Component = AddBackdrop(SkyMesh);
-		Component->SetRelativeScale3D(FVector(SkyScale));
-		Sky = UMaterialInstanceDynamic::Create(SkyMaterial, this);
-		Component->SetMaterial(0, Sky);
-	}
+	Hills = NewObject<UStaticMeshComponent>(this);
+	Hills->SetMobility(EComponentMobility::Movable);
+	Hills->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hills->SetCastShadow(false);
+	Hills->SetupAttachment(RootComponent);
+	Hills->RegisterComponent();
+	Used.SetNum(NumSegments);
 	if (URoadCrashSettings* Settings = GetGameInstance()->GetSubsystem<URoadCrashSettings>())
 	{
 		Settings->OnChanged.AddUObject(this, &ARoadView::OnQualityChanged);
@@ -152,11 +119,6 @@ void ARoadView::OnQualityChanged()
 	{
 		ShadowInstances->SetVisibility(bBlobShadows);
 	}
-	for (UInstancedStaticMeshComponent* Component : SceneryInstances)
-	{
-		// All instances are drawn again for shadows, however far away they are. Only High can afford that beside the road.
-		Component->SetCastShadow(Quality >= 2);
-	}
 	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : NearItems)
 	{
 		Pair.Value->SetForcedLodModel(Settings ? Settings->GetMeshLod() + 1 : 1);   // 0 would let the engine choose
@@ -166,7 +128,10 @@ void ARoadView::OnQualityChanged()
 		Pair.Value->SetForcedLodModel(Pair.Value->GetStaticMesh()->GetNumLODs());
 		Pair.Value->SetCastShadow(Quality >= 2 && Pair.Key != ETrackItem::Pothole);
 	}
-	ShownFirst = MIN_int64;
+	if (ShownRun >= 0 && Quality != PreparedQuality)
+	{
+		PrepareRoadside();
+	}
 }
 
 void ARoadView::OnRunStateChanged(ERunState State)
@@ -180,7 +145,7 @@ void ARoadView::OnRunStateChanged(ERunState State)
 void ARoadView::ResetForRun()
 {
 	ShownRun = GameMode->GetRunNumber();
-	ShownFirst = MIN_int64;
+	PrepareRoadside();
 	NextDamage = 0;
 	Scratch.Init(HiddenAt(GameMode->GetRun().GetDistance()), PiecesOfEachDamageMesh);
 	for (UInstancedStaticMeshComponent* Component : DamageInstances)
@@ -201,24 +166,9 @@ void ARoadView::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
-	Backdrop->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
-	if (Sky && !FMath::IsNearlyEqual(Run.GetDust(), ShownDust, 0.002f))
-	{
-		ShownDust = Run.GetDust();
-		Sky->SetScalarParameterValue(TEXT("Dust"), ShownDust);
-	}
-
-	const int64 First = FirstSegment(Run.GetDistance(), SegmentLength);
-	const bool bNewSegment = First != ShownFirst;
-	if (bNewSegment)
-	{
-		const int64 From = FirstToFill(First, ShownFirst, NumSegments);
-		ShownFirst = First;
-		for (int64 Segment = From; Segment < First + NumSegments; ++Segment)
-		{
-			FillSegment(Segment);
-		}
-	}
+	Hills->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
+	const bool bNewSegment = FirstSegment(Run.GetDistance(), SegmentLength) != ShownFirst;
+	MoveSegments();
 	LayDamage();
 	if (Run.GetState() != ERunState::Paused)
 	{
@@ -226,54 +176,160 @@ void ARoadView::Tick(float DeltaSeconds)
 	}
 }
 
-double ARoadView::GroundHeightAt(double Along, double Side) const
+void ARoadView::PrepareRoadside()
 {
-	const int32 Rows = FMath::RoundToInt32(SegmentLength / GroundStep);   // the ground repeats after the last row
-	const int32 Columns = Rows > 0 ? GroundHeights.Num() / Rows : 0;
-	if (Columns < 2)
+	ShownFirst = MIN_int64;
+	NextFar = MIN_int64;
+	for (int32 Slot = 0; Slot < Used.Num(); ++Slot)
 	{
-		return 0.0;
+		EmptySegment(Slot);
 	}
-	const double X = FMath::Clamp(Along / GroundStep, 0.0, Rows - 0.001);
-	const double Y = FMath::Clamp(Side / GroundStep + 0.5 * (Columns - 1), 0.0, Columns - 1.001);
-	const int32 Row = FMath::FloorToInt32(X);
-	const int32 Column = FMath::FloorToInt32(Y);
-	auto At = [this, Rows, Columns](int32 R, int32 C) { return static_cast<double>(GroundHeights[(R % Rows) * Columns + C]); };
-	return FMath::BiLerp(At(Row, Column), At(Row + 1, Column), At(Row, Column + 1), At(Row + 1, Column + 1), X - Row, Y - Column);
+	const UEnvironmentDefinition* Wanted = GameMode->GetEnvironment();
+	if (!Wanted)
+	{
+		return;
+	}
+	TArray<int32> NewOrder = Wanted->Resolve(GameMode->GetRoadside());
+	if (Wanted == Environment && NewOrder == Order && Quality == PreparedQuality)
+	{
+		return;
+	}
+	if (Wanted != Environment)
+	{
+		for (const TArray<TObjectPtr<UInstancedStaticMeshComponent>>* List : {&NearScenery, &FarScenery})
+		{
+			for (UInstancedStaticMeshComponent* Component : *List) { Component->DestroyComponent(); }
+		}
+		NearScenery.Reset();
+		FarScenery.Reset();
+		Environment = Wanted;
+		TArray<TObjectPtr<UStaticMesh>> All(Environment->Meshes);
+		All.Append(Environment->Roads);
+		for (UStaticMesh* Mesh : All)
+		{
+			NearScenery.Add(AddInstances(Mesh, 0, false));
+			FarScenery.Add(AddInstances(Mesh, 0, false));
+			FarScenery.Last()->SetForcedLodModel(Mesh->GetNumLODs());
+		}
+		Hills->SetStaticMesh(Environment->Hills);
+	}
+	Order = MoveTemp(NewOrder);
+	PreparedQuality = Quality;
+
+	TArray<UEnvironmentDefinition::FNeed> Needs = Environment->CountNeeds(Order, NearSegments, NumSegments, Quality);
+	for (int32 Kind = 0; Kind < Environment->Roads.Num(); ++Kind)
+	{
+		UEnvironmentDefinition::FNeed& Most = Needs.AddDefaulted_GetRef();
+		for (int32 First = 0; First < 5; ++First)
+		{
+			UEnvironmentDefinition::FNeed Now;
+			for (int32 Offset = 0; Offset < NumSegments; ++Offset)
+			{
+				(Offset < NearSegments ? Now.Near : Now.Far) += RoadKind(First + Offset, Environment->Roads.Num()) == Kind;
+			}
+			Most.Near = FMath::Max(Most.Near, Now.Near);
+			Most.Far = FMath::Max(Most.Far, Now.Far);
+		}
+	}
+	FreeNear.SetNum(Needs.Num());
+	FreeFar.SetNum(Needs.Num());
+	for (int32 Index = 0; Index < Needs.Num(); ++Index)
+	{
+		auto Resize = [this](UInstancedStaticMeshComponent& Component, int32 Count, TArray<int32>& Free, bool bShadow)
+		{
+			if (Component.GetInstanceCount() != Count)
+			{
+				Component.ClearInstances();
+				Scratch.Init(HiddenAt(0.0), Count);
+				Component.AddInstances(Scratch, false);
+			}
+			Component.SetCastShadow(bShadow);
+			Free.Reset();
+			for (int32 Instance = Count - 1; Instance >= 0; --Instance) { Free.Add(Instance); }
+		};
+		// Shadows draw an object once more. Beside the road only High can afford that, and only for what is near.
+		const bool bLand = Index >= Environment->Meshes.Num() || Order.ContainsByPredicate([this, Index](int32 Section) { return Environment->Sections[Section].Ground == Index; });
+		Resize(*NearScenery[Index], Needs[Index].Near, FreeNear[Index], Quality >= 2 && !bLand);
+		Resize(*FarScenery[Index], Needs[Index].Far, FreeFar[Index], false);
+		NearScenery[Index]->SetForcedLodModel(Quality == 0 && !bLand ? FMath::Min(2, NearScenery[Index]->GetStaticMesh()->GetNumLODs()) : 1);
+	}
 }
 
-void ARoadView::FillSegment(int64 Segment)
+void ARoadView::MoveSegments()
+{
+	if (!Environment || Order.IsEmpty())
+	{
+		return;
+	}
+	if (NextFar != MIN_int64)
+	{
+		FillSegment(NextFar, false);
+		NextFar = MIN_int64;
+	}
+	const int64 First = FirstSegment(GameMode->GetRun().GetDistance(), SegmentLength);
+	if (First == ShownFirst)
+	{
+		return;
+	}
+	if (First == ShownFirst + 1)
+	{
+		// The one left behind first, then the one that comes near. Only then are there enough free instances for a new one,
+		// which is so far away that nobody sees it arrive a frame late.
+		EmptySegment(SlotOf(ShownFirst, NumSegments));
+		FillSegment(First + NearSegments - 1, true);
+		NextFar = First + NumSegments - 1;
+	}
+	else
+	{
+		for (int32 Slot = 0; Slot < NumSegments; ++Slot) { EmptySegment(Slot); }
+		for (int64 Segment = First; Segment < First + NumSegments; ++Segment) { FillSegment(Segment, Segment < First + NearSegments); }
+	}
+	ShownFirst = First;
+}
+
+void ARoadView::EmptySegment(int32 Slot)
+{
+	const FTransform Hidden = HiddenAt(GameMode->GetRun().GetDistance());
+	for (const FUsed& Item : Used[Slot])
+	{
+		(Item.bNear ? NearScenery : FarScenery)[Item.Mesh]->UpdateInstanceTransform(Item.Instance, Hidden, false, false, true);
+		(Item.bNear ? FreeNear : FreeFar)[Item.Mesh].Add(Item.Instance);
+	}
+	Used[Slot].Reset();
+}
+
+void ARoadView::FillSegment(int64 Segment, bool bNear)
 {
 	const int32 Slot = SlotOf(Segment, NumSegments);
+	EmptySegment(Slot);
 	const double Start = Segment * static_cast<double>(SegmentLength);
-	for (UInstancedStaticMeshComponent* Component : SegmentInstances)
+	const FRoadsideSection& Section = Environment->Sections[Order[SlotOf(Segment, Order.Num())]];
+	FRandomStream Random(static_cast<int32>(HashCombineFast(GetTypeHash(Segment), 7919u)));
+	auto Place = [this, Slot, bNear](int32 Mesh, const FTransform& Transform)
 	{
-		Component->UpdateInstanceTransform(Slot, FTransform(FVector(Start, 0.0, 0.0)), false, false, true);
-	}
-
-	const float Density = static_cast<float>(SceneryDensity[Quality]);
-	for (int32 Index = 0; Index < Scenery.Num(); ++Index)
-	{
-		const FSceneryKind& Kind = Scenery[Index];
-		FRandomStream Random(static_cast<int32>(HashCombineFast(GetTypeHash(Segment), GetTypeHash(Index * 7919 + 17))));
-		Scratch.Reset();
-		for (int32 Place = 0; Place < Kind.PerSegment; ++Place)
+		TArray<int32>& Free = (bNear ? FreeNear : FreeFar)[Mesh];
+		if (!Free.IsEmpty())
 		{
-			// Every number is drawn even for hidden objects, so that quality removes objects without moving the others.
-			const double Side = Place % 2 == 0 ? -1.0 : 1.0;
-			const bool bThere = Random.FRand() < Kind.Chance;
-			const bool bInQuality = !Kind.bReduceOnLowerQuality || Random.FRand() < Density;
-			const double Row = Place / 2;
-			const double Rows = FMath::DivideAndRoundUp(Kind.PerSegment, 2);
-			const double Along = Kind.bInLine ? (Row + 0.5) / Rows : (Row + Random.FRand()) / Rows;
-			const double Across = FMath::Lerp(Kind.Near, Kind.Far, Random.FRand());
-			const double Yaw = Kind.bInLine ? 0.0 : Random.FRandRange(-180.f, 180.f);
-			const double Scale = Random.FRandRange(Kind.MinScale, Kind.MaxScale);
-			Scratch.Add(bThere && bInQuality
-				? FTransform(FRotator(0.0, Yaw, 0.0), FVector(Start + Along * SegmentLength, Side * Across, GroundHeightAt(Along * SegmentLength, Side * Across) - 4.0), FVector(Scale))
-				: HiddenAt(Start));
+			const int32 Instance = Free.Pop(EAllowShrinking::No);
+			(bNear ? NearScenery : FarScenery)[Mesh]->UpdateInstanceTransform(Instance, Transform, false, false, true);
+			Used[Slot].Add({Mesh, Instance, bNear});
 		}
-		SceneryInstances[Index]->BatchUpdateInstancesTransforms(Slot * Kind.PerSegment, Scratch, false, false, true);
+	};
+	Place(Environment->Meshes.Num() + RoadKind(Segment, Environment->Roads.Num()), FTransform(FVector(Start, 0.0, 0.0)));
+	Place(Section.Ground, FTransform(FVector(Start, 0.0, 0.0)));
+
+	for (const FSceneryPlace& Item : Section.Places)
+	{
+		// Every number is drawn also for hidden objects, so that quality removes objects without moving the others.
+		const double Along = Item.At.X + Item.Vary * Random.FRandRange(-1.f, 1.f);
+		const double Across = Item.At.Y + Item.Vary * Random.FRandRange(-1.f, 1.f);
+		const double Turn = Random.FRandRange(-180.f, 180.f);
+		const double Size = Item.Scale * (Item.Vary > 0.f ? Random.FRandRange(0.88f, 1.14f) : 1.f);
+		if (Item.Preset <= Quality)
+		{
+			Place(Item.Mesh, FTransform(FRotator(0.0, Item.bAnyYaw ? Turn : Item.Yaw, 0.0),
+				FVector(Start + Along, Across, Environment->GroundHeightAt(Along, Across, SegmentLength) + Item.Lift - 3.0), FVector(Size)));
+		}
 	}
 }
 
@@ -294,7 +350,9 @@ void ARoadView::LayDamage()
 	{
 		// A piece is laid when the path on both sides of it is known, which happens while the machine still covers it.
 		const double Side = FMath::Lerp(LastDrill.Y, Now.Y, (NextDamageAt - LastDrill.X) / FMath::Max(Now.X - LastDrill.X, UE_KINDA_SMALL_NUMBER));
-		PlaceDamage(FVector2D(NextDamageAt - DamageSpacing, DamagePath[1]), 0.5 * (Side - DamagePath[0]), 0.5 * (Side + DamagePath[0]) - DamagePath[1]);
+		// Each piece is one part of a smooth curve (a quadratic B-spline), so that neighbours meet at the same place and in the same direction.
+		const double Curve = 0.5 * (Side + DamagePath[0]) - DamagePath[1];
+		PlaceDamage(FVector2D(NextDamageAt - DamageSpacing, DamagePath[1] + 0.25 * Curve), 0.5 * (Side - DamagePath[0]), Curve);
 		DamagePath[0] = DamagePath[1];
 		DamagePath[1] = Side;
 	}
@@ -408,12 +466,12 @@ void ARoadView::ShowItems(bool bChanged)
 		}
 		Scratch.Add(FTransform(FQuat::Identity, FVector(Item.Distance, Item.Offset, 1.6), Size));
 	}
-	const int32 Used = Scratch.Num();
+	const int32 Shown = Scratch.Num();
 	while (Scratch.Num() < ShownShadows)
 	{
 		Scratch.Add(HiddenAt(Run.GetDistance()));
 	}
-	ShownShadows = Used;
+	ShownShadows = Shown;
 	ShadowInstances->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
 }
 

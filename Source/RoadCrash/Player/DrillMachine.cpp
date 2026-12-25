@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
+#include "Road/WeatherDefinition.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(DrillMachine)
@@ -26,6 +27,13 @@ ADrillMachine::ADrillMachine()
 	Impact->SetGenerateOverlapEvents(false);
 	Impact->SetCastShadow(false);
 	Impact->SetVisibility(false);
+
+	Headlights = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Headlights"));
+	Headlights->SetupAttachment(Ground);
+	Headlights->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Headlights->SetGenerateOverlapEvents(false);
+	Headlights->SetCastShadow(false);
+	Headlights->SetVisibility(false);
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
@@ -181,6 +189,8 @@ void ADrillMachine::OnRunStateChanged(ERunState State)
 			Pitch.Speed = 90.f * Lively;   // it leans back as it pulls away
 		}
 	}
+	const UWeatherDefinition* Weather = GameMode->GetWeather();
+	Headlights->SetVisibility(Weather && Weather->Night > 0.f && Headlights->GetStaticMesh() && State != ERunState::Menu);
 	if (State == ERunState::Menu)
 	{
 		CameraBlend = 0.f;
@@ -211,8 +221,13 @@ void ADrillMachine::Tick(float DeltaSeconds)
 			MoveParts(DeltaSeconds);
 			ShowFlash();
 		}
-		MoveCamera(DeltaSeconds);
 	}
+	MoveCamera(DeltaSeconds);
+}
+
+float ADrillMachine::NextCameraBlend(float Blend, ERunState State, float DeltaSeconds, float BlendTime)
+{
+	return FMath::FInterpConstantTo(Blend, State == ERunState::Menu ? 0.f : 1.f, DeltaSeconds, 1.f / BlendTime);
 }
 
 void ADrillMachine::MoveBody(float DeltaSeconds)
@@ -240,7 +255,9 @@ void ADrillMachine::MoveBody(float DeltaSeconds)
 
 	// The wheels take half of the lean, so the body never touches them.
 	const float Lean = -Turn * LeanInLane * Lively;
-	Ground->SetRelativeLocationAndRotation(FVector(0.0, Run.GetOffset(), 0.0), FRotator(0.f, Turn * TurnIntoLane, 0.5f * Lean));
+	const bool bTurning = bShowcase && Run.GetState() == ERunState::Menu;
+	GarageTurn = bTurning ? FMath::Fmod(GarageTurn + GarageTurnPerSecond * DeltaSeconds, 360.0) : 0.0;
+	Ground->SetRelativeLocationAndRotation(FVector(0.0, Run.GetOffset(), 0.0), FRotator(0.f, Turn * TurnIntoLane + GarageTurn, 0.5f * Lean));
 	Chassis->SetRelativeLocationAndRotation(
 		Shake + FVector(0.0, 0.0, FMath::Max(Heave.Value, -3.f) - 3.f * Broken),
 		FRotator(Pitch.Value - 2.5f * Broken, 0.f, 0.5f * Lean + 6.f * Broken));
@@ -351,8 +368,9 @@ void ADrillMachine::ShowFlash()
 
 void ADrillMachine::MoveCamera(float DeltaSeconds)
 {
-	const float Target = GameMode.IsValid() && GameMode->GetRun().GetState() != ERunState::Menu ? 1.f : 0.f;
-	CameraBlend = FMath::FInterpConstantTo(CameraBlend, Target, DeltaSeconds, 1.f / CameraBlendTime);
+	const ERunState State = GameMode.IsValid() ? GameMode->GetRun().GetState() : ERunState::Menu;
+	CameraBlend = NextCameraBlend(CameraBlend, State, DeltaSeconds, CameraBlendTime);
+	GarageBlend = State == ERunState::Menu ? FMath::FInterpTo(GarageBlend, bShowcase ? 1.f : 0.f, DeltaSeconds, 9.f) : 0.f;
 	const float Blend = FMath::InterpEaseInOut(0.f, 1.f, CameraBlend, 2.5f);
 
 	float SpeedPart = 0.f;
@@ -366,7 +384,7 @@ void ADrillMachine::MoveCamera(float DeltaSeconds)
 	const float Shake = HitShake * HitPulse * HitPulse;
 	const FVector RunLocation = RunCameraLocation + FVector(0.0, CameraSide + Shake * 0.5 * FMath::Sin(Clock * 43.0), Shake * FMath::Sin(Clock * 57.0));
 	Camera->SetRelativeLocationAndRotation(
-		FMath::Lerp(MenuCameraLocation, RunLocation, Blend),
-		FQuat::Slerp(MenuCameraRotation.Quaternion(), FRotator(RunCameraPitch, 0.f, 0.f).Quaternion(), Blend));
+		FMath::Lerp(FMath::Lerp(MenuCameraLocation, GarageCameraLocation, GarageBlend), RunLocation, Blend),
+		FQuat::Slerp(FQuat::Slerp(MenuCameraRotation.Quaternion(), GarageCameraRotation.Quaternion(), GarageBlend), FRotator(RunCameraPitch, 0.f, 0.f).Quaternion(), Blend));
 	Camera->SetFieldOfView(RunCameraAngle + SpeedCameraAngle * SpeedPart * Blend);
 }

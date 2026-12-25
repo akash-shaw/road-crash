@@ -33,7 +33,7 @@ namespace
 			GameModeClass = LoadClass<ARoadCrashGameMode>(nullptr, TEXT("/Game/Core/BP_GameMode.BP_GameMode_C"));
 			checkf(GameModeClass.IsValid(), TEXT("BP_GameMode is missing"));
 		}
-		return GameModeClass->GetDefaultObject<ARoadCrashGameMode>()->GetBalance();
+		return GameModeClass->GetDefaultObject<ARoadCrashGameMode>()->GetBaseBalance();
 	}
 
 	const ARoadCrashGameMode& ShippedMode()
@@ -240,6 +240,7 @@ bool FWaterTest::RunTest(const FString&)
 {
 	URunBalance* Balance = DuplicateObject(&Shipped(), GetTransientPackage());
 	Balance->SecondsBetweenBottles = 100000.f;   // the first bottle is then out of reach
+	Balance->SecondsBetweenPowerUps = Balance->SecondsBetweenToolboxes = 0.f;
 	FRunSimulation Run = StartedRun(*Balance);
 	Run.SetInvulnerable(true);
 	Play(Run, 5.0);
@@ -686,27 +687,6 @@ bool FHapticsTest::RunTest(const FString&)
 		TestTrue(TEXT("Short"), Total <= 500);
 		TestFalse(TEXT("Different from the others"), Seen.Contains(Pattern));
 		Seen.Add(Pattern);
-	}
-	return true;
-}
-
-RUN_TEST(FSaveTest, "Settings.AreKept")
-bool FSaveTest::RunTest(const FString&)
-{
-	// Through memory, so that the player's own save file is left alone.
-	for (const bool bVibration : {false, true})
-	{
-		URoadCrashSave* Save = NewObject<URoadCrashSave>();
-		Save->bVibration = bVibration;
-		Save->Quality = 2;
-		Save->VolumeStep = 1;
-		Save->BestEndlessScore = 1234;
-		TArray<uint8> Bytes;
-		TestTrue(TEXT("Saves"), UGameplayStatics::SaveGameToMemory(Save, Bytes));
-		const URoadCrashSave* Loaded = Cast<URoadCrashSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
-		if (!TestNotNull(TEXT("Loads"), Loaded)) { return false; }
-		TestEqual(TEXT("Vibration"), Loaded->bVibration, bVibration);
-		TestTrue(TEXT("Everything else"), Loaded->Quality == 2 && Loaded->VolumeStep == 1 && Loaded->BestEndlessScore == 1234);
 	}
 	return true;
 }

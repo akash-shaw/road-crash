@@ -50,6 +50,7 @@ enum class EBit : uint8
 	RubbleC,
 	/** A large flat piece of the road. */
 	Slab,
+	/** A soft sprite that faces the camera. */
 	Dust,
 	Smoke,
 	Drop,
@@ -61,7 +62,7 @@ enum class EBit : uint8
  * Everything the player feels but that changes no rule: flying bits, dust in the air, sound and vibration.
  * It only listens to the run.
  *
- * Bits are solid meshes instead of transparent sprites, because transparent layers are what costs most on phones.
+ * Bits are solid meshes, because transparent layers are what costs most on phones. Only dust is transparent: a few small sprites behind the machine.
  */
 UCLASS(Blueprintable)
 class ROADCRASH_API ARunFeedback : public AActor
@@ -124,16 +125,13 @@ protected:
 
 	// Air. The same on every quality preset, because it decides how far the player can see.
 
-	/** Sight in clean air. */
+	/** Sight in clean air, whatever the weather. */
 	UPROPERTY(EditDefaultsOnly, Category = "Dust", meta = (Units = "cm"))
 	float ClearSight = 75000.f;
 
 	/** Distance from the camera that always stays clear, so the machine is never hidden. */
 	UPROPERTY(EditDefaultsOnly, Category = "Dust", meta = (Units = "cm"))
 	float ClearAroundMachine = 1100.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Dust")
-	FLinearColor ClearAirColor = FLinearColor(0.36f, 0.68f, 0.95f);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Dust")
 	FLinearColor DustColor = FLinearColor(0.76f, 0.52f, 0.29f);
@@ -154,6 +152,13 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	TObjectPtr<USoundBase> CrashSound;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> PowerUpSound;
+
+	/** The toolbox repairs the machine, or the bumper saves it. */
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> RepairSound;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	TObjectPtr<USoundBase> LowHealthSound;
@@ -233,6 +238,7 @@ private:
 	float SmokeLeft = 0.f;
 	float Density = 1.f;
 	float ShownDust = -1.f;
+	const void* ShownWeather = nullptr;
 	double LastStarTime = -10.0;
 	int32 StarsInARow = 0;
 };

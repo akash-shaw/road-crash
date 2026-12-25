@@ -7,6 +7,9 @@
 #include "HAL/PlatformMemory.h"
 #include "Misc/CoreDelegates.h"
 #include "Player/MachineDefinition.h"
+#include "Progress/Campaign.h"
+#include "Road/EnvironmentDefinition.h"
+#include "Road/WeatherDefinition.h"
 #include "RoadCrash.h"
 #include "Run/RunBalance.h"
 #include "UObject/UObjectArray.h"
@@ -22,12 +25,14 @@ static TAutoConsoleVariable<int32> CVarSeed(TEXT("RoadCrash.Seed"), 0, TEXT("Tra
 
 static ARoadCrashGameMode* FindGameMode(UWorld* World) { return World ? World->GetAuthGameMode<ARoadCrashGameMode>() : nullptr; }
 
-static FAutoConsoleCommandWithWorldAndArgs StartCommand(TEXT("RoadCrash.Start"), TEXT("Starts a run: RoadCrash.Start Level|Endless [metres]"),
+static FAutoConsoleCommandWithWorldAndArgs StartCommand(TEXT("RoadCrash.Start"), TEXT("Starts a run: RoadCrash.Start Level|Endless|<level id> [metres]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		if (ARoadCrashGameMode* GameMode = FindGameMode(World))
 		{
-			GameMode->StartRun(Args.Num() > 0 && Args[0] == TEXT("Level") ? ERunMode::Level : ERunMode::Endless);
+			const FName Id(Args.Num() > 0 ? *Args[0] : TEXT("Endless"));
+			if (GameMode->GetCampaign() && GameMode->GetCampaign()->FindLevel(Id)) { GameMode->StartAnyLevel(Id); }
+			else { GameMode->StartRun(Id == TEXT("Level") ? ERunMode::Level : ERunMode::Endless); }
 			if (Args.Num() > 1)
 			{
 				const_cast<FRunSimulation&>(GameMode->GetRun()).SkipTo(FCString::Atod(*Args[1]) * RoadCrash::CmPerMetre);
@@ -46,6 +51,28 @@ static FAutoConsoleCommandWithWorldAndArgs FlowCommand(TEXT("RoadCrash.Do"), TEX
 		else if (Args[0] == TEXT("Left")) { GameMode->ChangeLane(-1); }
 		else if (Args[0] == TEXT("Right")) { GameMode->ChangeLane(1); }
 	}));
+static FAutoConsoleCommandWithWorldAndArgs GiveCommand(TEXT("RoadCrash.Give"), TEXT("RoadCrash.Give WaterJet|Bumper|Magnet|Toolbox, or Crowns <number>, or Levels"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ARoadCrashGameMode* GameMode = FindGameMode(World);
+		if (!GameMode || Args.IsEmpty()) { return; }
+		const int64 Item = StaticEnum<ETrackItem>()->GetValueByNameString(Args[0]);
+		if (Item != INDEX_NONE) { const_cast<FRunSimulation&>(GameMode->GetRun()).Give(static_cast<ETrackItem>(Item)); }
+		else if (Args[0] == TEXT("Crowns"))
+		{
+			GameMode->GetSettings()->ChangeProgress([&Args](FPlayerProgress& Progress) { Progress.Rewards.Add(TEXT("Test"), Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 50); });
+		}
+		else if (Args[0] == TEXT("Levels"))
+		{
+			GameMode->GetSettings()->ChangeProgress([GameMode](FPlayerProgress& Progress)
+			{
+				for (const FCampaignEnvironment& Environment : GameMode->GetCampaign()->Environments)
+				{
+					for (const ULevelDefinition* Level : Environment.Levels) { Progress.Levels.FindOrAdd(Level->Id).Goals |= 1; }
+				}
+			});
+		}
+	}));
 static FAutoConsoleCommandWithWorldAndArgs MachineCommand(TEXT("RoadCrash.Machine"), TEXT("Chooses a machine and a skin: RoadCrash.Machine 0|1|2 [skin]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
@@ -61,7 +88,7 @@ ARoadCrashGameMode::ARoadCrashGameMode()
 
 const URunBalance& ARoadCrashGameMode::GetBalance() const
 {
-	return MachineBalance ? *MachineBalance : Balance ? *Balance : *GetDefault<URunBalance>();
+	return RunBalance ? *RunBalance : Balance ? *Balance : *GetDefault<URunBalance>();
 }
 
 void ARoadCrashGameMode::ChooseMachine(int32 Index, int32 NewSkin)
@@ -73,9 +100,6 @@ void ARoadCrashGameMode::ChooseMachine(int32 Index, int32 NewSkin)
 	Machine = Index;
 	Skin = NewSkin;
 	const ERunMode Mode = Run.GetMode();
-	const URunBalance& Base = Balance ? *Balance : *GetDefault<URunBalance>();
-	MachineBalance = Machines[Index]->MakeBalance(Base, this);
-	// At once, because the run still points at the balance it was started with.
 	SetUpRun(Mode);
 	SendState();
 }
@@ -86,10 +110,15 @@ void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options
 
 	UE_LOG(LogRoadCrash, Log, TEXT("%s started on %s"), *GetClass()->GetName(), *MapName);
 	// Before any other actor begins play, so that they can all read a valid run.
-	if (const UMachineDefinition* First = GetMachine())
+	if (const URoadCrashSettings* Settings = GetSettings())
 	{
-		MachineBalance = First->MakeBalance(GetBalance(), this);
+		const FPlayerProgress& Progress = Settings->GetProgress();
+		const int32 Chosen = Machines.IndexOfByPredicate([&Progress](const UMachineDefinition* Each) { return Each && Each->Id == Progress.Machine && Progress.OwnsMachine(*Each); });
+		Machine = FMath::Max(0, Chosen);
+		Skin = GetMachine() ? Progress.ChosenSkin(*GetMachine()) : 0;
 	}
+	Level = Campaign ? Campaign->FirstLevel() : nullptr;
+	LoadEnvironment();
 	SetUpRun(ERunMode::Level);
 }
 
@@ -131,11 +160,76 @@ void ARoadCrashGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ARoadCrashGameMode::OnAppHidden()
 {
 	PauseRun();
+	SaveStore::Flush();   // Android may end the app without another word
+}
+
+URoadCrashSettings* ARoadCrashGameMode::GetSettings() const
+{
+	const UGameInstance* Game = GetGameInstance();
+	return Game ? Game->GetSubsystem<URoadCrashSettings>() : nullptr;
+}
+
+const ULevelDefinition* ARoadCrashGameMode::GetLevel() const
+{
+	return Run.GetMode() == ERunMode::Level ? Level.Get() : nullptr;
+}
+
+FRunSummary ARoadCrashGameMode::GetSummary() const
+{
+	FRunSummary Summary = Run.GetSummary();
+	Summary.Machine = GetMachine() ? GetMachine()->Id : NAME_None;
+	return Summary;
+}
+
+const UWeatherDefinition* ARoadCrashGameMode::GetWeather() const
+{
+	if (!Campaign || Campaign->EndlessWeathers.IsEmpty())
+	{
+		return nullptr;
+	}
+	// The menu always shows the first one, so that machines can be judged in the same light.
+	return Run.GetState() == ERunState::Menu ? Campaign->EndlessWeathers[0].Get()
+		: GetLevel() ? GetLevel()->Weather.Get()
+		: Campaign->EndlessWeathers[FMath::Max(0, EndlessRuns - 1) % Campaign->EndlessWeathers.Num()].Get();
+}
+
+const TArray<FName>& ARoadCrashGameMode::GetRoadside() const
+{
+	static const TArray<FName> None;
+	return GetLevel() && !GetLevel()->Roadside.IsEmpty() ? GetLevel()->Roadside : Environment ? Environment->EndlessRoadside : None;
+}
+
+void ARoadCrashGameMode::LoadEnvironment()
+{
+	const int32 Index = Campaign && Level ? Campaign->EnvironmentOf(Level->Id) : INDEX_NONE;
+	if (Index != INDEX_NONE)
+	{
+		// Only the environment that is played stays in memory. This happens in the menu, never during a run.
+		Environment = Campaign->Environments[Index].Environment.LoadSynchronous();
+	}
+}
+
+void ARoadCrashGameMode::MakeRunBalance(ERunMode Mode)
+{
+	const void* Wanted[] = {GetMachine(), Mode == ERunMode::Level ? Level.Get() : nullptr};
+	if (RunBalance && Wanted[0] == BalanceMadeFor[0] && Wanted[1] == BalanceMadeFor[1])
+	{
+		return;
+	}
+	BalanceMadeFor[0] = Wanted[0];
+	BalanceMadeFor[1] = Wanted[1];
+	const URunBalance& Base = Balance ? *Balance : *GetDefault<URunBalance>();
+	RunBalance = GetMachine() ? GetMachine()->MakeBalance(Base, this) : DuplicateObject(&Base, this);
+	if (Wanted[1])
+	{
+		Level->ApplyTo(*RunBalance);
+	}
 }
 
 void ARoadCrashGameMode::SetUpRun(ERunMode Mode)
 {
-	int32 Seed = FMath::Rand32() & MAX_int32;
+	MakeRunBalance(Mode);
+	int32 Seed = Mode == ERunMode::Level && Level ? Level->Seed : FMath::Rand32() & MAX_int32;
 #if !UE_BUILD_SHIPPING
 	if (CVarSeed.GetValueOnGameThread() != 0)
 	{
@@ -143,21 +237,59 @@ void ARoadCrashGameMode::SetUpRun(ERunMode Mode)
 	}
 #endif
 	Run.Reset(GetBalance(), Mode, Seed);
-	bNewBest = false;
+	Rewards = FRunRewards();
 	++RunNumber;
+}
+
+bool ARoadCrashGameMode::StartLevel(FName Id)
+{
+	const URoadCrashSettings* Settings = GetSettings();
+	return Campaign && Settings && Settings->GetProgress().IsLevelOpen(*Campaign, Id) && StartAnyLevel(Id);
+}
+
+bool ARoadCrashGameMode::StartAnyLevel(FName Id)
+{
+	const ULevelDefinition* Found = Campaign ? Campaign->FindLevel(Id) : nullptr;
+	if (!Found)
+	{
+		return false;
+	}
+	Level = Found;
+	LoadEnvironment();
+	StartRun(ERunMode::Level);
+	return true;
 }
 
 void ARoadCrashGameMode::StartRun(ERunMode Mode)
 {
 	SetUpRun(Mode);
+	EndlessRuns += Mode == ERunMode::Endless;
 	Run.Start();
 	NextReport = 0.0;
-	UE_LOG(LogRoadCrash, Log, TEXT("Run started: %s, seed %d"), Mode == ERunMode::Level ? TEXT("level") : TEXT("endless"), Run.GetSeed());
+	UE_LOG(LogRoadCrash, Log, TEXT("Run started: %s, seed %d"), GetLevel() ? *GetLevel()->Id.ToString() : Mode == ERunMode::Level ? TEXT("level") : TEXT("endless"), Run.GetSeed());
 	SendState();
+}
+
+void ARoadCrashGameMode::SubmitRun()
+{
+	URoadCrashSettings* Settings = Campaign && (GetLevel() || Run.GetMode() == ERunMode::Endless) ? GetSettings() : nullptr;
+	if (Settings)
+	{
+		Rewards = Settings->SubmitRun(*Campaign, GetLevel(), GetSummary());
+	}
+}
+
+void ARoadCrashGameMode::LeaveRun()
+{
+	if (Run.GetMode() == ERunMode::Endless && (Run.GetState() == ERunState::Paused || Run.GetState() == ERunState::Running))
+	{
+		SubmitRun();
+	}
 }
 
 void ARoadCrashGameMode::RestartRun()
 {
+	LeaveRun();
 	StartRun(Run.GetMode());
 }
 
@@ -179,6 +311,7 @@ void ARoadCrashGameMode::ResumeRun()
 
 void ARoadCrashGameMode::ReturnToMenu()
 {
+	LeaveRun();
 	SetUpRun(Run.GetMode());
 	SendState();
 }
@@ -201,12 +334,9 @@ void ARoadCrashGameMode::Tick(float DeltaSeconds)
 	{
 		if (Run.GetState() == ERunState::Failed || Run.GetState() == ERunState::Completed)
 		{
-			if (URoadCrashSettings* Settings = GetGameInstance()->GetSubsystem<URoadCrashSettings>())
-			{
-				bNewBest = Settings->SubmitScore(Run.GetMode(), Run.GetScore());
-			}
-			UE_LOG(LogRoadCrash, Log, TEXT("Run ended: %s at %d m, %d stars, score %d"),
-				Run.GetState() == ERunState::Completed ? TEXT("completed") : TEXT("failed"), Run.GetMetres(), Run.GetStars(), Run.GetScore());
+			SubmitRun();
+			UE_LOG(LogRoadCrash, Log, TEXT("Run ended: %s at %d m, %d stars, score %d, %d crowns"),
+				Run.GetState() == ERunState::Completed ? TEXT("completed") : TEXT("failed"), Run.GetMetres(), Run.GetStars(), Run.GetScore(), Rewards.Crowns());
 		}
 		SendState();
 	}

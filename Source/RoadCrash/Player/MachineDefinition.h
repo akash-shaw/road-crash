@@ -109,8 +109,23 @@ struct FMachineSkin
 {
 	GENERATED_BODY()
 
+	/** Never change it after a release: it is written into saved games. */
+	UPROPERTY(EditAnywhere, Category = "Skin")
+	FName Id;
+
 	UPROPERTY(EditAnywhere, Category = "Skin")
 	FText Name;
+
+	/** In crowns. The first skin of a machine comes with it. */
+	UPROPERTY(EditAnywhere, Category = "Skin", meta = (ClampMin = 0))
+	int32 Price = 0;
+
+	/** Shown on the button of this skin: main colour and second colour. */
+	UPROPERTY(EditAnywhere, Category = "Skin")
+	FLinearColor Swatch = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, Category = "Skin")
+	FLinearColor SecondSwatch = FLinearColor::White;
 
 	/** Used for every part. An instance of M_Palette with another row of colours. */
 	UPROPERTY(EditAnywhere, Category = "Skin")
@@ -118,8 +133,8 @@ struct FMachineSkin
 };
 
 /**
- * One drilling machine: who it is, how it plays, how it is built, and its skins. How machines and skins are unlocked is
- * not part of this; see Docs/GAME_DESIGN.md. The list of machines is in the game mode Blueprint.
+ * One drilling machine: who it is, how it plays, how it is built, its skins and its price. What the player owns is in
+ * FPlayerProgress. The list of machines is in the game mode Blueprint.
  */
 UCLASS(BlueprintType)
 class ROADCRASH_API UMachineDefinition : public UDataAsset
@@ -127,8 +142,20 @@ class ROADCRASH_API UMachineDefinition : public UDataAsset
 	GENERATED_BODY()
 
 public:
+	/** Never change it after a release: it is written into saved games. */
+	UPROPERTY(EditAnywhere, Category = "Machine")
+	FName Id;
+
 	UPROPERTY(EditAnywhere, Category = "Machine")
 	FText Name;
+
+	/** One short line about how it plays. */
+	UPROPERTY(EditAnywhere, Category = "Machine")
+	FText Motto;
+
+	/** In crowns. 0: every player has it. */
+	UPROPERTY(EditAnywhere, Category = "Machine", meta = (ClampMin = 0))
+	int32 Price = 0;
 
 	UPROPERTY(EditAnywhere, Category = "Machine")
 	FMachineStats Stats;
