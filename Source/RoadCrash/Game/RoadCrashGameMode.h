@@ -77,6 +77,8 @@ public:
 	int32 GetEndlessPlace() const { return EndlessPlace; }
 	static constexpr int32 JourneyPlace = INDEX_NONE;
 	const UWeatherDefinition* GetWeather() const;
+	/** The number of the level, or another for every endless run and stage. The sky is arranged after it. 0 in the menu. */
+	int32 GetSkyNumber() const;
 	const TArray<FName>& GetRoadside() const;
 	/** The rules for the chosen machine. */
 	const URunBalance& GetBalance() const;

@@ -16,6 +16,7 @@
 #include "Progress/Campaign.h"
 #include "Road/EnvironmentDefinition.h"
 #include "Road/Journey.h"
+#include "Road/WeatherView.h"
 #include "Road/RoadView.h"
 #include "Road/WeatherDefinition.h"
 #include "RoadCrash.h"
@@ -596,6 +597,21 @@ bool FGlareTest::RunTest(const FString&)
 	const double Change = Journey.NextChange();
 	TestEqual(TEXT("Full when everything changes"), Journey.Glare(Change - FJourney::ChangeBefore), 1.f);
 	TestEqual(TEXT("Gone before the way out"), Journey.Glare(Change + 0.5 * FJourney::HalfTunnel), 0.f);
+	return true;
+}
+
+RUN_TEST(FSkyTest, "Road.EveryLevelHasItsOwnSky")
+bool FSkyTest::RunTest(const FString&)
+{
+	const FTransform Cloud(FVector(21000.0, -9000.0, 6500.0));
+	for (int32 Number = 0; Number <= 200; ++Number)
+	{
+		const FSkyLayout Sky(Number);
+		TestTrue(TEXT("The same again"), Sky.Disc == FSkyLayout(Number).Disc && Sky.Place(Cloud).Equals(FSkyLayout(Number).Place(Cloud)));
+		TestTrue(TEXT("The sun stays beside its shadows and in the picture"), Sky.Disc.IsNormalized() && Sky.Disc.Y >= 0.07 && Sky.Disc.Y <= 0.2 && Sky.Disc.Z >= 0.15 && Sky.Disc.Z <= 0.22);
+		TestTrue(TEXT("Clouds stay in front and above the hills"), Sky.Place(Cloud).GetLocation().X > 12000.0 && Sky.Place(Cloud).GetLocation().Z > 5000.0);
+		TestTrue(TEXT("The next sky is clearly different"), !Sky.Place(Cloud).GetLocation().Equals(FSkyLayout(Number + 1).Place(Cloud).GetLocation(), 1500.0));
+	}
 	return true;
 }
 

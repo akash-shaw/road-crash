@@ -15,6 +15,33 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(WeatherView)
 
+FSkyLayout::FSkyLayout(int32 Number)
+{
+	// Steps of an irrational size: neighbours differ clearly, and nothing repeats soon.
+	const double Side = FMath::Frac(0.62 + Number * 0.6180339887);
+	const double High = FMath::Frac(0.45 + Number * 0.7548776662);
+	const double Y = FMath::Lerp(0.075, 0.195, Side);
+	const double Z = FMath::Lerp(0.155, 0.210, High);
+	Disc = FVector(FMath::Sqrt(1.0 - Y * Y - Z * Z), Y, Z);
+	if (Number > 0)
+	{
+		CloudTurn = FMath::Lerp(-13.0, 13.0, FMath::Frac(Number * 0.5698402910));
+		CloudLift = FMath::Lerp(-700.0, 1500.0, High);
+		bMirrored = Number % 2 == 1;
+	}
+}
+
+FTransform FSkyLayout::Place(const FTransform& Cloud) const
+{
+	FVector At = Cloud.GetLocation();
+	if (bMirrored) { At.Y = -At.Y; }
+	At = At.RotateAngleAxis(CloudTurn, FVector::UpVector);
+	At.Z += CloudLift;
+	FTransform Result = Cloud;
+	Result.SetLocation(At);
+	return Result;
+}
+
 AWeatherView::AWeatherView()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -69,7 +96,7 @@ void AWeatherView::BeginPlay()
 	{
 		UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(this);
 		SetUp(Component, CloudMeshes[Kind]);
-		for (int32 Index = Kind; Index < Clouds.Num(); Index += CloudMeshes.Num()) { Component->AddInstance(Clouds[Index]); }
+		CloudParts.Add(Component);
 	}
 	if (RainMesh)
 	{
@@ -92,14 +119,30 @@ const UWeatherDefinition* AWeatherView::Wanted() const
 
 void AWeatherView::OnRunStateChanged(ERunState State)
 {
+	Arrange();
 	if (Wanted() != Shown)
 	{
 		Change(0.f);
 	}
 }
 
+void AWeatherView::Arrange()
+{
+	const int32 Number = GameMode->GetSkyNumber();
+	if (Number == ShownSky) { return; }
+	ShownSky = Number;
+	const FSkyLayout Layout(Number);
+	if (Sky) { Sky->SetVectorParameterValue(TEXT("DiscPlace"), FLinearColor(Layout.Disc)); }
+	for (int32 Kind = 0; Kind < CloudParts.Num(); ++Kind)
+	{
+		CloudParts[Kind]->ClearInstances();
+		for (int32 Index = Kind; Index < Clouds.Num(); Index += CloudParts.Num()) { CloudParts[Kind]->AddInstance(Layout.Place(Clouds[Index])); }
+	}
+}
+
 void AWeatherView::Change(float Seconds)
 {
+	Arrange();
 	const UWeatherDefinition* Default = GetDefault<UWeatherDefinition>();
 	From->CopyLook(Way < 1.f ? *Mixed : Shown ? *Shown : *Default);
 	Shown = Wanted();

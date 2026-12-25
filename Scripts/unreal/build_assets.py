@@ -491,7 +491,7 @@ def sky():
     clear = g.node("LinearInterpolate", {"A": g.color("Horizon", SKY_HORIZON), "B": g.color("Top", SKY_TOP), "Alpha": height})
     # The sun or the moon above the road, with a glow around it
     # Measured with more weight on the height, because the wide view stretches things near the top of the screen.
-    away = g.node("Distance", {"A": g.node("Multiply", {"A": ray, "B": g.node("Constant3Vector", constant=unreal.LinearColor(1, 1, 1.2, 0))}), "B": g.node("Constant3Vector", constant=unreal.LinearColor(.972, .150, .216, 0))})
+    away = g.node("Distance", {"A": g.node("Multiply", {"A": ray, "B": g.node("Constant3Vector", constant=unreal.LinearColor(1, 1, 1.2, 0))}), "B": g.node("Multiply", {"A": g.color("DiscPlace", (.972, .150, .180)), "B": g.node("Constant3Vector", constant=unreal.LinearColor(1, 1, 1.2, 0))})})
     size = g.scalar("DiscSize", 0)
     disc = g.node("SmoothStep", {"Min": g.node("Multiply", {"A": size}, const_b=.110), "Max": g.node("Multiply", {"A": size}, const_b=.098), "Value": away})
     halo = g.node("Multiply", {"A": g.node("Power", {"Base": g.node("Saturate", {"": g.node("OneMinus", {"": g.node("Divide", {"A": away}, const_b=.75)})})}, const_exponent=4)}, const_b=.32)
@@ -946,6 +946,21 @@ def road_blueprint():
     finish(road)
 
 
+def ambient_picture():
+    """The light of the open sky. Unreal's own picture takes 17 MB, although the light is worked out with 128 pixels a side."""
+    path = "/Game/Environments/T_Sky_Ambient"
+    picture = load(path) if library.does_asset_exist(path) else library.duplicate_asset("/Engine/MapTemplates/Sky/DaylightAmbientCubemap", path)
+    save(fill(picture, max_texture_size=128))
+    return picture
+
+
+def sky_light():
+    """Only the picture of BP_Weather."""
+    weather = load("/Game/Environments/BP_Weather")
+    unreal.get_default_object(weather.generated_class()).get_editor_property("ambient").set_editor_property("cubemap", ambient_picture())
+    finish(weather)
+
+
 def blueprints():
     if not library.does_asset_exist("/Game/Core/DA_RunBalance"):   # never replaced: designers tune this one
         save(data(unreal.RunBalance, "/Game/Core/DA_RunBalance"))
@@ -957,7 +972,7 @@ def blueprints():
     cdo = defaults(weather, parameters=load("/Game/Materials/MPC_Weather"), sky_mesh=load("/Engine/BasicShapes/Sphere"), sky_material=load("/Game/Materials/M_Sky"),
                    cloud_meshes=[mesh("SM_Env_Cloud" + n) for n in ("", "_B", "_C")], rain_mesh=load("/Game/VFX/SM_FX_Rain"), workshop_light=workshop_light(),
                    clouds=[unreal.Transform(unreal.Vector(*at), unreal.Rotator(0, 0, 0), unreal.Vector(s, s, s)) for at, s in clouds])
-    cdo.get_editor_property("ambient").set_editor_property("cubemap", load("/Engine/MapTemplates/Sky/DaylightAmbientCubemap"))
+    cdo.get_editor_property("ambient").set_editor_property("cubemap", ambient_picture())
     finish(weather)
 
     feedback = blueprint("BP_RunFeedback", "/Game/VFX", unreal.RunFeedback)
@@ -1034,7 +1049,7 @@ def game_map():
 
 
 def run(*steps):
-    known = {"palette": palette, "meshes": meshes, "textures": textures, "screen_style": screen_style, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "road_blueprint": road_blueprint, "palette_master": palette_master, "patterns": patterns, "machines": machines, "skins": skins, "sounds": sounds, "blueprints": blueprints, "map": game_map}
+    known = {"palette": palette, "meshes": meshes, "textures": textures, "screen_style": screen_style, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "sky": sky, "sky_light": sky_light, "road_blueprint": road_blueprint, "palette_master": palette_master, "patterns": patterns, "machines": machines, "skins": skins, "sounds": sounds, "blueprints": blueprints, "map": game_map}
     for step in steps:
         name, _, choice = step.partition(":")      # "meshes:SM_Obs,SM_Star" builds only those
         known[name](*filter(None, choice.split(",")))

@@ -14,6 +14,20 @@ class UStaticMesh;
 class UWeatherDefinition;
 enum class ERunState : uint8;
 
+/** Where the sun or moon and the clouds stand. The same number always gives the same sky. */
+struct ROADCRASH_API FSkyLayout
+{
+	/** Direction from the camera. Always on the right, because the shadows of every weather fall to the left. */
+	FVector Disc;
+	/** The clouds are turned by this many degrees around the camera, and may be mirrored. */
+	double CloudTurn = 0.0;
+	double CloudLift = 0.0;
+	bool bMirrored = false;
+
+	explicit FSkyLayout(int32 Number);
+	FTransform Place(const FTransform& Cloud) const;
+};
+
 /**
  * Light, sky, clouds and rain. It shows the weather that the game mode has chosen, and changes it only when a run
  * starts or ends. Between those moments nothing here costs time except the rain, which moves in its material.
@@ -61,7 +75,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Sky")
 	TObjectPtr<UStaticMesh> SkyMesh;
 
-	/** Needs the vectors Horizon, Top and Disc, and the scalars DiscSize, Stars, Dust and DustLight. */
+	/** Needs the vectors Horizon, Top, Disc and DiscPlace, and the scalars DiscSize, Stars, Dust and DustLight. */
 	UPROPERTY(EditDefaultsOnly, Category = "Sky")
 	TObjectPtr<UMaterialInterface> SkyMaterial;
 
@@ -89,6 +103,8 @@ private:
 	void Change(float Seconds);
 	void Show(const UWeatherDefinition& Weather);
 	void ShowRain();
+	/** Puts the clouds and the sun or moon where this run has them. */
+	void Arrange();
 	/** The weather of the run, or the light of the workshop. */
 	const UWeatherDefinition* Wanted() const;
 	void ShowLightning(float DeltaSeconds);
@@ -102,6 +118,11 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Sky;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> CloudParts;
+
+	int32 ShownSky = -1;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> Rain;

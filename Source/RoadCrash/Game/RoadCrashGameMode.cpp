@@ -191,6 +191,11 @@ FRunSummary ARoadCrashGameMode::GetSummary() const
 	return Summary;
 }
 
+int32 ARoadCrashGameMode::GetSkyNumber() const
+{
+	return Run.GetState() == ERunState::Menu ? 0 : GetLevel() && Campaign ? Campaign->NumberOf(GetLevel()->Id) : EndlessRuns + Journey.Stage;
+}
+
 const UWeatherDefinition* ARoadCrashGameMode::GetWeather() const
 {
 	if (!Campaign || Campaign->EndlessWeathers.IsEmpty())
