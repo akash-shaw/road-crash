@@ -41,15 +41,20 @@ private:
 	void ShowNumbers(bool bForce);
 	void ShowPowerUps(bool bForce);
 	void ShowMissions(bool bForce);
+	void PopChip(ETrackItem Item);
 	/** Explains something the first time it happens. One at a time. */
 	void QueueTip(FName Id);
 	void ShowTip(float DeltaSeconds);
 
-	/** A power-up that is active, with the time it has left. */
+	/** A power-up or toolbox that is active, with the time it has left. */
 	struct FChip
 	{
 		UWidget* Widget = nullptr;
 		UProgressBar* Bar = nullptr;
+		UTextBlock* Seconds = nullptr;
+		int32 ShownSeconds = -1;
+		/** Pops when it is taken, also when that only starts its time again. */
+		float Pulse = 0.f;
 		bool bShown = false;
 	};
 
@@ -70,7 +75,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWidget> Sign;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SignSmall;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SignLarge;
-	UPROPERTY(Transient) TObjectPtr<UWidget> ToolboxChip;
 	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> MissionMarks;
 
 	UPROPERTY(Transient) TObjectPtr<UWidget> TipPlate;
@@ -82,7 +86,8 @@ private:
 	float TipAge = 0.f;
 	bool bHasSteered = false;
 
-	FChip Chips[3];
+	static constexpr int32 NumChips = 4;
+	FChip Chips[NumChips];
 	int32 ShownMissions[4] = {-1, -1, -1, -1};
 	int32 ShownScore = -1;
 	int32 ShownStars = -1;

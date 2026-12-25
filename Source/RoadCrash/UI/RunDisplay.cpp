@@ -28,11 +28,13 @@
 
 namespace
 {
-	constexpr ETrackItem PowerUps[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet};
+	constexpr ETrackItem PowerUps[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet, ETrackItem::Toolbox};
+	/** A power-up blinks for its last seconds. */
+	constexpr double EndingTime = 2.0;
 	constexpr float SignTime = 2.6f;
 	constexpr float TipTime = 4.2f;
 	constexpr float TipLongest = 9.f;   // how to steer stays until the player has done it
-	const FName PowerUpIcons[] = {TEXT("Jet"), TEXT("Bumper"), TEXT("Magnet")};
+	const FName PowerUpIcons[] = {TEXT("Jet"), TEXT("Bumper"), TEXT("Magnet"), TEXT("Toolbox")};
 }
 
 TSharedRef<SWidget> URunDisplay::RebuildWidget()
@@ -79,18 +81,20 @@ TSharedRef<SWidget> URunDisplay::RebuildWidget()
 
 	// Under them: what the machine carries
 	UHorizontalBox* Carried = B.Row();
-	for (int32 Index = 0; Index < 3; ++Index)
+	for (int32 Index = 0; Index < NumChips; ++Index)
 	{
 		UVerticalBox* Chip = B.Column();
-		B.Add(Chip, B.Icon(PowerUpIcons[Index], 82.f), 0.f, HAlign_Center);
+		UOverlay* Face = B.Layers();
+		Chips[Index].Seconds = B.Title(FText::GetEmpty(), 26, Style.Paper, 6);
+		B.Add(Face, B.Icon(PowerUpIcons[Index], 82.f), HAlign_Center, VAlign_Center);
+		B.Add(Face, Chips[Index].Seconds, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, -4.f, -8.f));
+		B.Add(Chip, Face, 0.f, HAlign_Center);
 		Chips[Index].Bar = B.Bar(Style.Yellow);
 		B.Add(Chip, B.Sized(Chips[Index].Bar, 84.f, 18.f), 2.f);
 		B.Add(Carried, Chip, 6.f, false, VAlign_Top);
 		Chip->SetVisibility(ESlateVisibility::Collapsed);
 		Chips[Index].Widget = Chip;
 	}
-	ToolboxChip = B.Icon(TEXT("Toolbox"), 82.f);
-	B.Add(Carried, ToolboxChip, 6.f, false, VAlign_Top);
 	B.Add(Left, Carried, 8.f, HAlign_Left);
 	B.Add(Layers, Left, HAlign_Left, VAlign_Top, FMargin(36.f, 36.f, 0.f, 0.f));
 
@@ -248,10 +252,17 @@ void URunDisplay::OnRunEvent(const FRunEvent& Event)
 		ShowMissions(false);
 		break;
 	case ERunEvent::PowerUpCollected:
+		PopChip(Event.Item);
 		ShowMessage(Event.Item == ETrackItem::WaterJet ? LOCTEXT("Jet", "WATER JET!") : Event.Item == ETrackItem::Bumper ? LOCTEXT("Bumper", "BUMPER!") : LOCTEXT("Magnet", "STAR MAGNET!"), Style.Yellow, 1.1f);
 		break;
 	case ERunEvent::ToolboxCollected:
-		ShowMessage(LOCTEXT("Toolbox", "TOOLBOX ON BOARD"), Style.Yellow, 1.4f);
+		ShowMessage(LOCTEXT("Toolbox", "TOOLBOX READY!"), Style.Yellow, 1.4f);
+		PopChip(ETrackItem::Toolbox);
+		break;
+	case ERunEvent::PowerUpEnded:
+		// The two that protect are missed at once. The others show their end by themselves.
+		if (Event.Item == ETrackItem::Bumper) { ShowMessage(LOCTEXT("BumperGone", "BUMPER GONE"), Style.Paper, 0.9f); }
+		if (Event.Item == ETrackItem::Toolbox) { ShowMessage(LOCTEXT("ToolboxGone", "TOOLBOX GONE"), Style.Paper, 0.9f); }
 		break;
 	case ERunEvent::BumperUsed:
 		ShowMessage(LOCTEXT("Saved", "SAVED!"), Style.Yellow, 0.9f);
@@ -375,26 +386,33 @@ void URunDisplay::ShowPowerUps(bool bForce)
 {
 	const FRunSimulation& Run = Screens->GetGameMode()->GetRun();
 	const URunBalance& Balance = Screens->GetGameMode()->GetBalance();
-	const float Times[] = {Balance.WaterJetTime, 1.f, Balance.MagnetTime};
-	for (int32 Index = 0; Index < 3; ++Index)
+	for (int32 Index = 0; Index < NumChips; ++Index)
 	{
 		FChip& Chip = Chips[Index];
-		const float Left = static_cast<float>(Run.GetPowerUp(PowerUps[Index])) / Times[Index];
+		const double Time = Run.GetPowerUp(PowerUps[Index]);
+		const float Left = static_cast<float>(Time) / Balance.PowerUpTime(PowerUps[Index]);
 		if (bForce || Chip.bShown != (Left > 0.f))
 		{
 			Chip.bShown = Left > 0.f;
 			Chip.Widget->SetVisibility(Chip.bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-			Chip.Bar->SetVisibility(PowerUps[Index] == ETrackItem::Bumper ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
 		}
 		if (Chip.bShown && FMath::Abs(Chip.Bar->GetPercent() - Left) > 0.015f)
 		{
 			Chip.Bar->SetPercent(Left);
 		}
+		if (const int32 Seconds = FMath::CeilToInt32(Time); Chip.bShown && Seconds != Chip.ShownSeconds)
+		{
+			Chip.ShownSeconds = Seconds;
+			Chip.Seconds->SetText(FText::AsNumber(Seconds));
+		}
 	}
-	const ESlateVisibility Toolbox = Run.HasToolbox() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
-	if (bForce || ToolboxChip->GetVisibility() != Toolbox)
+}
+
+void URunDisplay::PopChip(ETrackItem Item)
+{
+	for (int32 Index = 0; Index < NumChips; ++Index)
 	{
-		ToolboxChip->SetVisibility(Toolbox);
+		if (PowerUps[Index] == Item) { Chips[Index].Pulse = 1.f; }
 	}
 }
 
@@ -488,10 +506,11 @@ void URunDisplay::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 	{
 		if (CrownPulse[Index] > 0.f) { Pulse(CrownPulse[Index], false, MissionMarks[Index]); }
 	}
-	for (int32 Index = 0; Index < 3; ++Index)
+	for (int32 Index = 0; Index < NumChips; ++Index)
 	{
+		if (Chips[Index].Pulse > 0.f) { Pulse(Chips[Index].Pulse, false, Chips[Index].Widget); }
 		// About to end: it blinks, as the machine's own sign of it does.
-		const bool bEnding = Chips[Index].bShown && PowerUps[Index] != ETrackItem::Bumper && Chips[Index].Bar->GetPercent() < 0.25f;
+		const bool bEnding = Chips[Index].bShown && Run.GetPowerUp(PowerUps[Index]) < EndingTime;
 		const float Opacity = bEnding && FMath::Fmod(Clock, 0.24f) < 0.1f ? 0.35f : 1.f;
 		if (Chips[Index].Widget->GetRenderOpacity() != Opacity) { Chips[Index].Widget->SetRenderOpacity(Opacity); }
 	}
