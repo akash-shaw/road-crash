@@ -205,7 +205,7 @@ private:
 	void ThrowFromDrills(float DeltaSeconds);
 	void Smoulder(float DeltaSeconds);
 	void MoveBits(float DeltaSeconds);
-	void ShowAir();
+	void ShowAir(float DeltaSeconds);
 	/** Bits and dust in the colours of the environment around the machine. */
 	void ShowLook();
 	void Play(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f);
@@ -237,6 +237,10 @@ private:
 	float SmokeLeft = 0.f;
 	float Density = 1.f;
 	float ShownDust = -1.f;
+	/** The clear air follows the sky into the next environment of a journey. */
+	FLinearColor AirFrom = FLinearColor::Black;
+	FLinearColor Air = FLinearColor::Black;
+	float AirWay = 1.f;
 	const void* ShownWeather = nullptr;
 	const void* ShownEnvironment = nullptr;
 	FLinearColor DustColor = FLinearColor(0.76f, 0.52f, 0.29f);

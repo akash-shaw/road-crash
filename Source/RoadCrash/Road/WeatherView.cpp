@@ -164,7 +164,7 @@ void AWeatherView::Tick(float DeltaSeconds)
 	Backdrop->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
 	if (GameMode->GetWeather() != Shown)
 	{
-		Change(1.2f);
+		Change(ChangeSeconds);
 	}
 	if (Way < 1.f)
 	{

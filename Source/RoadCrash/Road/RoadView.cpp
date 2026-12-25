@@ -275,6 +275,7 @@ void ARoadView::ClearSet(FScenerySet& Set, int32 AtMost)
 		Set.Near.Pop()->DestroyComponent();
 		Set.Far.Pop()->DestroyComponent();
 	}
+	Set.Ready = FMath::Min(Set.Ready, Set.Near.Num());   // what is gone must be made again if this set is wanted after all
 	if (Set.Near.IsEmpty())
 	{
 		Set = FScenerySet();
@@ -307,7 +308,10 @@ void ARoadView::Travel()
 	{
 		// Everything at once if its road is already in view, which only happens when loading took very long.
 		const bool bLate = GameMode->GetJourney().NextChange() - GameMode->GetRun().GetDistance() < FJourney::NeededAhead;
-		PrepareSet(*Other, *Next, Next->Resolve(Next->EndlessRoadside), bLate ? MAX_int32 : MeshesInOneFrame);
+		if (Other->Environment != Next || Other->Quality != Quality || Other->Ready < Next->Meshes.Num() + Next->Roads.Num())
+		{
+			PrepareSet(*Other, *Next, Next->Resolve(Next->EndlessRoadside), bLate ? MAX_int32 : MeshesInOneFrame);
+		}
 	}
 	else if (Other->Environment && !Used.ContainsByPredicate([this](const TArray<FUsed>& Segment) { return Segment.ContainsByPredicate([this](const FUsed& Item) { return Item.Set != Current; }); }))
 	{

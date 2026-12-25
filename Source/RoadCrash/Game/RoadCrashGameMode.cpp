@@ -54,6 +54,7 @@ static FAutoConsoleCommandWithWorldAndArgs FlowCommand(TEXT("RoadCrash.Do"), TEX
 		else if (Args[0] == TEXT("Menu")) { GameMode->ReturnToMenu(); }
 		else if (Args[0] == TEXT("Left")) { GameMode->ChangeLane(-1); }
 		else if (Args[0] == TEXT("Right")) { GameMode->ChangeLane(1); }
+		else if (Args[0] == TEXT("Hide")) { GameMode->OnAppHidden(); }
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GiveCommand(TEXT("RoadCrash.Give"), TEXT("RoadCrash.Give WaterJet|Bumper|Magnet|Toolbox, or Crowns <number>, or Levels"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
@@ -164,6 +165,10 @@ void ARoadCrashGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ARoadCrashGameMode::OnAppHidden()
 {
 	PauseRun();
+	if (URoadCrashSettings* Settings = GetSettings(); Settings && Campaign && Run.GetMode() == ERunMode::Endless && Run.GetState() == ERunState::Paused)
+	{
+		Settings->KeepSafe(*Campaign, GetSummary(), Journey.IsOn());
+	}
 	SaveStore::Flush();   // Android may end the app without another word
 }
 
@@ -205,6 +210,14 @@ const TArray<FName>& ARoadCrashGameMode::GetRoadside() const
 	return GetLevel() && !GetLevel()->Roadside.IsEmpty() ? GetLevel()->Roadside : Environment ? Environment->EndlessRoadside : None;
 }
 
+void ARoadCrashGameMode::Preload(int32 Index)
+{
+	if (Campaign && Campaign->Environments.IsValidIndex(Index) && !Campaign->Environments[Index].Environment.IsNull())
+	{
+		Preloaded = UAssetManager::GetStreamableManager().RequestAsyncLoad(Campaign->Environments[Index].Environment.ToSoftObjectPath());
+	}
+}
+
 void ARoadCrashGameMode::LoadEnvironment(ERunMode Mode)
 {
 	Journey.Stage = 0;
@@ -224,8 +237,11 @@ void ARoadCrashGameMode::LoadEnvironment(ERunMode Mode)
 	if (Campaign && Campaign->Environments.IsValidIndex(Index) && !Campaign->Environments[Index].Environment.IsNull())
 	{
 		// Only the environment that is played stays in memory, and on a journey also the next one for a while.
+		const double Began = FPlatformTime::Seconds();
 		Environment = Campaign->Environments[Index].Environment.LoadSynchronous();
+		UE_LOG(LogRoadCrash, Log, TEXT("%s ready after %.0f ms"), *Campaign->Environments[Index].Id.ToString(), 1000.0 * (FPlatformTime::Seconds() - Began));
 	}
+	Preloaded.Reset();
 }
 
 void ARoadCrashGameMode::MakeRunBalance(ERunMode Mode)

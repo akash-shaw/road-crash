@@ -160,6 +160,18 @@ FRunRewards URoadCrashSettings::SubmitRun(const UCampaign& Campaign, const ULeve
 	return Rewards;
 }
 
+void URoadCrashSettings::KeepSafe(const UCampaign& Campaign, const FRunSummary& Run, bool bJourney)
+{
+	const FPlayerProgress Progress = Save->Progress;
+	int32& Best = bJourney ? Save->BestJourneyScore : Save->BestEndlessScore;
+	const int32 BestBefore = Best;
+	Save->Progress.Record(Campaign, nullptr, Run);
+	Best = FMath::Max(Best, Run.Score);
+	Store();
+	Save->Progress = Progress;
+	Best = BestBefore;
+}
+
 bool URoadCrashSettings::Buy(const UMachineDefinition& Definition, int32 Skin)
 {
 	if (!Save->Progress.Buy(Definition, Skin))

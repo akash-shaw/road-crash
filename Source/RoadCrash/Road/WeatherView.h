@@ -24,6 +24,9 @@ class ROADCRASH_API AWeatherView : public AActor
 	GENERATED_BODY()
 
 public:
+	/** How long the light takes to change in the tunnel of a journey. */
+	static constexpr float ChangeSeconds = 1.2f;
+
 	AWeatherView();
 
 	virtual void BeginPlay() override;

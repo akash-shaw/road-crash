@@ -61,6 +61,12 @@ public:
 	const FRunRewards& GetRewards() const { return Rewards; }
 	URoadCrashSettings* GetSettings() const;
 
+	/** The player looks at something else. Pauses, and makes sure that nothing is lost if the app never comes back. */
+	void OnAppHidden();
+
+	/** Loads an environment of the campaign in the background, because it will probably be played next. */
+	void Preload(int32 Index);
+
 	// How the current run looks
 	/** The environment around the machine. It changes during a journey. */
 	const UEnvironmentDefinition* GetEnvironment() const { return Environment; }
@@ -106,7 +112,6 @@ private:
 	void SetUpRun(ERunMode Mode);
 	void SendEvents();
 	void SendState();
-	void OnAppHidden();
 	/** Gives what the current run has earned. Called once for each run that ends. */
 	void SubmitRun();
 	/** An endless run has no finish, so leaving it from the pause screen still counts. */
@@ -133,6 +138,8 @@ private:
 	TObjectPtr<const UEnvironmentDefinition> NextEnvironment;
 
 	TSharedPtr<FStreamableHandle> Loading;
+	/** Keeps what Preload has loaded until a run starts. */
+	TSharedPtr<FStreamableHandle> Preloaded;
 	FJourney Journey;
 	/** The stops of the next journey. */
 	TArray<int32> JourneyStops;

@@ -13,6 +13,7 @@
 #include "Player/DrillMachine.h"
 #include "Road/EnvironmentDefinition.h"
 #include "Road/WeatherDefinition.h"
+#include "Road/WeatherView.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RunFeedback)
@@ -93,7 +94,7 @@ void ARunFeedback::BeginPlay()
 	bVibrationWasOn = Settings->GetVibration();
 	OnSettingsChanged();
 	ShowLook();
-	ShowAir();
+	ShowAir(0.f);
 }
 
 void ARunFeedback::ShowLook()
@@ -425,24 +426,32 @@ double ARunFeedback::SightAt(float Amount, double Clear, double Dusty)
 	return Clear * FMath::Pow(Dusty / Clear, static_cast<double>(FMath::Clamp(Amount, 0.f, 1.f)));
 }
 
-void ARunFeedback::ShowAir()
+void ARunFeedback::ShowAir(float DeltaSeconds)
 {
 	const float Amount = GameMode->GetRun().GetDust();
 	const UWeatherDefinition* Weather = GameMode->GetWeather();
-	if (FMath::IsNearlyEqual(Amount, ShownDust, 0.002f) && Weather == ShownWeather)
+	if (FMath::IsNearlyEqual(Amount, ShownDust, 0.002f) && Weather == ShownWeather && AirWay >= 1.f)
 	{
 		return;
+	}
+	if (Weather != ShownWeather)
+	{
+		// Only the tunnel of a journey changes the weather during a run.
+		AirFrom = Air;
+		AirWay = GameMode->GetRun().GetState() == ERunState::Running && GameMode->GetJourney().Stage > 0 ? 0.f : 1.f;
 	}
 	ShownDust = Amount;
 	ShownWeather = Weather;
 	Weather = Weather ? Weather : GetDefault<UWeatherDefinition>();
+	AirWay = FMath::Min(1.f, AirWay + DeltaSeconds / AWeatherView::ChangeSeconds);
+	Air = FMath::Lerp(AirFrom, Weather->Horizon, AirWay);
 	// Unreal's fog lets 2^(-density * distance / 1000) of the light through. At the sight distance about 10% is left.
 	const double Sight = SightAt(Amount, ClearSight, GameMode->GetBalance().FullDustSight);
 	const double Thick = FMath::Max(100.0, Sight - ClearAroundMachine * 0.5);
 	Fog->SetFogDensity(static_cast<float>(3.3 * 1000.0 / Thick));
 	Fog->SetStartDistance(ClearAroundMachine);
 	const float Tint = FMath::Clamp(Amount * 2.5f, 0.f, 1.f);
-	Fog->SetFogInscatteringColor(Weather->Horizon * (1.f - Tint) + DustColor * Weather->DustBrightness * Tint);
+	Fog->SetFogInscatteringColor(Air * (1.f - Tint) + DustColor * Weather->DustBrightness * Tint);
 }
 
 void ARunFeedback::Tick(float DeltaSeconds)
@@ -450,7 +459,7 @@ void ARunFeedback::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
 	ShowLook();
-	ShowAir();
+	ShowAir(DeltaSeconds);
 	FollowMachine();
 	if (Run.GetState() == ERunState::Paused)
 	{

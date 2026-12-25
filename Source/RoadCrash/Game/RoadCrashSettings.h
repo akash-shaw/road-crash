@@ -93,6 +93,9 @@ public:
 
 	/** Records a run that has ended, and saves. Level is null in endless mode. */
 	FRunRewards SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run, bool bJourney = false);
+
+	/** Writes the file as if this endless run had ended, in case Android ends the app. Nothing changes in the running game. */
+	void KeepSafe(const UCampaign& Campaign, const FRunSummary& Run, bool bJourney);
 	bool Buy(const UMachineDefinition& Definition, int32 Skin);
 	bool Choose(const UMachineDefinition& Definition, int32 Skin);
 #if !UE_BUILD_SHIPPING

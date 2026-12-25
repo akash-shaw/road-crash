@@ -206,7 +206,11 @@ const ULevelDefinition* UMenuScreen::NextLevel() const
 void UMenuScreen::Refresh()
 {
 	RefreshPurse();
-	if (const ULevelDefinition* Level = NextLevel()) { LevelText->SetText(Level->Name.ToUpper()); }
+	if (const ULevelDefinition* Level = NextLevel())
+	{
+		LevelText->SetText(Level->Name.ToUpper());
+		Game().Preload(Campaign()->EnvironmentOf(Level->Id));
+	}
 	const int32 Best = Settings().GetBestEndlessScore();
 	EndlessText->SetText(Best > 0 ? FText::Format(LOCTEXT("Best", "BEST {0}"), Best) : LOCTEXT("HowFar", "HOW FAR?"));
 	const ESaveState State = Settings().GetSaveState();
@@ -407,6 +411,8 @@ void UPlayScreen::Refresh()
 	const UCampaign* All = Campaign();
 	if (!All) { return; }
 	const FPlayerProgress& Progress = Settings().GetProgress();
+	const int32 Where = bEndless ? FMath::Max(0, SelectedRoad) : All->EnvironmentOf(Selected);
+	if (Progress.IsEnvironmentOpen(*All, Where)) { Game().Preload(Where); }
 	LevelsTab->SetColor(bEndless ? Style().Slate : Style().Teal);
 	EndlessTab->SetColor(bEndless ? Style().Teal : Style().Slate);
 	LevelsPage->SetVisibility(ShownIf(!bEndless));
