@@ -19,9 +19,10 @@ Each kind of fact has one home. Other files link to it.
 | [TESTING.md](TESTING.md) | Which tests to run, and the definition of done |
 | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Git, LFS, locking, commits and secrets |
 | [AI_WORKFLOW.md](AI_WORKFLOW.md) | Agents, skills, MCP, hooks and limits on heavy work |
+| [THIRD_PARTY.md](THIRD_PARTY.md) | Outside assets and their licences |
 | [README](../README.md) | Tools to install and how to get the project |
 
-`Docs/THIRD_PARTY.md` will list outside assets and code with their licences. It is created with the first one.
+`OVERNIGHT.md` is the checklist of the branch `feat/overnight-content` and goes away with it.
 
 ## Project files
 

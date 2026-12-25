@@ -140,7 +140,7 @@ def check_file(name, data, staged):
         if staged and not data.startswith(b"version https://git-lfs.github.com/spec/"):
             errors.append(f"{name}: must be stored in Git LFS; check .gitattributes and run 'git lfs install'")
         if ext == ".uasset" and "/__External" not in name and name.startswith("Content/") \
-                and not name.startswith(("Content/Collections/", "Content/Developers/")) \
+                and not name.startswith(("Content/Collections/", "Content/Developers/", "Content/UI/Fonts/")) \
                 and not path.name.startswith(PREFIXES):
             warnings.append(f"{name}: no type prefix; see Docs/ASSET_PIPELINE.md#naming")
         return
