@@ -670,7 +670,7 @@ RUN_TEST(FRosterTest, "Machines.Roster")
 bool FRosterTest::RunTest(const FString&)
 {
 	const TArray<TObjectPtr<UMachineDefinition>>& Machines = ShippedMode().GetMachines();
-	if (!TestTrue(TEXT("There are machines to choose from"), Machines.Num() >= 3)) { return false; }
+	if (!TestTrue(TEXT("There are machines to choose from"), Machines.Num() >= 5)) { return false; }
 	TSet<FString> Names;
 	for (const UMachineDefinition* Machine : Machines)
 	{
@@ -685,6 +685,16 @@ bool FRosterTest::RunTest(const FString&)
 		TestTrue(Name + TEXT(" has strengths and weaknesses"), (Better > 0) == (Worse > 0));
 		TestTrue(Name + TEXT(" keeps speed, damage and size"), Own.StartSpeed == Shipped().StartSpeed && Own.MaxSpeed == Shipped().MaxSpeed && Own.Van.Damage == Shipped().Van.Damage
 			&& Own.MachineHalfWidth == Shipped().MachineHalfWidth && Own.MachineHalfLength == Shipped().MachineHalfLength);
+	}
+	for (const UMachineDefinition* One : Machines)
+	{
+		for (const UMachineDefinition* Other : Machines)
+		{
+			const FMachineStats& A = One->Stats;
+			const FMachineStats& B = Other->Stats;
+			TestTrue(One->Name.ToString() + TEXT(" is not simply better than ") + Other->Name.ToString(),
+				One == Other || A.Health < B.Health || A.WaterTank / A.WaterUse < B.WaterTank / B.WaterUse || A.LaneChangeTime > B.LaneChangeTime);
+		}
 	}
 	TestEqual(TEXT("Names are different"), Names.Num(), Machines.Num());
 	const FMachineStats& First = Machines[0]->Stats;

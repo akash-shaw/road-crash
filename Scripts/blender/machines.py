@@ -1,4 +1,4 @@
-"""The three drilling machines. Units are metres, front = +X. The pivot is on the road under the middle of the machine.
+"""The five drilling machines. Units are metres, front = +X. The pivot is on the road under the middle of the machine.
 
 Every machine works the road between y = -0.85 and 0.85, about 1.1 m ahead of its middle, so all of them fit the same
 broken track. PARTS lists where the moving parts sit; Scripts/unreal/build_assets.py reads it, so both always agree.
@@ -443,6 +443,134 @@ def mammoth():
     return [mammoth_body(), mammoth_drum(), mammoth_link(), mammoth_water()]
 
 
+# ---- Camel: the water carrier -------------------------------------------
+CAMEL = [
+    ("Wheel_FL", "SM_Camel_Wheel", (.44, -.60, .38), 180, .95, "wheel"), ("Wheel_FR", "SM_Camel_Wheel", (.44, .60, .38), 0, .95, "wheel"),
+    ("Wheel_ML", "SM_Camel_Wheel", (-.20, -.62, .38), 180, .95, "wheel"), ("Wheel_MR", "SM_Camel_Wheel", (-.20, .62, .38), 0, .95, "wheel"),
+    ("Wheel_RL", "SM_Camel_Wheel", (-.86, -.62, .38), 180, .95, "wheel"), ("Wheel_RR", "SM_Camel_Wheel", (-.86, .62, .38), 0, .95, "wheel"),
+    ("Drill", "SM_Camel_Drum", (1.08, 0, .34), 0, 1, "drum"),
+    ("Water_B", "SM_Camel_Water", (-.78, 0, 1.00), 0, 1, "water"), ("Water_F", "SM_Camel_Water", (-.04, 0, 1.20), 0, 1, "water")]
+
+
+def camel_body():
+    """A long six-wheeler with two humps of water. In front a boom rises like a neck, with a lamp for a head."""
+    k = PaletteKit("SM_Camel_Body", 9)
+    k.box((2.0, .60, .24), (-.18, 0, .42), "dark", bevel=.05)
+    k.hull([(-1.16, .72, .34, .74, .12), (-1.00, .86, .42, .74, .15), (.30, .88, .44, .76, .16), (.66, .74, .40, .76, .15), (.84, .52, .28, .72, .11)], "paint1", round_end=.07)
+    k.hull([(-1.12, .80, .10, .95, .04), (-.40, .84, .10, .95, .04)], "paint2", round_end=.02, seg=2)
+    k.hull([(-.42, .84, .26, 1.03, .08), (.40, .80, .26, 1.03, .08)], "paint2", round_end=.04, seg=3)
+    # saddle blanket between the humps, hanging over the sides
+    k.hull([(-.50, .92, .08, 1.10, .03), (-.34, .92, .08, 1.19, .03)], "accent", round_end=.02, seg=2)
+    for s in BOTH:
+        m = side(s)
+        k.box((.34, .06, .42), (-.42, .445, .92), "accent", bevel=.012, m=m)
+        k.box((.36, .040, .05), (-.42, .460, .80), "light", bevel=0, m=m)
+        for i in range(4):
+            k.box((.05, .03, .08), (-.55 + .087 * i, .455, .68), "light", bevel=0, m=m)
+        for x in (.44, -.20, -.86):                             # one mudguard over each wheel
+            k.fender((x, .44, .38), .425, .34, 28, 152, "paint1", .06, 10, lip="paint2", m=m)
+        k.revolve([(.14, -.14), (.155, -.05), (.15, .02), (.12, .03)], 16, "x", (-1.17, .30, .74), "paint2", (0, 0, 180), m=m)
+        k.lamp((-1.195, .30, .74), .10, "red", m=m, rim="light")
+        k.lamp((-1.19, .52, .74), .045, "amber", m=m, rim="dark", n=10)
+        stack(k, [(.22, .36, 1.12), (.22, .42, 1.28), (.21, .44, 1.52), (.14, .47, 1.70)], .042, m)
+        # arms that hold the saw
+        k.hull([(.50, .12, .18, .62, .04), (.86, .11, .15, .52, .04), (1.10, .10, .16, .34, .04)], "paint2", m=m @ xf((0, .60, 0)), round_end=.04, seg=2)
+        k.revolve([(.12, 0), (.13, .015), (.13, .05), (.10, .07), (0, .075)], 14, "z", (1.08, .655, .34), "accent", (-90, 0, 0), m=m)
+        k.tube([(.58, .40, .92), (.92, .56, .56)], .035, 8, "steel", m=m)
+    gauge(k, (-.78, 0, .99), .33, .46, 108, "paint2", "accent")
+    gauge(k, (-.04, 0, 1.19), .33, .46, 108, "paint2", "accent")
+    # neck, head with lamp and ears, and bridle
+    p = curve([(.52, 0, .98), (.80, 0, 1.10), (.92, 0, 1.40), (.86, 0, 1.74), (.96, 0, 1.96)], 5)
+    k.tube(p, taper(.17, .095, len(p)), 12, "paint1")
+    for t in (.35, .65):
+        q = p[int(t * len(p))]
+        k.revolve([(.145, -.03), (.165, 0), (.145, .03)], 14, "z", tuple(q), "accent")
+    k.hull([(.84, .24, .22, 1.99, .07), (1.02, .26, .24, 1.99, .08), (1.24, .20, .17, 1.94, .06), (1.32, .17, .13, 1.93, .05)], "paint1", round_end=.04, seg=3)
+    for s in BOTH:
+        k.tube([(.88, s * .09, 2.06), (.84, s * .17, 2.19)], [.045, .018], 7, "paint2")
+        k.lamp((1.10, s * .125, 2.03), .045, "lamp", (0, 0, s * 70), "dark", n=10)
+        k.tube(curve([(1.20, s * .10, 1.94), (.98, s * .24, 1.52), (.60, s * .30, 1.12)], 4), .013, 5, "dark", caps=False)
+    k.lamp((1.35, 0, 1.94), .06, "lamp", (0, 0, 0), "steel", n=12)
+    # little cabin in the bow
+    k.hull([(.78, .62, .50, .52, .10), (1.10, .56, .42, .50, .10)], "glass", axis="z", round_end=.02, seg=3)
+    k.hull([(1.09, .66, .52, .50, .10), (1.15, .60, .46, .50, .10)], "paint2", axis="z", round_end=.02, seg=3)
+    # hood over the saw, bumper, radiator
+    k.arc([(.47, -.54), (.52, -.54), (.53, 0), (.52, .54), (.47, .54)], 62, 160, 10, "paint1", m=xf((1.08, 0, .34)))
+    k.hull([(-.56, .12, .18, 0, .05), (.56, .12, .18, 0, .05)], "dark", m=xf((-1.19, 0, .46), (0, 0, 90)), round_end=.03, seg=2)
+    hazard(k, 1.02, .11, .05, (-1.25, 0, .46), 9, ("light", "dark"))
+    for i in range(3):
+        k.box((.03, .24, .026), (-1.165, 0, .82 - .055 * i), "steel", bevel=.008)
+    return k.finish(ao=.55, ao_dist=.42, top=.06, grade=.12, sharp=38)
+
+
+def camel_drum():
+    """Four saw blades on one axle."""
+    k = PaletteKit("SM_Camel_Drum", 9)
+    k.revolve([(0, -.60), (.09, -.60), (.09, .60), (0, .60)], 12, "y", color="iron")
+    for j, y in enumerate((-.48, -.16, .16, .48)):
+        k.revolve([(.09, y - .06), (.15, y - .06), (.16, y - .025), (.33, y - .022), (.33, y + .022), (.16, y + .025), (.15, y + .06), (.09, y + .06)], 24, "y",
+                  bands=["dark", "accent", "steel", "light", "steel", "accent", "dark"])
+        for i in range(12):
+            k.box((.075, .062, .075), (0, 0, 0), "accent" if i % 3 == 0 else "light", bevel=0, taper=(.75, .9), m=xf(rot=(0, 30 * i + 7 * j, 0)) @ xf((.345, y, 0), (0, 22, 0)))
+    return k.finish(ground=False, ao=.5, ao_dist=.15, top=0, grade=0, sharp=42)
+
+
+def camel():
+    return [camel_body(), wheel("SM_Camel_Wheel", 9, .40, .30, 8, ("paint2", "accent"), 6), camel_drum(), water("SM_Camel_Water", 9, .33, .46)]
+
+
+# ---- Rhino: tough and thirsty --------------------------------------------
+RHINO = [
+    ("Wheel_FL", "SM_Rhino_Wheel", (.42, -.64, .45), 180, 1, "wheel"), ("Wheel_FR", "SM_Rhino_Wheel", (.42, .64, .45), 0, 1, "wheel"),
+    ("Wheel_RL", "SM_Rhino_Wheel", (-.66, -.66, .45), 180, 1, "wheel"), ("Wheel_RR", "SM_Rhino_Wheel", (-.66, .66, .45), 0, 1, "wheel"),
+    ("Drill", "SM_Rhino_Auger", (1.12, 0, -.08), 0, 1, "drill"), ("Water", "SM_Rhino_Water", (-.80, 0, 1.16), 0, 1, "water")]
+
+
+def rhino_body():
+    """Low and broad under plates of armour, with one huge drill for a horn."""
+    k = PaletteKit("SM_Rhino_Body", 60)
+    k.box((1.8, .60, .28), (-.14, 0, .44), "dark", bevel=.05)
+    k.hull([(-1.14, .84, .46, .78, .14), (-.92, .98, .56, .80, .18), (.10, 1.00, .58, .80, .18), (.52, .86, .52, .78, .16), (.76, .60, .40, .74, .12)], "paint1", round_end=.08, seg=4)
+    # overlapping plates over the back, each a little higher than the last
+    for x, w, z in ((.38, .92, 1.03), (.02, 1.00, 1.10), (-.34, 1.04, 1.13)):
+        k.hull([(x - .20, w * .95, .20, z, .08), (x, w, .24, z + .02, .10), (x + .24, w * .90, .16, z - .04, .07)], "paint2", round_end=.04, seg=3)
+        for s in BOTH:
+            k.bolt((x - .08, s * w * .36, z + .13), r=.032)
+    # cabin between the plates and the drill
+    k.hull([(1.10, .62, .56, .16, .12), (1.44, .54, .46, .14, .12)], "glass", axis="z", round_end=.02, seg=3)
+    k.hull([(1.43, .70, .60, .14, .12), (1.52, .66, .56, .14, .12), (1.56, .50, .42, .14, .10)], "paint1", axis="z", round_end=.03, seg=3)
+    for s in BOTH:
+        m = side(s)
+        k.tube([(-.08, .29, 1.12), (-.05, .26, 1.45)], .04, 8, "paint1", caps=False, m=m)
+        k.fender((-.66, .47, .45), .52, .38, 14, 160, "paint1", .085, 12, lip="light", m=m)
+        k.fender((.42, .46, .45), .52, .36, 18, 158, "paint1", .085, 12, lip="light", m=m)
+        k.hull([(-.24, .10, .20, .56, .04), (.02, .10, .20, .56, .04)], "accent", m=m @ xf((0, .56, 0)), seg=2, round_end=.02)
+        # ears: two funnels on the roof
+        k.revolve([(.05, 0), (.075, .05), (.12, .22), (.13, .30), (.10, .29), (.06, .12), (0, .10)], 12, "z", (.02, .23, 1.55), bands=["dark", "paint1", "paint1", "light", "extra", "extra"], rot=(-24, 0, 0), m=m)
+        k.revolve([(.16, -.16), (.175, -.05), (.17, .02), (.14, .03)], 16, "x", (-1.17, .36, .84), "paint2", (0, 0, 180), m=m)
+        k.lamp((-1.195, .36, .84), .115, "red", m=m, rim="light")
+        k.box((.03, .16, .05), (-1.17, .60, .84), "amber", bevel=.01, m=m, glow=True)
+        # the frame of the horn: two thick arms to its collar
+        k.hull([(.52, .16, .24, .94, .05), (.86, .15, .22, 1.12, .05), (1.06, .12, .18, 1.22, .05)], "paint1", m=m @ xf((0, .36, 0), (0, 0, -5)), round_end=.04, seg=3)
+        k.tube([(.60, .28, .72), (.94, .38, 1.04)], .045, 8, "steel", m=m)
+        k.lamp((.80, .20, .80), .085, "lamp", (0, 0, 0), "light", m=m, n=14)
+        k.tube(curve([(.30, .22, 1.24), (.56, .24, 1.56), (.84, .20, 1.66), (1.02, .12, 1.58)], 4), .024, 6, "black", caps=False, m=m)
+    k.revolve([(.27, 1.12), (.33, 1.12), (.37, 1.16), (.37, 1.29), (.33, 1.33), (.27, 1.33)], 24, "z", (1.12, 0, 0), "paint2", closed=True)
+    k.revolve([(.375, 1.20), (.39, 1.21), (.39, 1.24), (.375, 1.25)], 24, "z", (1.12, 0, 0), "accent")
+    gauge(k, (-.80, 0, 1.15), .25, .42, 106, "light", "accent")
+    # back: heavy bumper with two hooks
+    k.hull([(-.66, .15, .22, 0, .06), (.66, .15, .22, 0, .06)], "dark", m=xf((-1.18, 0, .48), (0, 0, 90)), round_end=.03, seg=2)
+    hazard(k, 1.10, .14, .05, (-1.255, 0, .48), 8, ("accent", "dark"))
+    k.hull([(-1.20, .30, .22, .84, .04), (-1.08, .30, .22, .84, .04)], "dark", round_end=.02, seg=2)
+    for i in range(3):
+        k.box((.03, .24, .028), (-1.205, 0, .90 - .058 * i), "steel", bevel=.008)
+    return k.finish(ao=.55, ao_dist=.45, top=.06, grade=.12, sharp=38)
+
+
+def rhino():
+    return [rhino_body(), wheel("SM_Rhino_Wheel", 60, .45, .36, 8, ("paint1", "accent"), 5), auger("SM_Rhino_Auger", 60, .56, 1.90), water("SM_Rhino_Water", 60, .25, .42)]
+
+
 # ---- list ----------------------------------------------------------------
 def belt(name):
     """The links of both tracks, for the preview."""
@@ -460,4 +588,5 @@ def pitch_of(part, kind):
     return float(part[4:]) if kind == "link" else 0
 
 
-ROSTER = {"Badger": (BADGER, badger, 0), "Jackrabbit": (JACKRABBIT, jackrabbit, 9), "Mammoth": (MAMMOTH, mammoth, 18)}    # name: (parts, build, row in the .blend)
+ROSTER = {"Badger": (BADGER, badger, 0), "Jackrabbit": (JACKRABBIT, jackrabbit, 9), "Mammoth": (MAMMOTH, mammoth, 18),
+          "Camel": (CAMEL, camel, 27), "Rhino": (RHINO, rhino, 36)}    # name: (parts, build, row in the .blend)

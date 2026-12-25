@@ -224,7 +224,7 @@ UWidget* UPlayScreen::BuildLevel(const FScreenBuilder& B, const ULevelDefinition
 	FPlate& Plate = Plates.AddDefaulted_GetRef();
 	Plate.Level = Level.Id;
 	UHorizontalBox* Row = B.Row();
-	B.Add(Row, B.Sized(B.Title(FText::AsNumber(Number), 56, B.Style.Paper), 96.f, 0.f));
+	B.Add(Row, B.Sized(B.Title(FText::AsNumber(Number), 48, B.Style.Paper), 108.f, 0.f));
 	UVerticalBox* Lines = B.Column();
 	B.Add(Lines, B.Title(Level.Name.ToUpper(), 32, B.Style.Paper));
 	B.Add(Lines, B.Text(FText::Format(LOCTEXT("Facts", "{0} m   {1}"), FMath::RoundToInt32(Level.LengthMetres), Level.Weather ? Level.Weather->Name : FText::GetEmpty()), 30, B.Style.Faded), -2.f);
@@ -620,7 +620,7 @@ void UGarageScreen::Refresh()
 	// Against the best machine there can be, so that the bars of different machines can be compared.
 	Bars[0]->SetPercent(Health / 160.f);
 	Bars[1]->SetPercent(0.13f / LaneChange);
-	Bars[2]->SetPercent(Water / 46.f);
+	Bars[2]->SetPercent(Water / 72.f);
 	FNumberFormattingOptions TwoDigits;
 	TwoDigits.SetMinimumFractionalDigits(2).SetMaximumFractionalDigits(2);
 	Values[0]->SetText(FText::AsNumber(FMath::RoundToInt32(Health)));

@@ -40,6 +40,7 @@ ROWS = {
     # Jackrabbit
     3: row(paint1="#1FC7AE", paint2="#FFF3DC", accent="#FF6B5E", light="#FFF3DC", dark="#2F4152", extra="#FF9C90"),
     4: row(paint1="#FF7EA8", paint2="#FFF6EE", accent="#7A4DE0", light="#FFF6EE", dark="#4A3358", extra="#FFC5D8"),        # Bubblegum
+    5: row(paint1="#FFE14A", paint2="#3B4A8C", accent="#4FC3F0", light="#FFF9E0", dark="#2A3158", extra="#FFF3A8"),        # Lemonade
     # Mammoth
     6: row(paint1="#5B4BC4", paint2="#8A79EE", accent="#FFB02E", light="#FFF0CF", dark="#332F4E", extra="#FFF0CF"),
     7: row(paint1="#3F8F52", paint2="#7DBB4B", accent="#FFC933", light="#FFF0CF", dark="#28382F", extra="#FFF0CF"),        # Jungle
@@ -80,6 +81,15 @@ ROWS = {
     50: row(paint1="#8A5C86", paint2="#2FA7A0", accent="#FFC22E", light="#FFF3DC", dark="#352F40", extra="#A9764C"),
     51: row(paint1="#D9A472", paint2="#F2CC98", accent="#FFC22E", light="#FFF0D4", dark="#8E5E42", extra="#6E4C38", red=("#EE3B34", .4, 0, .1), foam=("#F0CC94", .9, 0, 0)),
     52: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#A9764C", light=("#FFFDF6", .4), extra="#CBA076", dark="#363D4C", foam=("#EBCB98", .9, 0, 0)),
+    8: row(paint1="#DCEBF5", paint2="#5FA9D6", accent="#FF7A4A", light="#FFFFFF", dark="#2C4258", extra="#FFFFFF"),        # Glacier, for Mammoth
+    # Camel
+    9: row(paint1="#F0803C", paint2="#FFE9C4", accent="#1F8FA6", light="#FFF6E2", dark="#43352F", extra="#FFE9C4"),
+    58: row(paint1="#2FA672", paint2="#F6F0D0", accent="#F2A22C", light="#FFFBEA", dark="#26423A", extra="#F6F0D0"),       # Oasis
+    59: row(paint1="#8A4FC9", paint2="#FFC2D6", accent="#FFB02E", light="#FFF0F4", dark="#38264F", extra="#FFC2D6"),       # Caravan
+    # Rhino
+    60: row(paint1="#2F6BE0", paint2="#8DB8F5", accent="#FFC02E", light="#F2F6FF", dark="#26324F", extra="#FFB3A0"),
+    61: row(paint1=("#3A3438", .4, .2), paint2="#FF6A2B", accent="#FFC933", light="#FFE3C0", dark="#1F1C22", extra="#FF9A5C"),   # Volcano
+    62: row(paint1="#F4E9DA", paint2="#C98F6B", accent="#3FA7A0", light="#FFFFFF", dark="#4A3A36", extra="#F2B7A0"),       # Savanna
     # Mountains: three timber trucks, rocks, signs. foam is moss.
     53: row(paint1="#2F7E78", paint2="#8E5F42", accent="#FF9A3D", light="#E9C08A", dark="#2F3646", extra="#B98052"),
     54: row(paint1="#E0713C", paint2="#8E5F42", accent="#3FA7A0", light="#E9C08A", dark="#343341", extra="#B98052"),

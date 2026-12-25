@@ -31,6 +31,8 @@ MESHES = {   # mesh name: (folder, material)
     **{f"SM_Badger_{n}": ("/Game/Vehicles/Badger", "MI_Badger") for n in ("Body", "Wheel", "Auger", "Water")},
     **{f"SM_Jackrabbit_{n}": ("/Game/Vehicles/Jackrabbit", "MI_Jackrabbit") for n in ("Body", "Wheel", "Hammer", "Water")},
     **{f"SM_Mammoth_{n}": ("/Game/Vehicles/Mammoth", "MI_Mammoth") for n in ("Body", "Drum", "Link", "Water")},
+    **{f"SM_Camel_{n}": ("/Game/Vehicles/Camel", "MI_Camel") for n in ("Body", "Wheel", "Drum", "Water")},
+    **{f"SM_Rhino_{n}": ("/Game/Vehicles/Rhino", "MI_Rhino") for n in ("Body", "Wheel", "Auger", "Water")},
     **{f"SM_Road_Segment{n}": ("/Game/Road", "MI_Road") for n in ("", "_B", "_C")},
     **{f"SM_Road_Damage_{n}": ("/Game/Road", "MI_Broken") for n in "ABCD"},
     "SM_Road_Impact": ("/Game/Road", "MI_Prop"),
@@ -51,6 +53,9 @@ PALETTE = {  # instances of M_Palette: (folder, row in Scripts/blender/palette.p
     "MI_Badger": ("/Game/Vehicles/Badger", 0), "MI_Badger_Polar": ("/Game/Vehicles/Badger", 1), "MI_Badger_NightShift": ("/Game/Vehicles/Badger", 2),
     "MI_Jackrabbit": ("/Game/Vehicles/Jackrabbit", 3), "MI_Jackrabbit_Bubblegum": ("/Game/Vehicles/Jackrabbit", 4),
     "MI_Mammoth": ("/Game/Vehicles/Mammoth", 6), "MI_Mammoth_Jungle": ("/Game/Vehicles/Mammoth", 7),
+    "MI_Jackrabbit_Lemonade": ("/Game/Vehicles/Jackrabbit", 5), "MI_Mammoth_Glacier": ("/Game/Vehicles/Mammoth", 8),
+    "MI_Camel": ("/Game/Vehicles/Camel", 9), "MI_Camel_Oasis": ("/Game/Vehicles/Camel", 58), "MI_Camel_Caravan": ("/Game/Vehicles/Camel", 59),
+    "MI_Rhino": ("/Game/Vehicles/Rhino", 60), "MI_Rhino_Volcano": ("/Game/Vehicles/Rhino", 61), "MI_Rhino_Savanna": ("/Game/Vehicles/Rhino", 62),
     "MI_Van": ("/Game/Obstacles", 10), "MI_Barrier": ("/Game/Obstacles", 13), "MI_Pothole": ("/Game/Obstacles", 13), "MI_Pipes": ("/Game/Obstacles", 14),
     "MI_Star": ("/Game/Collectibles", 18), "MI_Bottle": ("/Game/Collectibles", 19), "MI_Crown": ("/Game/Collectibles", 20), "MI_Toolbox": ("/Game/Collectibles", 21),
     "MI_Pickup_Jet": ("/Game/Collectibles", 22), "MI_Pickup_Bumper": ("/Game/Collectibles", 23), "MI_Pickup_Magnet": ("/Game/Collectibles", 24),
@@ -75,7 +80,7 @@ for env in NEW:
 MESHES.update({f"SM_FX_{n}": ("/Game/VFX", f"M_FX_{n}") for n in DRIFTING if any(w.get("particles") == n for e in LAYOUTS for w in e.WEATHERS.values())})
 FLAT = ("SM_Env_Hills", "SM_Env_Cloud", "SM_Env_Fence", "SM_Env_Post", "SM_Env_Grass", "SM_Env_Pole", "SM_Env_Windmill_Blades", "SM_Env_Reeds")      # thin or already plain: fewer triangles would show
 SIMPLER = {name: (.45, .18) if "_Obs_" in name else (.5, .25) if name.startswith(("SM_Env", *(e.PREFIX for e in NEW))) else (.45,)      # triangles kept in each LOD. Low uses LOD 1; things far down the road use the last one
-           for name in MESHES if name.startswith(("SM_Badger", *(e.PREFIX for e in NEW), "SM_Jackrabbit", "SM_Mammoth", "SM_Obs", "SM_Star", "SM_Env", "SM_Pickup", "SM_Toolbox")) and not name.startswith(FLAT) and not any(part in name for part in ("_Ground_", "_Road", "_Damage_", "_Rubble_", "_Hills"))
+           for name in MESHES if name.startswith(("SM_Badger", *(e.PREFIX for e in NEW), "SM_Jackrabbit", "SM_Mammoth", "SM_Camel", "SM_Rhino", "SM_Obs", "SM_Star", "SM_Env", "SM_Pickup", "SM_Toolbox")) and not name.startswith(FLAT) and not any(part in name for part in ("_Ground_", "_Road", "_Damage_", "_Rubble_", "_Hills"))
            and name not in {f"{e.PREFIX}_{n}" for e in NEW for n in getattr(e, "PLAIN", ())}}
 MACHINES = {  # provisional numbers; see Docs/GAME_DESIGN.md. parts come from Scripts/blender/machines.py
     # skins: (id, name, material, price in crowns, two colours for its button)
@@ -83,11 +88,17 @@ MACHINES = {  # provisional numbers; see Docs/GAME_DESIGN.md. parts come from Sc
                    skins=[("Sunflower", "Sunflower", "MI_Badger", 0, "#FFB81F", "#F2711C"), ("Polar", "Polar", "MI_Badger_Polar", 2, "#F4F0E6", "#2E7BE0"),
                           ("NightShift", "Night Shift", "MI_Badger_NightShift", 2, "#3B4152", "#E9B13B")]),
     "Jackrabbit": dict(stats=dict(health=.75, water_tank=.8, water_use=.9, lane_change_time=.8), price=5, motto="Jumps between lanes, but breaks easily.",
-                       skins=[("Mint", "Mint", "MI_Jackrabbit", 0, "#1FC7AE", "#FF6B5E"), ("Bubblegum", "Bubblegum", "MI_Jackrabbit_Bubblegum", 2, "#FF7EA8", "#7A4DE0")],
+                       skins=[("Mint", "Mint", "MI_Jackrabbit", 0, "#1FC7AE", "#FF6B5E"), ("Bubblegum", "Bubblegum", "MI_Jackrabbit_Bubblegum", 2, "#FF7EA8", "#7A4DE0"), ("Lemonade", "Lemonade", "MI_Jackrabbit_Lemonade", 2, "#FFE14A", "#3B4A8C")],
                        wheel_radius=48, drill_tip=(106, 34, 5), track_width=.8, strokes_per_second=7, stroke=14, liveliness=1.35),
     "Mammoth": dict(stats=dict(health=1.5, water_tank=1.3, water_use=1.2, lane_change_time=1.25), price=8, motto="Takes a beating. Plan every turn early.",
-                    skins=[("Amethyst", "Amethyst", "MI_Mammoth", 0, "#5B4BC4", "#FFB02E"), ("Jungle", "Jungle", "MI_Mammoth_Jungle", 2, "#3F8F52", "#FFC933")],
+                    skins=[("Amethyst", "Amethyst", "MI_Mammoth", 0, "#5B4BC4", "#FFB02E"), ("Jungle", "Jungle", "MI_Mammoth_Jungle", 2, "#3F8F52", "#FFC933"), ("Glacier", "Glacier", "MI_Mammoth_Glacier", 2, "#DCEBF5", "#5FA9D6")],
                     drill_tip=(112, 55, 5), track_width=1.05, turns_per_second=1.6, strokes_per_second=6, stroke=0, liveliness=.55),
+    "Camel": dict(stats=dict(health=.8, water_tank=1.7, water_use=.95, lane_change_time=1.1), price=12, motto="Carries a lake. Hates being bumped.",
+                  skins=[("Dune", "Dune", "MI_Camel", 0, "#F0803C", "#FFE9C4"), ("Oasis", "Oasis", "MI_Camel_Oasis", 2, "#2FA672", "#F6F0D0"), ("Caravan", "Caravan", "MI_Camel_Caravan", 2, "#8A4FC9", "#FFC2D6")],
+                  wheel_radius=38, drill_tip=(112, 48, 5), track_width=1, turns_per_second=2.4, strokes_per_second=7, stroke=0, liveliness=.8),
+    "Rhino": dict(stats=dict(health=1.25, water_tank=.65, water_use=1.1, lane_change_time=.9), price=16, motto="Tough and quick, but always thirsty.",
+                  skins=[("Cobalt", "Cobalt", "MI_Rhino", 0, "#2F6BE0", "#8DB8F5"), ("Volcano", "Volcano", "MI_Rhino_Volcano", 2, "#3A3438", "#FF6A2B"), ("Savanna", "Savanna", "MI_Rhino_Savanna", 2, "#F4E9DA", "#C98F6B")],
+                  wheel_radius=45, drill_tip=(112, 45, 5), track_width=1, liveliness=.7),
 }
 SKY_HORIZON = (.36, .68, .95)   # equals the clear air colour of ARunFeedback, so the hills melt into the sky
 SKY_TOP = (.03, .22, .78)
@@ -641,11 +652,18 @@ def plan():
     """The lists of parts in machines.py, which cannot be imported here because it needs Blender."""
     with open(os.path.join(ROOT, "Scripts", "blender", "machines.py")) as f:
         tree = ast.parse(f.read())
-    names = ("BADGER", "JACKRABBIT", "MAMMOTH", "BELT")
+    names = ("BADGER", "JACKRABBIT", "MAMMOTH", "CAMEL", "RHINO", "BELT")
     found = [n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id in names]
     space = {}
     exec(compile(ast.Module(found, []), "machines.py", "exec"), {"dict": dict}, space)
     return space
+
+
+def skins():
+    """Paint for machines and skins that have none yet."""
+    for name, (folder, row) in PALETTE.items():
+        if folder.startswith("/Game/Vehicles") and not library.does_asset_exist(f"{folder}/{name}"):
+            instance(name, load("/Game/Materials/M_Palette"), {"Row": row})
 
 
 def machines():
@@ -889,7 +907,7 @@ def game_map():
 
 
 def run(*steps):
-    known = {"palette": palette, "meshes": meshes, "textures": textures, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "road_blueprint": road_blueprint, "palette_master": palette_master, "machines": machines, "sounds": sounds, "blueprints": blueprints, "map": game_map}
+    known = {"palette": palette, "meshes": meshes, "textures": textures, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "road_blueprint": road_blueprint, "palette_master": palette_master, "machines": machines, "skins": skins, "sounds": sounds, "blueprints": blueprints, "map": game_map}
     for step in steps:
         name, _, choice = step.partition(":")      # "meshes:SM_Obs,SM_Star" builds only those
         known[name](*filter(None, choice.split(",")))
