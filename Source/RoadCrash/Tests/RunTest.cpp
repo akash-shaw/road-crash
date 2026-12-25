@@ -523,7 +523,7 @@ bool FEndlessSpeedTest::RunTest(const FString&)
 			Last = Speed;
 		}
 		Run.SetInvulnerable(true);
-		if (Run.GetState() == ERunState::Running) { Play(Run, 240.0); TestEqual(Machine.Key + TEXT(" reaches the limit"), static_cast<float>(Run.GetSpeed()), Machine.Value->MaxSpeed); }
+		if (TestTrue(Machine.Key + TEXT(" is still driving"), Run.GetState() == ERunState::Running)) { Play(Run, 240.0); TestEqual(Machine.Key + TEXT(" reaches the limit"), static_cast<float>(Run.GetSpeed()), Machine.Value->MaxSpeed); }
 	}
 	return true;
 }
