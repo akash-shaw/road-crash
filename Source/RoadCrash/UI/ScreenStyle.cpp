@@ -33,8 +33,6 @@ namespace
 	{
 		return FLinearColor(Color.R * Factor, Color.G * Factor, Color.B * Factor, Color.A);
 	}
-
-	FVector4 Corners(float Radius) { return FVector4(Radius, Radius, Radius, Radius); }
 }
 
 // Button
@@ -56,7 +54,7 @@ void UGameButton::SetColor(const FLinearColor& Color)
 	FaceColor = Color;
 	const FLinearColor Shown = bUsable ? Color : LookStyle->Slate * FLinearColor(0.6f, 0.6f, 0.6f, 1.f);
 	FButtonStyle Look;
-	const FSlateRoundedBoxBrush Edge(Darker(Shown, 0.42f), Corners(LookStyle->Corner), LookStyle->Ink, 5.f);
+	const FSlateBrush Edge = FScreenBuilder::Round(Darker(Shown, 0.42f), LookStyle->Corner, LookStyle->Ink, 5.f);
 	Look.SetNormal(Edge);
 	Look.SetHovered(Edge);
 	Look.SetPressed(Edge);
@@ -64,7 +62,7 @@ void UGameButton::SetColor(const FLinearColor& Color)
 	Look.SetNormalPadding(FMargin(0.f));
 	Look.SetPressedPadding(FMargin(0.f));
 	SetStyle(Look);
-	Face->SetBrush(FSlateRoundedBoxBrush(Shown, Corners(LookStyle->Corner - 4.f)));
+	Face->SetBrush(FScreenBuilder::Round(Shown, LookStyle->Corner - 4.f));
 }
 
 void UGameButton::SetAvailable(bool bAvailable)
@@ -145,11 +143,17 @@ UImage* FScreenBuilder::Icon(FName Name, float Size, const FLinearColor& Tint) c
 	return Image;
 }
 
+FSlateBrush FScreenBuilder::Round(const FLinearColor& Color, float Corner, const FLinearColor& LineColor, float Line, FVector2D Size)
+{
+	FSlateBrush Brush = FSlateRoundedBoxBrush(Color, FVector4(Corner, Corner, Corner, Corner), LineColor, Line, FVector2f(Size));
+	Brush.OutlineSettings.bUseBrushTransparency = true;
+	return Brush;
+}
+
 UImage* FScreenBuilder::Photo(UTexture2D* Texture, FVector2D Size, float Corner) const
 {
 	UImage* Image = Tree.ConstructWidget<UImage>();
-	FSlateBrush Brush = FSlateRoundedBoxBrush(FLinearColor::White, Corners(Corner), Style.Ink, 6.f, FVector2f(Size));
-	Brush.OutlineSettings.bUseBrushTransparency = true;   // otherwise the frame stays when the picture fades
+	FSlateBrush Brush = Round(FLinearColor::White, Corner, Style.Ink, 6.f, Size);
 	Brush.SetResourceObject(Texture);
 	Image->SetBrush(Brush);
 	Image->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -177,8 +181,8 @@ UProgressBar* FScreenBuilder::Bar(const FLinearColor& Color) const
 {
 	UProgressBar* Result = Tree.ConstructWidget<UProgressBar>();
 	FProgressBarStyle Look;
-	Look.SetBackgroundImage(FSlateRoundedBoxBrush(FLinearColor(Style.Ink.R, Style.Ink.G, Style.Ink.B, 0.8f), Corners(12.f), Style.Ink, 5.f));
-	Look.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White, Corners(12.f), Style.Ink, 5.f));
+	Look.SetBackgroundImage(Round(FLinearColor(Style.Ink.R, Style.Ink.G, Style.Ink.B, 0.8f), 12.f, Style.Ink, 5.f));
+	Look.SetFillImage(Round(FLinearColor::White, 12.f, Style.Ink, 5.f));
 	Result->SetWidgetStyle(Look);
 	Result->SetFillColorAndOpacity(Color);
 	Result->SetPercent(1.f);
@@ -198,7 +202,7 @@ USizeBox* FScreenBuilder::Sized(UWidget* Child, float Width, float Height) const
 UBorder* FScreenBuilder::Plate(UWidget* Child, const FLinearColor& Color, const FMargin& Padding, float Corner, float Line, const FLinearColor& LineColor) const
 {
 	UBorder* Border = Tree.ConstructWidget<UBorder>();
-	Border->SetBrush(FSlateRoundedBoxBrush(Color, Corners(Corner), LineColor, Line));
+	Border->SetBrush(Round(Color, Corner, LineColor, Line));
 	Border->SetPadding(Padding);
 	if (Child) { Border->AddChild(Child); }
 	return Border;

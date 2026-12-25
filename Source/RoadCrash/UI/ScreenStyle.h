@@ -179,6 +179,9 @@ struct ROADCRASH_API FScreenBuilder
 
 	enum class EFont : uint8 { Text, Title };
 
+	/** A box with round corners and an outline that fades together with it. Slate's own outline ignores the opacity of its widget. */
+	static FSlateBrush Round(const FLinearColor& Color, float Corner, const FLinearColor& LineColor = FLinearColor::Transparent, float Line = 0.f, FVector2D Size = FVector2D::ZeroVector);
+
 	UTextBlock* Text(const FText& Content, int32 Size, const FLinearColor& Color, EFont Font = EFont::Text, int32 Outline = 0) const;
 	UTextBlock* Title(const FText& Content, int32 Size, const FLinearColor& Color, int32 Outline = 0) const { return Text(Content, Size, Color, EFont::Title, Outline); }
 	/** Wraps at this width. */

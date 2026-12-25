@@ -1,7 +1,6 @@
 #include "UI/GameScreens.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/Image.h"
@@ -53,7 +52,7 @@ UWidget* UGarageScreen::Build(const FScreenBuilder& B)
 	for (int32 Place = 0; Place < Game().GetMachines().Num(); ++Place)
 	{
 		UImage* Dot = B.Tree.ConstructWidget<UImage>();
-		Dot->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, FVector4(13.0, 13.0, 13.0, 13.0), B.Style.Ink, 4.f, FVector2f(26.f, 26.f)));
+		Dot->SetBrush(FScreenBuilder::Round(FLinearColor::White, 13.f, B.Style.Ink, 4.f, FVector2D(26.0)));
 		Dot->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Dots.Add(Dot);
 		B.Add(Places, B.Sized(Dot, 26.f, 26.f), Place == 0 ? 0.f : 14.f);
@@ -250,8 +249,8 @@ void UGarageScreen::Refresh()
 		const bool bWorn = Game().GetMachine() == Definition && Game().GetSkin() == Number;
 		const bool bShown = Number == Skin;
 		Plate.Button->SetColor(bShown ? Style().Teal : bOwned ? Style().Slate : Style().Locked);
-		Plate.Paint->SetBrush(FSlateRoundedBoxBrush(Look.Swatch, FVector4(14.0, 14.0, 14.0, 14.0), Style().Ink, 5.f));
-		Plate.SecondPaint->SetBrush(FSlateRoundedBoxBrush(Look.SecondSwatch, FVector4(0.0, 0.0, 0.0, 0.0)));
+		Plate.Paint->SetBrush(FScreenBuilder::Round(Look.Swatch, 14.f, Style().Ink, 5.f));
+		Plate.SecondPaint->SetBrush(FScreenBuilder::Round(Look.SecondSwatch, 0.f));
 		Plate.Name->SetText(Look.Name);
 		Plate.Crown->SetVisibility(FScreenBuilder::ShownIf(!bOwned));
 		Plate.State->SetText(bWorn ? LOCTEXT("InUse", "In use") : bOwned ? LOCTEXT("Yours", "Yours") : FText::AsNumber(Number == 0 ? Definition->Price : Look.Price));
