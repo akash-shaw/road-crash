@@ -2,6 +2,7 @@
 
 #include "Player/MachineDefinition.h"
 #include "Progress/Campaign.h"
+#include "Progress/Edition.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(PlayerProgress)
 
@@ -46,7 +47,7 @@ bool FPlayerProgress::IsEnvironmentOpen(const UCampaign& Campaign, int32 Environ
 		return false;
 	}
 	// Played before means open for good, also if the order of environments changes in an update.
-	if (Environment == 0 || Campaign.Environments[Environment].Levels.ContainsByPredicate([this](const ULevelDefinition* Level) { return Level && GetLevel(Level->Id).IsFinished(); }))
+	if (Environment == 0 || Edition::IsUnlocked() || Campaign.Environments[Environment].Levels.ContainsByPredicate([this](const ULevelDefinition* Level) { return Level && GetLevel(Level->Id).IsFinished(); }))
 	{
 		return true;
 	}
@@ -70,6 +71,10 @@ bool FPlayerProgress::IsLevelOpen(const UCampaign& Campaign, FName Id) const
 	if (!IsEnvironmentOpen(Campaign, Environment))
 	{
 		return false;
+	}
+	if (Edition::IsUnlocked())
+	{
+		return true;
 	}
 	const TArray<TObjectPtr<ULevelDefinition>>& List = Campaign.Environments[Environment].Levels;
 	const int32 Index = List.IndexOfByPredicate([Id](const ULevelDefinition* Level) { return Level && Level->Id == Id; });
@@ -136,13 +141,13 @@ FRunRewards FPlayerProgress::Record(const UCampaign& Campaign, const ULevelDefin
 
 bool FPlayerProgress::OwnsMachine(const UMachineDefinition& Definition) const
 {
-	return Definition.Price <= 0 || Purchases.Contains(MachineKey(Definition));
+	return Definition.Price <= 0 || Edition::IsUnlocked() || Purchases.Contains(MachineKey(Definition));
 }
 
 bool FPlayerProgress::OwnsSkin(const UMachineDefinition& Definition, int32 Skin) const
 {
 	return Definition.Skins.IsValidIndex(Skin) && OwnsMachine(Definition)
-		&& (Skin == 0 || Definition.Skins[Skin].Price <= 0 || Purchases.Contains(SkinKey(Definition, Skin)));
+		&& (Skin == 0 || Edition::IsUnlocked() || Definition.Skins[Skin].Price <= 0 || Purchases.Contains(SkinKey(Definition, Skin)));
 }
 
 int32 FPlayerProgress::PriceOf(const UMachineDefinition& Definition, int32 Skin) const

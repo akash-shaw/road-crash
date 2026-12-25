@@ -1,5 +1,6 @@
 #include "Progress/Tips.h"
 
+#include "Progress/Edition.h"
 #include "Run/RunTypes.h"
 
 #define LOCTEXT_NAMESPACE "Tips"
@@ -15,12 +16,12 @@ const TArray<FTip>& FTip::All()
 		{Swipe, TEXT("Agility"), LOCTEXT("Swipe", "The machine drills by itself. Swipe left or right to change lanes.")},
 		{Hit, TEXT("Health"), LOCTEXT("Hit", "Every hit costs health. Without health the machine breaks down.")},
 		{Stars, TEXT("Star"), LOCTEXT("StarsTip", "Collect enough stars to reach one of the three goals.")},
-		{Crowns, TEXT("Crown"), LOCTEXT("Crowns", "Crowns unlock machines and skins in the garage.")},
+		{Crowns, TEXT("Crown"), Edition::IsUnlocked() ? LOCTEXT("CrownsUnlocked", "Crowns count what you have achieved. Everything is unlocked already.") : LOCTEXT("Crowns", "Crowns unlock machines and skins in the garage.")},
 		{TEXT("Water"), TEXT("Water"), LOCTEXT("Water", "Bottles refill the tank. A dry drill fills the road with dust.")},
-		{TEXT("WaterJet"), TEXT("Jet"), LOCTEXT("WaterJet", "Water jet: no dust, and drilling uses no water for a while.")},
-		{TEXT("Bumper"), TEXT("Bumper"), LOCTEXT("Bumper", "Bumper: the next hit does no damage.")},
-		{TEXT("Magnet"), TEXT("Magnet"), LOCTEXT("Magnet", "Magnet: pulls in the stars of every lane for a while.")},
-		{TEXT("Toolbox"), TEXT("Toolbox"), LOCTEXT("Toolbox", "Toolbox: repairs the machine once if it breaks down in this run.")}};
+		{TEXT("WaterJet"), TEXT("Jet"), LOCTEXT("WaterJet", "Water jet: no dust, and drilling uses no water for a few seconds.")},
+		{TEXT("Bumper"), TEXT("Bumper"), LOCTEXT("Bumper", "Bumper: stops the next hit, but only for a few seconds.")},
+		{TEXT("Magnet"), TEXT("Magnet"), LOCTEXT("Magnet", "Magnet: pulls in the stars of every lane for a few seconds.")},
+		{TEXT("Toolbox"), TEXT("Toolbox"), LOCTEXT("Toolbox", "Toolbox: repairs one breakdown, if it happens before its time is up.")}};
 	return Tips;
 }
 

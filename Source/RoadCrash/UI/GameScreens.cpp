@@ -22,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "Player/MachineDefinition.h"
 #include "Progress/Campaign.h"
+#include "Progress/Edition.h"
 #include "UI/RunScreens.h"
 #include "UI/ScreenStyle.h"
 
@@ -160,6 +161,10 @@ UWidget* UMenuScreen::Build(const FScreenBuilder& B)
 	UVerticalBox* Top = B.Column();
 	LogoImage = B.Picture(B.Style.Logo, FVector2D(940.0, 470.0));
 	B.Add(Top, LogoImage, 0.f, HAlign_Center);
+	if (Edition::IsUnlocked())
+	{
+		B.Add(Top, B.Plate(B.Title(LOCTEXT("UnlockedEdition", "UNLOCKED EDITION"), 26, B.Style.Ink), B.Style.Yellow, FMargin(24.f, 6.f, 24.f, 8.f), 14.f), -26.f, HAlign_Center);
+	}
 	NoticeText = B.Paragraph(FText::GetEmpty(), 32, B.Style.Paper, 860.f);
 	NoticeText->SetJustification(ETextJustify::Center);
 	NoticePlate = B.Plate(NoticeText, B.Style.Ink, FMargin(32.f, 20.f, 32.f, 24.f));

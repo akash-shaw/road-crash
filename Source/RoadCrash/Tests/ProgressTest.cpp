@@ -9,9 +9,11 @@
 #include "Player/DrillMachine.h"
 #include "Player/MachineDefinition.h"
 #include "Progress/Campaign.h"
+#include "Progress/Edition.h"
 #include "Progress/PlayerProgress.h"
 #include "Progress/SaveStore.h"
 #include "Progress/Tips.h"
+#include "Road/Journey.h"
 #include "Road/RoadView.h"
 #include "Run/RunBalance.h"
 #include "Run/RunSimulation.h"
@@ -254,7 +256,118 @@ bool FEconomyTest::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("%d crowns can be earned, everything costs %d"), Income, Prices));
 	TestTrue(TEXT("Everything can be bought with what the game gives"), Income >= Prices);
+	TestEqual(TEXT("The price of everything, as approved"), Prices, 85);
 	TestEqual(TEXT("The first machine is free"), ShippedGame().GetMachines()[0]->Price, 0);
+	return true;
+}
+
+// Editions
+
+PROGRESS_TEST(FStandardEditionTest, "Edition.StandardHasToBeEarned")
+bool FStandardEditionTest::RunTest(const FString&)
+{
+	const Edition::FScope Standard(false);
+	const UCampaign& Campaign = *ShippedGame().GetCampaign();
+	FPlayerProgress New;
+	int32 Levels = 0;
+	for (const FCampaignEnvironment& Environment : Campaign.Environments)
+	{
+		for (const ULevelDefinition* Level : Environment.Levels) { Levels += New.IsLevelOpen(Campaign, Level->Id); }
+	}
+	int32 Machines = 0;
+	int32 Skins = 0;
+	for (const UMachineDefinition* Machine : ShippedGame().GetMachines())
+	{
+		Machines += New.OwnsMachine(*Machine);
+		for (int32 Skin = 0; Skin < Machine->Skins.Num(); ++Skin) { Skins += New.OwnsSkin(*Machine, Skin); }
+	}
+	TestEqual(TEXT("One level at first"), Levels, 1);
+	TestEqual(TEXT("One environment, and so no journey"), New.OpenEnvironments(Campaign).Num(), 1);
+	TestTrue(TEXT("One machine in its first paint"), Machines == 1 && Skins == 1);
+
+	// A player from before the prices rose keeps what was bought, and every crown that was left.
+	const UMachineDefinition& Mammoth = *ShippedGame().GetMachines()[2];
+	FPlayerProgress Old;
+	Old.Rewards.Add(TEXT("Level.Test"), 12);
+	Old.Purchases.Add(TEXT("Machine.Mammoth"), 8);
+	TestFalse(TEXT("Nothing is wrong with that saved game"), Old.Clean());
+	TestTrue(TEXT("Bought stays bought"), Old.OwnsMachine(Mammoth) && Old.GetCrowns() == 4 && Old.PriceOf(Mammoth, 0) == 0 && !Old.Buy(Mammoth, 0) && Old.GetCrowns() == 4);
+	return true;
+}
+
+PROGRESS_TEST(FUnlockedEditionTest, "Edition.UnlockedOpensEverythingAndEarnsNothing")
+bool FUnlockedEditionTest::RunTest(const FString&)
+{
+	const Edition::FScope Unlocked(true);
+	const UCampaign& Campaign = *ShippedGame().GetCampaign();
+	const FTestSlot Slot;
+	ESaveState State = ESaveState::Good;
+	TestNull(TEXT("No file"), SaveStore::Load(Slot.Name, State));
+	URoadCrashSave* Save = NewObject<URoadCrashSave>();
+	Save->Upgrade(Campaign.FirstLevel()->Id);
+	// Twice: with a new saved game, and after it was written, damaged and lost.
+	for (int32 Round = 0; Round < 2; ++Round)
+	{
+		FPlayerProgress& Progress = Save->Progress;
+		int32 Levels = 0;
+		for (const FCampaignEnvironment& Environment : Campaign.Environments)
+		{
+			for (const ULevelDefinition* Level : Environment.Levels) { Levels += Progress.IsLevelOpen(Campaign, Level->Id) && !Progress.GetLevel(Level->Id).IsFinished() && Progress.GetLevel(Level->Id).BestScore == 0; }
+		}
+		TestEqual(TEXT("Every level is open and none is finished"), Levels, 35);
+		TestEqual(TEXT("Every environment, and so the journey"), Progress.OpenEnvironments(Campaign).Num(), 7);
+		TestFalse(TEXT("A level that does not exist stays closed"), Progress.IsLevelOpen(Campaign, TEXT("Nowhere")));
+		int32 Machines = 0;
+		int32 Skins = 0;
+		for (const UMachineDefinition* Machine : ShippedGame().GetMachines())
+		{
+			Machines += Progress.OwnsMachine(*Machine);
+			for (int32 Skin = 0; Skin < Machine->Skins.Num(); ++Skin)
+			{
+				FPlayerProgress Copy = Progress;
+				Skins += Progress.OwnsSkin(*Machine, Skin) && Progress.PriceOf(*Machine, Skin) == 0 && !Progress.CanBuy(*Machine, Skin) && Copy.Choose(*Machine, Skin) && Copy.ChosenSkin(*Machine) == Skin;
+			}
+		}
+		TestTrue(TEXT("Every machine and skin can be chosen and none can be bought"), Machines == 5 && Skins == 15);
+		TestTrue(TEXT("Nothing is given away"), Progress.GetCrowns() == 0 && Progress.AllStars() == 0 && Progress.Rewards.IsEmpty() && Progress.Purchases.IsEmpty());
+
+		SaveStore::Store(*Save, Slot.Name);
+		SaveStore::Flush();
+		FTestSlot::Damage(Slot.Name, true);
+		FTestSlot::Damage(SaveStore::CopySlot(Slot.Name), true);
+		TestNull(TEXT("Lost"), SaveStore::Load(Slot.Name, State));
+		Save = NewObject<URoadCrashSave>();
+		Save->Upgrade(Campaign.FirstLevel()->Id);
+	}
+	const ULevelDefinition& Last = *Campaign.Environments.Last().Levels.Last();
+	FRunSummary Run = Finished(90, 1.f, 0);
+	TestTrue(TEXT("Rewards are earned by playing, as ever"), Save->Progress.Record(Campaign, &Last, Run).Crowns() > 0 && Save->Progress.GetLevel(Last.Id).Stars() == 3);
+	TestEqual(TEXT("And paid once"), Save->Progress.Record(Campaign, &Last, Run).Crowns(), 0);
+	return true;
+}
+
+PROGRESS_TEST(FEditionRulesTest, "Edition.SameRulesInBoth")
+bool FEditionRulesTest::RunTest(const FString&)
+{
+	auto Play = [](bool bUnlocked)
+	{
+		const Edition::FScope Scope(bUnlocked);
+		FString Text;
+		for (const UMachineDefinition* Machine : ShippedGame().GetMachines())
+		{
+			const URunBalance* Rules = Machine->MakeBalance(ShippedGame().GetBaseBalance(), GetTransientPackage());
+			FRunSimulation Run;
+			Run.Reset(*Rules, ERunMode::Endless, 8);
+			Run.Start();
+			Run.Give(ETrackItem::Toolbox);
+			for (int32 Index = 0; Index < 3600; ++Index) { Run.Advance(ProgressStep); }
+			Text += FString::Printf(TEXT("%.2f %.2f %.1f %.2f %d %d;"), Run.GetDistance(), Run.GetSpeed(), Run.GetHealth(), Run.GetWater(), Run.GetScore(), static_cast<int32>(Run.GetState()));
+		}
+		return Text;
+	};
+	const FString Standard = Play(false);
+	TestEqual(TEXT("The same runs"), Play(true), Standard);
+	TestTrue(TEXT("The machines do break down"), Standard.Contains(TEXT(" 0.0 ")));
 	return true;
 }
 
@@ -508,6 +621,64 @@ bool FLevelsTest::RunTest(const FString&)
 	return true;
 }
 
+PROGRESS_TEST(FLevelSpeedTest, "Speed.EveryLevelGetsFaster")
+bool FLevelSpeedTest::RunTest(const FString&)
+{
+	const UCampaign* Campaign = ShippedGame().GetCampaign();
+	float LastLevelEnd = 0.f;
+	for (const FCampaignEnvironment& Environment : Campaign->Environments)
+	{
+		float Slower = 0.f;
+		for (const ULevelDefinition* Level : Environment.Levels)
+		{
+			for (const UMachineDefinition* Machine : ShippedGame().GetMachines())
+			{
+				URunBalance& Rules = *Machine->MakeBalance(ShippedGame().GetBaseBalance(), GetTransientPackage());
+				Level->ApplyTo(Rules);
+				const FString Name = Level->Id.ToString() + TEXT(" with ") + Machine->Id.ToString();
+				const double Length = Rules.LevelLength();
+				auto Speed = [&Rules, Length](double Part) { return Rules.SpeedAt(ERunMode::Level, Part * Length); };
+				const float First = Speed(0.0);
+				const float Last = Speed(1.0);
+				bool bSmooth = true;
+				for (double Part = 0.01; Part <= 1.0; Part += 0.01) { bSmooth &= Speed(Part) > Speed(Part - 0.01) && Speed(Part) - Speed(Part - 0.01) < 0.02f * (Last - First); }
+				TestTrue(Name + TEXT(" gets faster all the way, without a jump"), bSmooth);
+				TestTrue(Name + TEXT(" keeps the limits"), First >= Rules.StartSpeed && Last <= Rules.MaxSpeed);
+				TestTrue(Name + TEXT(" is clearly faster at the end"), Last > 1.35f * First);
+				// The first version went evenly from 12.5 to 23 m/s with the difficulty.
+				TestTrue(Name + TEXT(" gains more than it used to"), Last - First > 1.25f * 1050.f * (Level->EndDifficulty - Level->StartDifficulty));
+				TestTrue(Name + TEXT(" has no sudden rush before the finish"), Speed(1.0) - Speed(0.9) < 0.1f * (Last - First));
+				TestTrue(Name + TEXT(" starts faster than the level before"), First > Slower || Machine != ShippedGame().GetMachines()[0]);
+				if (Machine == ShippedGame().GetMachines()[0])
+				{
+					Slower = First;
+					LastLevelEnd = Last;
+					AddInfo(FString::Printf(TEXT("%s: %.1f to %.1f m/s"), *Level->Id.ToString(), First / 100.f, Last / 100.f));
+				}
+
+				// Somebody who sees a row only after the one before, and needs most of the promised time, is never hit.
+				FRunSimulation Run;
+				Run.Reset(Rules, ERunMode::Level, Level->Seed);
+				Run.Start();
+				double RowStart = -1.0;
+				double Waited = 0.0;
+				while (Run.GetState() == ERunState::Running)
+				{
+					const FTrackRow* Row = Run.GetTrack().GetRows().FindByPredicate([&](const FTrackRow& Each) { return Each.End + Rules.MachineHalfLength > Run.GetDistance(); });
+					Waited = Row && Row->Start == RowStart ? Waited + ProgressStep : 0.0;
+					RowStart = Row ? Row->Start : RowStart;
+					if (Waited >= 0.9 * Rules.ReactionTime) { Run.SteerSafely(); }
+					Run.Advance(ProgressStep);
+				}
+				TestTrue(Name + TEXT(" is fair to a late player"), Run.GetState() == ERunState::Completed && Run.GetSummary().Hits == 0);
+				TestEqual(Name + TEXT(" ends at full speed"), static_cast<float>(Run.GetSpeed()), Last, 2.f);
+			}
+		}
+	}
+	TestEqual(TEXT("The last level reaches the highest speed of the game"), LastLevelEnd, ShippedGame().GetBaseBalance().MaxSpeed);
+	return true;
+}
+
 PROGRESS_TEST(FCampaignTest, "Levels.CampaignGrows")
 bool FCampaignTest::RunTest(const FString&)
 {
@@ -666,6 +837,40 @@ bool FPlayersTest::RunTest(const FString&)
 	return true;
 }
 
+PROGRESS_TEST(FBeginnerTest, "Levels.BeginnersHaveAChance")
+bool FBeginnerTest::RunTest(const FString&)
+{
+	// One whole campaign depends too much on luck. This is the chance of a single run, from many.
+	constexpr int32 Tries = 40;
+	const FPlayerKind Beginner{TEXT("Beginner"), 0.9, 0.12f, 0};
+	const UMachineDefinition& Badger = *ShippedGame().GetMachines()[0];
+	int32 AllFinished = 0;
+	int32 Fewest = Tries;
+	FString Hardest;
+	FString Chances;
+	for (const FCampaignEnvironment& Environment : ShippedGame().GetCampaign()->Environments)
+	{
+		for (const ULevelDefinition* Level : Environment.Levels)
+		{
+			URunBalance* Rules = Badger.MakeBalance(ShippedGame().GetBaseBalance(), GetTransientPackage());
+			Level->ApplyTo(*Rules);
+			FRandomStream Luck(5);
+			int32 Finished = 0;
+			for (int32 Index = 0; Index < Tries; ++Index) { Finished += PlayAs(Beginner, *Level, *Rules, Badger.Id, Luck).bCompleted; }
+			AllFinished += Finished;
+			Chances += FString::Printf(TEXT(" %d"), 100 * Finished / Tries);
+			if (Finished < Fewest)
+			{
+				Fewest = Finished;
+				Hardest = Level->Id.ToString();
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("A beginner finishes %d%% of the runs, at least %d%% (%s). Each level:%s"), 100 * AllFinished / (35 * Tries), 100 * Fewest / Tries, *Hardest, *Chances));
+	TestTrue(TEXT("Every level can be finished after a few tries"), 100 * Fewest / Tries >= 15);
+	return true;
+}
+
 // Power-ups
 
 PROGRESS_TEST(FPowerUpTest, "PowerUps.TimesAndEffects")
@@ -719,6 +924,7 @@ bool FRepairTest::RunTest(const FString&)
 {
 	URunBalance* Balance = DuplicateObject(&ShippedGame().GetBaseBalance(), GetTransientPackage());
 	Balance->SecondsBetweenPowerUps = Balance->SecondsBetweenToolboxes = 0.f;
+	Balance->BumperTime = Balance->ToolboxTime = 1000.f;   // what they do, not how long; that is the next test
 	auto Until = [](FRunSimulation& Run, ERunEvent Type)
 	{
 		for (double Time = 0.0; Time < 400.0 && Run.GetState() == ERunState::Running; Time += ProgressStep)
@@ -748,6 +954,136 @@ bool FRepairTest::RunTest(const FString&)
 	Run.Give(ETrackItem::Toolbox);
 	TestFalse(TEXT("Only one repair in a run"), Until(Run, ERunEvent::Repaired));
 	TestTrue(TEXT("The second breakdown is final"), Run.GetState() == ERunState::Failed);
+	return true;
+}
+
+PROGRESS_TEST(FProtectionTimeTest, "PowerUps.ProtectionRunsOut")
+bool FProtectionTimeTest::RunTest(const FString&)
+{
+	URunBalance* Balance = DuplicateObject(&ShippedGame().GetBaseBalance(), GetTransientPackage());
+	Balance->SecondsBetweenPowerUps = Balance->SecondsBetweenToolboxes = 0.f;
+	for (const ETrackItem Kind : {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet, ETrackItem::Toolbox})
+	{
+		TestTrue(TEXT("Every one has a time that is worth having and not for ever"), Balance->PowerUpTime(Kind) >= 5.f && Balance->PowerUpTime(Kind) <= 30.f);
+		double Lasted[3] = {};
+		int32 Count = 0;
+		for (const double Step : {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0})
+		{
+			FRunSimulation Run;
+			Run.Reset(*Balance, ERunMode::Endless, 4);
+			Run.Start();
+			Run.Give(Kind);
+			int32 Ended = 0;
+			while (Run.GetPowerUp(Kind) > 0.0 && Lasted[Count] < 60.0)
+			{
+				Run.SteerSafely();
+				Run.Advance(Step);
+				Lasted[Count] += Step;
+				// Half way: a long stop costs nothing, and a second one starts the time again without adding up.
+				if (Count == 1 && FMath::IsNearlyEqual(Lasted[1], 3.0, 0.5 * Step))
+				{
+					const double Left = Run.GetPowerUp(Kind);
+					Run.Pause();
+					for (int32 Index = 0; Index < 600; ++Index) { Run.Advance(Step); }
+					TestEqual(TEXT("A pause stops its time"), Run.GetPowerUp(Kind), Left);
+					Run.Resume();
+					Run.Give(Kind);
+					Run.Give(Kind);
+					TestEqual(TEXT("A second one does not add up"), Run.GetPowerUp(Kind), static_cast<double>(Balance->PowerUpTime(Kind)), 0.001);
+				}
+			}
+			for (const FRunEvent& Event : Run.GetEvents()) { Ended += Event.Type == ERunEvent::PowerUpEnded && Event.Item == Kind; }
+			TestEqual(TEXT("Its end is announced once"), Ended, 1);
+			++Count;
+		}
+		TestTrue(TEXT("As long as promised at every frame rate"), FMath::Abs(Lasted[0] - Balance->PowerUpTime(Kind)) < 0.05 && FMath::Abs(Lasted[2] - Balance->PowerUpTime(Kind)) < 0.05
+			&& FMath::Abs(Lasted[1] - 3.0 - Balance->PowerUpTime(Kind)) < 0.05);
+	}
+
+	auto WaitFor = [](FRunSimulation& Run, double Seconds) { for (double Time = 0.0; Time < Seconds; Time += ProgressStep) { Run.SteerSafely(); Run.Advance(ProgressStep); } };
+	auto Crash = [](FRunSimulation& Run, ERunEvent Until)
+	{
+		Run.GetEvents().Reset();
+		for (int32 Index = 0; Index < 30000 && Run.GetState() == ERunState::Running; ++Index)
+		{
+			Run.Advance(ProgressStep);
+			if (Run.GetEvents().ContainsByPredicate([Until](const FRunEvent& Event) { return Event.Type == Until; })) { return true; }
+		}
+		return false;
+	};
+	FRunSimulation Run;
+	Run.Reset(*Balance, ERunMode::Endless, 3);
+	Run.Start();
+	Run.Give(ETrackItem::Bumper);
+	WaitFor(Run, Balance->BumperTime + 0.1);
+	TestTrue(TEXT("After its time the bumper stops nothing"), Crash(Run, ERunEvent::ObstacleHit) && Run.GetHealth() < Balance->MaxHealth);
+
+	Run.Reset(*Balance, ERunMode::Endless, 3);
+	Run.Start();
+	Run.Give(ETrackItem::Toolbox);
+	WaitFor(Run, Balance->ToolboxTime + 0.1);
+	TestFalse(TEXT("After its time the toolbox repairs nothing"), Crash(Run, ERunEvent::Repaired));
+	TestTrue(TEXT("The breakdown is final"), Run.GetState() == ERunState::Failed && !Run.WasRepaired());
+
+	// Another one may be found until the one repair of the run is used up. Then there are none, also not on the road.
+	Balance->SecondsBetweenToolboxes = ShippedGame().GetBaseBalance().SecondsBetweenToolboxes;
+	Run.Reset(*Balance, ERunMode::Endless, 3);
+	Run.Start();
+	Run.SetInvulnerable(true);
+	int32 Found = 0;
+	for (int32 Index = 0; Index < 60 * 240; ++Index)
+	{
+		Run.SteerSafely();
+		Run.Advance(ProgressStep);
+		for (const FRunEvent& Event : Run.GetEvents()) { Found += Event.Type == ERunEvent::ToolboxCollected; }
+		Run.GetEvents().Reset();
+	}
+	TestTrue(TEXT("Toolboxes keep coming while none was needed"), Found >= 3);
+	Run.SetInvulnerable(false);
+	Run.Give(ETrackItem::Toolbox);
+	Balance->ToolboxTime = 1000.f;
+	Run.Give(ETrackItem::Toolbox);
+	TestTrue(TEXT("It repairs"), Crash(Run, ERunEvent::Repaired));
+	Run.SetInvulnerable(true);
+	bool bAny = false;
+	for (int32 Index = 0; Index < 60 * 200; ++Index)
+	{
+		Run.SteerSafely();
+		Run.Advance(ProgressStep);
+		bAny |= Run.HasToolbox() || Run.GetTrack().GetItems().ContainsByPredicate([](const FTrackItem& Item) { return Item.Type == ETrackItem::Toolbox; });
+	}
+	Run.Give(ETrackItem::Toolbox);
+	TestFalse(TEXT("No second repair in a run"), bAny || Run.HasToolbox());
+	return true;
+}
+
+PROGRESS_TEST(FTunnelTimeTest, "PowerUps.TimeGoesOnThroughATunnel")
+bool FTunnelTimeTest::RunTest(const FString&)
+{
+	URunBalance* Balance = DuplicateObject(&ShippedGame().GetBaseBalance(), GetTransientPackage());
+	Balance->SecondsBetweenPowerUps = Balance->SecondsBetweenToolboxes = 0.f;
+	const FJourney Journey;
+	Balance->StageMetres = static_cast<float>(Journey.StageLength / RoadCrash::CmPerMetre);
+	FRunSimulation Run;
+	Run.Reset(*Balance, ERunMode::Endless, 6);
+	Run.Start();
+	Run.SkipTo(Journey.StageLength - 4000.0);
+	Run.SetInvulnerable(true);
+	const ETrackItem Kinds[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet, ETrackItem::Toolbox};
+	for (const ETrackItem Kind : Kinds) { Run.Give(Kind); }
+	double Time = 0.0;
+	for (; Run.GetDistance() < Journey.StageLength + 4000.0; Time += ProgressStep) { Run.SteerSafely(); Run.Advance(ProgressStep); }
+	for (const ETrackItem Kind : Kinds) { TestEqual(TEXT("Neither lost nor started again"), Run.GetPowerUp(Kind), Balance->PowerUpTime(Kind) - Time, 0.05); }
+
+	Balance->LevelLengthMetres = 300.f;
+	Run.Reset(*Balance, ERunMode::Level, 6);
+	Run.Start();
+	for (const ETrackItem Kind : Kinds) { TestEqual(TEXT("Nothing is left after a restart"), Run.GetPowerUp(Kind), 0.0); }
+	Run.SkipTo(29000.0);
+	for (const ETrackItem Kind : Kinds) { Run.Give(Kind); }
+	for (int32 Index = 0; Index < 120; ++Index) { Run.Advance(ProgressStep); }
+	TestTrue(TEXT("Finished"), Run.GetState() == ERunState::Completed);
+	for (const ETrackItem Kind : Kinds) { TestEqual(TEXT("Nothing is left after the finish"), Run.GetPowerUp(Kind), 0.0); }
 	return true;
 }
 

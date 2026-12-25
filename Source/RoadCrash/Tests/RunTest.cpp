@@ -427,7 +427,7 @@ bool FPlayableTest::RunTest(const FString&)
 			{
 				AddError(FString::Printf(TEXT("%s, seed %d: hit after %d m"), *Machine.Key, Seed, Run.GetMetres()));
 			}
-			if (Run.GetMetres() < static_cast<int32>(Balance.EndlessRampMetres))
+			if (Run.GetMetres() < static_cast<int32>(FMath::Max(Balance.EndlessRampMetres, Balance.EndlessSpeedRampMetres)))
 			{
 				AddError(FString::Printf(TEXT("%s, seed %d: top speed was never reached"), *Machine.Key, Seed));
 			}
@@ -478,6 +478,53 @@ bool FDifficultyTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("More obstacles each second later on"), Late > 1.3 * Early);
 	TestTrue(TEXT("Speed rises"), Balance.SpeedAt(ERunMode::Level, Balance.LevelLength()) > Balance.SpeedAt(ERunMode::Level, 0.0));
+	return true;
+}
+
+RUN_TEST(FEndlessSpeedTest, "Speed.EndlessGetsFasterUpToALimit")
+bool FEndlessSpeedTest::RunTest(const FString&)
+{
+	const URunBalance& Rules = Shipped();
+	const double Ramp = Rules.EndlessSpeedRampMetres * RoadCrash::CmPerMetre;
+	double Before = Rules.SpeedAt(ERunMode::Endless, 0.0);
+	TestEqual(TEXT("Starts slowly"), static_cast<float>(Before), Rules.StartSpeed);
+	for (double Distance = 1000.0; Distance <= Ramp; Distance += 1000.0)
+	{
+		const double Speed = Rules.SpeedAt(ERunMode::Endless, Distance);
+		if (Speed < Before || (Speed == Before && Distance < 0.98 * Ramp) || Speed - Before > 10.0) { AddError(FString::Printf(TEXT("From %.0f to %.0f cm/s at %.0f m"), Before, Speed, Distance / 100.0)); }
+		Before = Speed;
+	}
+	for (const double Distance : {Ramp, 10.0 * Ramp, 1.e9, 1.e12}) { TestEqual(TEXT("Never faster than the limit"), Rules.SpeedAt(ERunMode::Endless, Distance), Rules.MaxSpeed); }
+	TestTrue(TEXT("Clearly faster after the first kilometre"), Rules.SpeedAt(ERunMode::Endless, 100000.0) > 1.3f * Rules.StartSpeed);
+
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
+	for (const bool bJourney : {false, true})
+	{
+		Machine.Value->StageMetres = bJourney ? static_cast<float>(FJourney().StageLength / RoadCrash::CmPerMetre) : 0.f;
+		FRunSimulation Run = StartedRun(*Machine.Value, ERunMode::Endless, 5);
+		double Last = Run.GetSpeed();
+		// Ten minutes pass every tunnel of a journey more than once, with a hit now and then.
+		for (int32 Index = 0; Index < 36000; ++Index)
+		{
+			if (Index % 3000 > 60) { Run.SteerSafely(); }
+			if (Index % 3000 == 0) { Run.Give(ETrackItem::Bumper); Run.Give(ETrackItem::WaterJet); Run.Give(ETrackItem::Magnet); }
+			Run.SetInvulnerable(Index % 6000 > 3000);
+			Run.Advance(RunStep);
+			const double Speed = Run.GetSpeed();
+			const bool bHit = CountEvents(Run, ERunEvent::ObstacleHit) > 0;
+			Run.GetEvents().Reset();
+			if (Run.GetState() != ERunState::Running) { break; }
+			// Only a hit makes it slower. It picks up speed again without a jump and never passes the speed of this place.
+			if (!FMath::IsFinite(Speed) || Speed > Machine.Value->SpeedAt(ERunMode::Endless, Run.GetDistance()) + 0.01 || (!bHit && FMath::Abs(Speed - Last) > 60.0 && Speed < Last) || Speed - Last > 60.0)
+			{
+				AddError(FString::Printf(TEXT("%s: from %.0f to %.0f cm/s at %d m"), *Machine.Key, Last, Speed, Run.GetMetres()));
+				break;
+			}
+			Last = Speed;
+		}
+		Run.SetInvulnerable(true);
+		if (Run.GetState() == ERunState::Running) { Play(Run, 240.0); TestEqual(Machine.Key + TEXT(" reaches the limit"), static_cast<float>(Run.GetSpeed()), Machine.Value->MaxSpeed); }
+	}
 	return true;
 }
 

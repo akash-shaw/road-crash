@@ -7,10 +7,12 @@
 #include "Engine/World.h"
 #include "Game/RoadCrashSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "GenericPlatform/GenericPlatformCrashContext.h"
 #include "HAL/PlatformMemory.h"
 #include "Misc/CoreDelegates.h"
 #include "Player/MachineDefinition.h"
 #include "Progress/Campaign.h"
+#include "Progress/Edition.h"
 #include "Road/EnvironmentDefinition.h"
 #include "Road/WeatherDefinition.h"
 #include "RoadCrash.h"
@@ -123,6 +125,7 @@ void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options
 	Super::InitGame(MapName, Options, ErrorMessage);
 
 	UE_LOG(LogRoadCrash, Log, TEXT("%s started on %s"), *GetClass()->GetName(), *MapName);
+	FGenericCrashContext::SetGameData(TEXT("Edition"), Edition::Mark());
 	// Before any other actor begins play, so that they can all read a valid run.
 	if (const URoadCrashSettings* Settings = GetSettings())
 	{

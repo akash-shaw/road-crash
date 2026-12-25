@@ -14,7 +14,7 @@ namespace
 	const TCHAR* PlayersSlot = TEXT("RoadCrash");
 
 	/** Id of the level that the first version of the game had. */
-	const FName FirstLevel(TEXT("Countryside1"));
+	const FName FirstLevelEver(TEXT("Countryside1"));
 
 	void SetVariable(const TCHAR* Name, int32 Value)
 	{
@@ -76,7 +76,7 @@ void URoadCrashSettings::Initialize(FSubsystemCollectionBase& Collection)
 		Save = NewObject<URoadCrashSave>(this);
 	}
 	const int32 Before = Save->Version;
-	Save->Upgrade(FirstLevel);
+	Save->Upgrade(FirstLevelEver);
 	UE_LOG(LogRoadCrash, Log, TEXT("Saved game: version %d, state %d, %d stars, %d crowns"), Before, static_cast<int32>(SaveState),
 		Save->Progress.AllStars(), Save->Progress.GetCrowns());
 	if (Save->Quality >= 0 && !GIsEditor)
