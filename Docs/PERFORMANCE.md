@@ -111,6 +111,17 @@ A feature that uses more than about 1 ms, 25 MB of memory or 10 MB of APK needs 
 
 ## Measurements
 
+### Overnight content, in the editor only
+
+On 2026-12-25, commit `9862cdb`, on the development computer with High. **This says nothing about speed on a phone.** It only shows the size of the scene.
+
+| | Budget Low / Medium / High | Measured |
+|---|---|---|
+| Triangles in view, five levels | 100,000 / 200,000 / 350,000 | 78,000 to 83,000 |
+| Draw calls of the scene, night level | 150 / 250 / 350 | 153 to 165, with the passes of the desktop renderer |
+
+A minute of endless changed neither the number of actors nor the memory. The new costs to watch on the phone are the dust sprites, headlights and rain, and more kinds of scenery than before.
+
 ### Production assets
 
 Commit `25f6702`, measured on 2026-12-25 on the same phone, with Vulkan, at top speed in endless mode, steering itself and driving with Badger unless noted. The phone was on USB power and warm throughout: 43 to 46 °C, heat status 1 to 3. Recordings of 10 seconds, at least 20 seconds after the start of a run.

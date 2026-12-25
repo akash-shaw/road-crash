@@ -11,6 +11,7 @@
 - **First playable vertical slice: completed and accepted by the owner on 2026-12-24**, tagged `v0.1.0-vertical-slice`. One countryside level and endless mode, with the drill machine, three lanes, broken road, four obstacles, health, water, dust, stars, score, all screens, settings, sound and vibration. Measured and tuned on the phone. The owner played it on the phone and accepted the current gameplay, controls, balance, presentation and vibration.
 - Performance baseline on that phone: all three presets, a benchmark scene and a measuring script. Unknown GPUs now get Medium.
 - **Production assets, on the branch `feat/production-assets`, not merged and not yet accepted by the owner.** Game design completed with provisional defaults, and an [art direction](ART_DIRECTION.md). Three machines with seven skins and their own stats and motion; new pothole, barrier, pipes, van, star, bottle, broken road, finish, rubble, dust and smoke. Models only: crown and repair toolbox. The scenery keeps its prototype models. Machines can be changed only with a console command.
+- **Overnight content, on the branch `feat/overnight-content`, not merged, not seen by the owner on a phone.** Five countryside levels with new scenery, five kinds of weather and light, stars, crowns, missions, garage, three power-ups, toolbox revival, endless mode with rewards, protected saving, and all screens in a design of their own. Numbers are in [GAME_DESIGN.md](GAME_DESIGN.md).
 
 ## Checked on 2026-12-24
 
@@ -78,7 +79,22 @@
 | Phone: High at full output holds 60 FPS | **Missed**, 55–59, as before |
 | Temporary night, cloud and sunset light | Pass by eye. The sky stayed blue, because nothing for it is built |
 
+### Overnight content, on 2026-12-25, on the computer only
+
+| Check | Result |
+|---|---|
+| Automation tests: 38 found, 38 passed. Every level is driven with every machine: fair, enough water, every goal reachable, everything drawn | Pass |
+| Asset validation: 219 assets, none invalid | Pass |
+| Pictures of every screen at 9:20, and of most at 9:16; of all five levels, full dust and lane changes | Pass by eye |
+| Independent tester in the editor: rapid start, pause and restart; garage and buying with real clicks; rewards paid once; damaged saves; power-ups; 15 pairs of level and machine; Low and High; a minute of endless | Pass. No crash. One medium and three minor visual faults, all fixed and seen again, except the colour of the locked button, which is fixed but was not looked at again |
+| Independent code review | Eight findings, all fixed |
+| Actors, objects and memory in a minute of endless and 17 restarts | Do not grow |
+| Compiles for Android | Pass |
+
 ## Not checked
+
+- **Overnight content on a phone: nothing of it.** Speed, heat, touch, Back, vibration, saving when the app is closed, and readability of night and rain outdoors.
+- Overnight content: a whole level played by hand from its start. Tests drive whole levels, and the tester skipped to near the end. The Medium preset by eye.
 
 - Production assets: ten minutes on Medium itself, playing by hand on the phone, and sound and vibration after the change to the effects.
 - A phone call during play, and headphones.
@@ -90,8 +106,7 @@
 
 ## Known issues
 
-- Pausing within about 0.1 s of a start freezes the camera in the menu view until the run resumes.
-- Dust balls and smoke are lit from within, so they will look too bright once night exists.
+- The smoke of a broken machine is lit a little from within and may look bright at night.
 - **Unexplained drop:** one 10-second recording on Medium averaged 50 FPS, with every thread slower, while the phone was charging and its heat status rose to 2. It did not happen again in seven later recordings of that kind, three of them at the same heat status. Watch for it in later measurements.
 - The benchmark map logs two `LogIoDispatcher` errors on the phone, because the engine cannot memory-map one file inside the APK. The scene still loads and animates. Check it again when real animations are added.
 - The Nothing Phone (2a) lowers its screen to 60 Hz for a 60 FPS game, where frames have no time to spare. The game now asks for 120 Hz pacing; other phones may act differently.
@@ -103,6 +118,8 @@
 
 ## Next
 
-1. Owner: play the production assets, and confirm or change the [machines and provisional defaults](GAME_DESIGN.md#open-questions). Then merge the branch.
-2. Measure heat and battery use with the cable unplugged, including a run of over half an hour, and look for the unexplained drop.
-3. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each. Check vibration, 120 Hz pacing and the preset they receive.
+1. Owner: play the overnight content on the phone with the [checklist](OVERNIGHT.md#phone-checklist). Confirm or change the [levels](GAME_DESIGN.md#the-countryside-levels-built-provisional), prices and [provisional defaults](GAME_DESIGN.md#provisional-defaults). Then merge the branch.
+2. Measure the five levels on the phone on Low and Medium, first night and rain, and compare with the [last results](PERFORMANCE.md#production-assets).
+3. Measure heat and battery use with the cable unplugged, and look for the unexplained drop.
+4. Test a low-end phone and one with an Adreno GPU, comparing Vulkan with OpenGL ES on each.
+5. The next environment: Snow, with levels 6 to 10.

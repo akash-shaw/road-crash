@@ -19,32 +19,40 @@ The working checklist of the branch `feat/overnight-content`. It exists so that 
 
 ## Phases
 
-- [ ] A Stabilize production assets
-- [ ] B Progression and saving
-- [ ] C Garage
-- [ ] D Screens and navigation
-- [ ] E Level structure
-- [ ] F Countryside
-- [ ] G Five levels
-- [ ] H Weather and night
-- [ ] I Missions
-- [ ] J Power-ups and toolbox
-- [ ] K Endless
+- [x] A Stabilize production assets
+- [x] B Progression and saving
+- [x] C Garage
+- [x] D Screens and navigation
+- [x] E Level structure
+- [x] F Countryside
+- [x] G Five levels
+- [x] H Weather and night
+- [x] I Missions
+- [x] J Power-ups and toolbox
+- [x] K Endless
 - [ ] L Performance
-- [ ] M Tests and independent QA
+- [x] M Tests and independent QA
 - [ ] N Android package and phone checklist
 
-## State on 2026-12-25, 02:40
+L is done in the editor only; the phone was not connected. N has the state below.
 
-Written, nothing committed: C++ for all phases, tests in `Tests/ProgressTest.cpp`, the meshes, icons, sounds, fonts and materials (imported), and the data in `Scripts/unreal/countryside.py`. It compiles as the game target. **Not run yet:** the editor module is not linked, no test has run, nobody has seen the new screens or the new countryside in the game. The editor on this computer still has the old C++ and must not play until step 1 is done.
+## State on 2026-12-25, 10:55
 
-## Next action
+Everything above is committed locally. Results are in [PROGRESS.md](PROGRESS.md#overnight-content-on-2026-12-25-on-the-computer-only).
 
-1. Close every Unreal Editor (Live Coding blocks the build), then build `RoadCrashEditor`.
-2. Open the editor and run the steps `meshes:SM_Star,SM_Bottle machines environment campaign blueprints map` of `build_assets.py`. Then delete unused old assets, if any.
-3. Run the tests, then `capture_play` with `SCREENS`, `LEVELS` and `TOUR`. Look at every picture.
-4. Fix, commit phase by phase, update the other documents, QA, performance, package.
+**Next action:** package the APK (needs 7 GB of free memory), check it, then use the list below. Provisional choices for the owner: prices of 2, 5 and 8 crowns; leaving an endless run counts it; the toolbox works by itself; one kind of weather for each level.
 
-## Code review, 2026-12-25
+## Phone checklist
 
-All eight code findings are fixed, not yet run. Prices were lowered to skin 2, Jackrabbit 5, Mammoth 8 (21 crowns of the 28 that can be earned), so that nobody needs every last reward. Leaving an endless run from the pause screen now records it (provisional). Still to do: `ARCHITECTURE.md` and `GAME_DESIGN.md`, after the features have run.
+Keep the old APKs in `Saved/Builds/baseline/` and `production-assets/`. Install over the old game, do not uninstall it, because that deletes the saved game.
+
+1. Old best scores and settings are still there after the update.
+2. All three machines and a skin: look, buy with crowns, choose, play.
+3. The five levels from start to finish, by hand. Is each fair, and is the harder one harder?
+4. Missions and stars are paid once. Close the game completely, open it: all is kept.
+5. Water jet, bumper, magnet; break down with a toolbox and be repaired.
+6. Night and rain, indoors and in daylight: are obstacles easy to see?
+7. Swipes, Back on every screen, scrolling the level list, sound and vibration.
+8. Home button in a run, a phone call, screen off: the run waits, nothing is lost.
+9. Airplane mode: start and play.
+10. Low, Medium and High; then ten minutes on Medium in level 5. Then unplugged, for battery and heat.
