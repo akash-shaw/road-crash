@@ -2,9 +2,9 @@
 
 ## What exists
 
-The first playable version: one map, two modes, everything from the menu to the result screen. All rules are in C++; Blueprints choose meshes, sounds, icons and numbers.
+One map, a campaign of five levels and endless mode, and everything from the menu to the result screen. All rules are in C++; Blueprints choose meshes, sounds, icons and numbers.
 
-- The game runs in one map, `/Game/Maps/L_Game`. It holds only light, `BP_Road` and `BP_RunFeedback`. Nothing is loaded and no level is reopened between runs.
+- The game runs in one map, `/Game/Maps/L_Game`. It holds only `BP_Road`, `BP_Weather`, `BP_RunFeedback` and the screen effects. Nothing is loaded and no level is reopened between runs.
 - Two test maps in `/Game/Dev/Maps`, `L_DevRender` and the busier `L_DevBenchmark`, with placeholder materials in `/Game/Dev/Materials`. They are not in the APK.
 - Settings for rendering ([PERFORMANCE.md](PERFORMANCE.md)), Android ([ANDROID_BUILD.md](ANDROID_BUILD.md)) and input ([DECISIONS.md](DECISIONS.md#input)).
 
@@ -16,13 +16,16 @@ The first playable version: one map, two modes, everything from the menu to the 
 | Track | `Run/TrackGenerator`, a plain class | Obstacles and collectibles on the road, and the safe lane of each row | A revision number | Balance |
 | Balance | `Run/RunBalance`, asset `Core/DA_RunBalance` | Every gameplay number | | |
 | Run control | `Game/RoadCrashGameMode`, `Core/BP_GameMode` | The list of machines and the chosen one. The current run. Moves it each frame; start, pause, restart, menu | `OnRunEvent`, `OnRunStateChanged` | Rules, options |
-| Options and best scores | `Game/RoadCrashSettings` | The save file, graphics preset, volume, vibration | `OnChanged` | |
+| Levels and missions | `Progress/Campaign`, assets in `Core/Campaign` | What a level, mission and environment are, and what a run is worth | | |
+| Progress | `Progress/PlayerProgress`, a plain struct | Stars, crowns, purchases, choices, best results | | Campaign |
+| Options and saving | `Game/RoadCrashSettings`, `Progress/SaveStore` | The save file with progress, graphics preset, volume, vibration | `OnChanged` | Progress |
 | Input | `Player/RoadCrashPlayerController`, `Player/SwipeDetector` | Swipes and keys. Also puts the screens on the display | | Run control |
 | Machines | `Player/MachineDefinition`, assets `DA_Machine_*` | What a machine is: stats, parts, skins | | |
 | Machine on screen, camera | `Player/DrillMachine`, `Vehicles/Drill/BP_DrillMachine` | Moving parts, camera | `OnDrillStrike` | Run control (reads), machines |
-| Road | `Road/RoadView`, `Road/BP_Road` | Road, scenery, broken track, items on the road, sky, finish | | Run control (reads) |
+| Road | `Road/RoadView`, `Road/BP_Road`, `Road/EnvironmentDefinition` | Road, scenery, broken track, items on the road, finish | | Run control (reads) |
+| Weather | `Road/WeatherView`, `Environments/BP_Weather`, `Road/WeatherDefinition` | Sun, sky, clouds, rain, and the values in `MPC_Weather` | | Run control (reads) |
 | Feedback | `Feedback/RunFeedback`, `Feedback/Haptics`, `VFX/BP_RunFeedback` | Flying bits, dust in the air, sound, vibration | | Run control (reads) |
-| Screens | `UI/RunScreens`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
+| Screens | `UI/RunScreens` (which screen is open), `UI/GameScreens`, `UI/RunDisplay`, `UI/ScreenStyle`, `UI/WBP_RunScreens` | All widgets | | Run control, options |
 
 C++ paths are inside `Source/RoadCrash/`, asset paths inside `Content/`.
 
@@ -41,7 +44,7 @@ A `UMachineDefinition` asset holds four separate things: **stats**, as factors o
 - `MakeBalance` applies the factors to a copy of the balance. The rules and the track generator read that copy, so a slower machine also gets more room. A factor of 1 changes nothing.
 - `ADrillMachine` builds itself from the parts and animates them by kind: wheel, drill, hammer, drum or water level. Tracks are one link repeated along a closed path. There are no skeletons.
 - When a drill strikes, it announces the place, and `ARunFeedback` throws rubble from there.
-- The choice of machine lasts until the game closes. It is not saved yet, because unlocking is not designed.
+- The game mode uses the machine and skin saved in the progress. A machine that is only looked at in the garage is shown, but never used for a run.
 
 **A new skin:** paint a row in `Scripts/blender/palette.py`, add it to `PALETTE` and `MACHINES` in `Scripts/unreal/build_assets.py`, and run the steps `palette`, `materials` and `machines`. No model, texture memory or draw call is added.
 
@@ -54,7 +57,26 @@ A `UMachineDefinition` asset holds four separate things: **stats**, as factors o
 - Items on the road are two groups of each kind: the nearest few use the full model and cast shadows, and the rest use the simplest LOD. Colour variants are a number for each instance, which moves the material to another row of the palette.
 - Collisions are arithmetic in `FRunSimulation`: lanes and lengths against the distance covered in the step. No physics, and no collision shapes on meshes.
 - The broken track is a ring of 32 pieces, one for each metre of road. The material `MI_Broken` bends each piece along the path that the drills really took, from two numbers per instance, so that neighbours meet in a curve.
-- Scenery comes from a random stream for each segment. A lower preset removes objects without moving the others.
+- Scenery is laid out by hand in sections of 30 m, in a `UEnvironmentDefinition`. A level gives the order of its sections. A lower preset leaves out small objects.
+
+### How levels and weather work
+
+- `DA_Campaign` lists the environments, and each lists its `ULevelDefinition` assets: track number, length, difficulty, sections with a pattern (mixed, slalom, corridor, crossing) and a favourite obstacle, missions, weather, and order of scenery. An environment without levels is shown as coming later and can never open.
+- `ULevelDefinition::ApplyTo` writes a level into the machine's copy of the balance, so the rules need no special cases.
+- `AWeatherView` sets the sun, the sky and the parameter collection `MPC_Weather` once when a run starts. Materials read the collection, so any number of objects costs nothing more. Clouds and rain are instanced meshes, moved by their materials. The amount of dust is the same in every weather.
+
+**A new level:** add it to `LEVELS` in `Scripts/unreal/countryside.py` and run the step `campaign` of `build_assets.py`. The test `RoadCrash.Levels.FairAndSolvable` then checks it with every machine.
+
+### How progress is saved
+
+- `FPlayerProgress` keeps a list of rewards that were paid. Crowns are what was earned minus what was bought, so nothing can be paid twice.
+- `SaveStore` puts a mark and a checksum at the end of the file, and keeps a second copy, which is written first. A damaged file is replaced from the copy and kept as `_Damaged`. If neither can be read, the game says so in the log and starts new, and still keeps the damaged file.
+- The save has a version. Files of the first version, with best scores and settings only, are upgraded. Impossible values are corrected while loading.
+- It is saved after a run, a purchase or a changed option, never during a run, and written out at once when the app goes to the background.
+
+### How the screens work
+
+`URunScreens` keeps a stack of open screens, and Android's back action takes the top one away. Each screen is a class in `UI/GameScreens`, built in C++ from the parts of `FScreenBuilder` with the fonts, colours and icons of the asset `DA_ScreenStyle`. Screens change only when something happens, and only send wishes to the game mode or the options.
 
 ### The C++ module
 
@@ -66,9 +88,12 @@ Not in Shipping builds. They work in the editor's console, and on a phone throug
 
 | Command | Effect |
 |---|---|
-| `RoadCrash.Start Level` or `Endless`, with an optional distance in metres | Starts a run, further along if wanted |
+| `RoadCrash.Start Level`, `Endless` or the id of a level such as `Countryside3`, with an optional distance in metres | Starts a run, further along if wanted |
 | `RoadCrash.Do Pause`, `Resume`, `Restart`, `Menu`, `Left`, `Right` | The same as the buttons and swipes |
 | `RoadCrash.Machine 0`, `1` or `2`, with an optional skin number | Changes the machine, for the next run |
+| `RoadCrash.Open Play`, `Endless`, `Garage`, `Settings`, `Credits`, `Leave` | Opens a screen |
+| `RoadCrash.Give WaterJet`, `Bumper`, `Magnet`, `Toolbox`, `Crowns 12`, `Levels` | Gives a power-up, crowns, or all levels |
+| `RoadCrash.SaveSlot Test` | Uses another saved game from the next start. Use it for every test, so that the player's own is not touched |
 | `RoadCrash.Autoplay 1` | Drives along the safe route, and logs counts and memory each minute |
 | `RoadCrash.Invulnerable 1` | Obstacles break without damage |
 | `RoadCrash.Water 0` to `100`, `-1` to stop | Holds the water at a value. 0 gives full dust |

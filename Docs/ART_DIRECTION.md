@@ -50,7 +50,7 @@ All show the water level at the back, where the camera sees it. Skins repaint th
 
 ## Effects
 
-- Made of small solid shapes with the same painted look: chunks, slabs, dust balls, drops, stars. No soft smoke sprites.
+- Made of small solid shapes with the same painted look: chunks, slabs, drops, stars. Only dust is soft: thin clouds beside the track that fade, never white and never solid.
 - Fast start, slow end. A burst is largest within the first tenth of a second.
 - Rewards pop as an even ring; impacts throw uneven chunks. The two never look alike.
 - Debris leaves to the sides and stays low. It must not cover the road ahead.
@@ -58,7 +58,11 @@ All show the water level at the back, where the camera sees it. Skins repaint th
 
 ## Light
 
-One warm sun, a blue sky and light haze. Assets must also work at night, under cloud and at sunset. `capture_play.py` has a temporary light for each, for judging assets only.
+Five looks: clear, cloudy, light rain, sunset and night. In all of them the road, obstacles and rewards stay the brightest and clearest things. Night is blue and never black: obstacles keep more light than the scenery, windows and lamps glow warm, and the machine has headlights. Rain is thin streaks and a darker road, without a curtain.
+
+## Screens
+
+Road works, not a dashboard: dark blue plates, yellow main buttons with a thick lower edge, a stripe of warning tape on top of a panel, and cream text. Yellow is the main action, teal is what is chosen, blue-grey is everything else. Titles are in Bungee, text in Barlow Condensed. No glass, no gradients. A locked thing shows a lock and what it needs.
 
 ## Do not
 

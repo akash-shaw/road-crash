@@ -123,7 +123,7 @@ Exported FBX files go to `Saved/Export/` and are not committed, because the `.bl
 | `T_` | Texture | `IA_`, `IMC_` | Input action, mapping context |
 | `L_` | Level | `S_`, `E_` | Struct, enum |
 
-Texture endings: `_BaseColor`, `_Normal`, `_Masks`, `_Emissive`. The commit check warns about a missing prefix. If you add a prefix, add it to `Scripts/check_project.py` too.
+Fonts keep the name of the font. Texture endings: `_BaseColor`, `_Normal`, `_Masks`, `_Emissive`. The commit check warns about a missing prefix. If you add a prefix, add it to `Scripts/check_project.py` too.
 
 ## Before an asset is finished
 

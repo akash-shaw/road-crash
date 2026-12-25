@@ -51,6 +51,7 @@ Each kind of fact has one home. Other files link to it.
 | `Scripts/blender/` | Build the `.blend` files and `.fbx` exports; see [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets) |
 | `Scripts/make_audio_and_icons.py` | Computes the sounds, icons and surface texture |
 | `Scripts/unreal/build_assets.py` | Imports all of these and builds materials, machines, Blueprints and `L_Game`, inside the editor |
+| `Scripts/unreal/countryside.py` | The data of the countryside: scenery, weather, levels and missions. `build_assets.py` reads it |
 | `Scripts/unreal/capture_play.py` | Plays by itself inside the editor and saves pictures, for comparing before and after |
 | `Scripts/check_project.py` | Checks secrets, generated files, LFS, JSON, `.ini` files and document links |
 | `Scripts/git-hooks/pre-commit` | Runs the checks on each commit, once copied into `.git/hooks` |
@@ -60,12 +61,13 @@ Each kind of fact has one home. Other files link to it.
 | Folder in `Content/` | Contents |
 |---|---|
 | `Maps/` | `L_Game`, the only map of the game |
-| `Core/` | `DA_RunBalance` (all gameplay numbers), `BP_GameMode`, `BP_PlayerController`, input actions in `Input/` |
+| `Core/` | `DA_RunBalance` (all gameplay numbers), `BP_GameMode`, `BP_PlayerController`, input actions in `Input/`, levels in `Campaign/` |
 | `Vehicles/Badger/`, `Jackrabbit/`, `Mammoth/` | Parts, skins and the `DA_Machine_*` asset of each machine |
 | `Vehicles/Drill/` | `BP_DrillMachine`, which shows any of them |
 | `Road/` | Road segment, broken pieces, finish arch, `BP_Road` |
 | `Obstacles/`, `Collectibles/` | Things the player hits or picks up |
-| `Environments/Countryside/` | Scenery. One subfolder for each theme |
+| `Environments/` | `BP_Weather`, the kinds of weather in `Weather/`, and one folder of scenery for each theme, such as `Countryside/` |
+| `Licences/` | Licence texts that go into the APK |
 | `Materials/` | `M_Palette` with `T_Palette`, `M_Stylized`, shared instances, sky, blob shadow, the shared surface texture |
 | `UI/`, `Audio/`, `VFX/` | Screens and icons, sounds, flying bits and `BP_RunFeedback` |
 | `Dev/` | Test maps and placeholders. The game must never depend on it |

@@ -38,7 +38,7 @@ The rules are approved. The numbers are **provisional**, and all of them are in 
 - Swipe anywhere outside a button. The swipe counts as soon as the finger has moved 5.5% of the screen width, without waiting for it to lift.
 - One gesture moves one lane. Turning the finger back moves back, and a very long swipe moves a second lane.
 - For testing on a computer: A and D or the arrow keys, the mouse as a finger, and P to pause.
-- Android's back action closes the settings, pauses a run, or resumes a paused one (provisional).
+- Android's back action goes one screen back, pauses a run, or resumes a paused one. In the menu it asks before leaving the game (provisional).
 - The run pauses by itself when the player leaves the app (provisional).
 
 ### Camera
@@ -55,7 +55,7 @@ The same track number always gives the same track for the same machine, on every
 
 ## Machines
 
-**Approved:** machines may differ in looks and in stats, as different ways to play and not as better and worse ones. Skins change looks only. There is no upgrade system. **Built:** the three below, chosen with a [console command](ARCHITECTURE.md#console-commands-for-testing); there is no screen for it yet. **Provisional:** the roster, the names and every number except Badger's, which are the accepted ones.
+**Approved:** machines may differ in looks and in stats, as different ways to play and not as better and worse ones. Skins change looks only. There is no upgrade system. **Built:** the three below, seen and chosen in the garage. **Provisional:** the roster, the names and every number except Badger's, which are the accepted ones.
 
 | | Badger | Jackrabbit | Mammoth |
 |---|---|---|---|
@@ -64,7 +64,8 @@ The same track number always gives the same track for the same machine, on every
 | Changing one lane | 0.2 s | 0.16 s | 0.25 s |
 | Water | 100, using 2.6 each second | 80, using 2.34 | 130, using 3.12 |
 | Time on a full tank | 38 s | 34 s | 42 s |
-| Skins | Sunflower, Polar, Night Shift | Mint, Bubblegum | Amethyst, Jungle |
+| Price in crowns | Free | 5 | 8 |
+| Skins, the first one included, others 2 crowns each | Sunflower, Polar, Night Shift | Mint, Bubblegum | Amethyst, Jungle |
 
 - Speed, damage, collision size, score and what a bottle gives are the same for all, so scores stay roughly comparable. Best scores are kept for each mode, not for each machine.
 - The track leaves time for the chosen machine's own lane change. Tests play every machine on many tracks.
@@ -74,15 +75,27 @@ The same track number always gives the same track for the same machine, on every
 | | Level | Endless |
 |---|---|---|
 | Goal | Reach the finish | Go as far as possible |
-| **Built** | "Country Road", 1500 m | One endless countryside road |
-| Difficulty | Rises to half of the maximum | Rises to the maximum over 3000 m |
-| Ends | At the finish or without health | Without health |
+| **Built** | Five countryside levels, below | One endless countryside road, with another weather for each run |
+| Difficulty | Set for each level | Rises to the maximum over 3000 m |
+| Ends | At the finish or without health | Without health, or when the player leaves from the pause screen, which still counts (provisional) |
 
-Both use the same rules and systems. The best score of each is saved on the phone.
+Both use the same rules and systems. A level keeps its best score, also from a failed run.
 
-**Approved for later:** 35 levels in seven environments of five: Countryside, Snow, Beachside, Village, Modern City, Desert and Mountains. Levels get longer as they get harder. Every environment has several kinds of weather, and day and night. Endless can be played in one environment, or travelling through all of them.
+### The countryside levels (built, provisional)
 
-## Progression (approved, not built)
+| | Length | Weather | What it asks | Difficulty | Missions |
+|---|---|---|---|---|---|
+| 1 First Shift | 1500 m | Clear | The accepted first level, unchanged | 0 to 50% | No damage. Water above 40% |
+| 2 Orchard Lane | 1700 m | Cloudy | Swing from side to side between barriers | 10 to 60% | No damage. 70 stars |
+| 3 Rainy Harvest | 1900 m | Light rain | One narrow way past parked vans | 20 to 70% | Water above 35%. Finish with Jackrabbit |
+| 4 Golden Hour | 2100 m | Sunset | Cross the whole road around long pipes | 30 to 85% | No damage. Finish with Mammoth |
+| 5 Night Shift | 2400 m | Night | All of it, in the dark | 40 to 100% | No damage. 110 stars |
+
+Each level has its own track number, order of scenery and favourite obstacles. Tests drive every level with every machine and check that it is fair, that the water lasts, and that all its goals can be reached. The numbers are in `Scripts/unreal/countryside.py` and in the assets in `Core/Campaign/`.
+
+**Approved for later:** 35 levels in seven environments of five: Countryside, Snow, Beachside, Village, Modern City, Desert and Mountains. The other six are only named in the level list, as coming later. Levels get longer as they get harder. Every environment has several kinds of weather, and day and night. Endless can be played in one environment, or travelling through all of them.
+
+## Progression (approved, built)
 
 - **Stars** unlock levels. **Crowns** unlock machines and skins. **Score** shows performance and personal bests, and buys nothing.
 - Each level can have optional missions.
@@ -91,28 +104,27 @@ Both use the same rules and systems. The best score of each is saved on the phon
 
 ### Provisional defaults
 
-These answer the open questions of the prototype, so that later work has something to start from. None is built. All are single numbers or tables that can change without rework.
+These answer the open questions of the prototype. All are built, except the rows marked *later*. All are single numbers or tables that can change without rework.
 
 | Question | Default | Why |
 |---|---|---|
 | Stars of a level | Up to 3: finish; finish with at least half health; collect 70% of the road stars | Three clear goals that reward different skills |
 | Unlocking levels | The next level opens when one is finished. Each new environment also needs 9 of the 15 stars of the one before | Nobody is stuck on one level, but a rush does not skip everything |
 | Stars of a failed run | Not kept. A level keeps its best result | Easy to explain; replaying never loses anything |
-| Earning crowns | 1 for each mission done for the first time, 3 for all 15 stars of an environment, and 1 for each new 1000 m record in endless, up to 10 | Every mode gives some, and the total is limited, so prices can be fair |
-| Prices | Skin 5, Jackrabbit 10, Mammoth 20 crowns | The first skin comes early. The two machines need about a third of the roughly 100 crowns in the game |
-| Roster at release | 5 machines with 3 skins each | Enough variety for seven environments, within the memory budget |
-| Missions | 2 for each level, such as "no hits" or "never below 30% water" | Uses what the game already counts |
-| Power-ups | Three: **Water Jet** (clears the dust and stops water use for 6 s), **Bumper** (the next hit does no damage), **Magnet** (pulls stars from all lanes for 8 s) | One for each of the three pressures: dust, hits, collecting. No boost of speed or score |
-| Reviving | Once in a run, with a repair toolbox found in the same run. Back to half health, with 2 s of protection | A second chance that is earned, not bought |
-| Weather | Each environment has clear weather and two kinds that suit it. Levels 1 and 2 are clear, 3 and 4 use one each, 5 is mixed | Learn the road first |
-| Day and night | Levels 1 to 3 by day, 4 at sunset, 5 at night | Each environment ends on its most striking look |
-| Endless journey | A new environment every 1500 m, through a tunnel or bridge of 60 m without obstacles, in the order of the levels | Hides the change of scenery, and gives a moment of rest |
+| Earning crowns | 1 for finishing a level for the first time, 1 for each mission, 3 for all 15 stars of an environment, and 1 for each new 1000 m in endless, up to 10. Each is paid once | Every mode gives some, and the total is limited, so prices can be fair |
+| Prices | Skin 2, Jackrabbit 5, Mammoth 8 crowns | Everything costs 21 of the 28 crowns that exist now, so nobody needs every last reward. A test checks that it stays reachable |
+| Roster at release (*later*) | 5 machines with 3 skins each | Enough variety for seven environments, within the memory budget |
+| Missions | 2 for each level. They count only when the level is finished | Uses what the game already counts |
+| Power-ups | Three: **Water Jet** (clears the dust and stops water use for 6 s), **Bumper** (the next hit does no damage), **Magnet** (pulls stars from all lanes for 8 s). About one every 24 s, on the safe lane. None in level 1 | One for each of the three pressures: dust, hits, collecting. No boost of speed or score |
+| Reviving | Once in a run, by itself, with a repair toolbox found in the same run. Back to half health and at least half water, with 2 s of protection. In endless and from level 3 on | A second chance that is earned, not bought |
+| Weather and light | One look for each level: clear, cloudy, light rain, sunset, night | Every level is recognised at once, and an environment ends on its most striking look |
+| Endless journey (*later*) | A new environment every 1500 m, through a tunnel or bridge of 60 m without obstacles, in the order of the levels | Hides the change of scenery, and gives a moment of rest |
 
 Weather and light may change looks, never rules, grip or how far the player can see, unless the owner decides otherwise.
 
 ## Screens
 
-Menu with both modes and the best scores, display during a run (health, water, stars, score, distance or progress, pause), pause, result, and settings (graphics preset, sound, vibration).
+Menu, level list and endless, garage, display during a run (health, water, power-ups, stars, score, distance or progress, missions, pause), pause, result with rewards, settings (graphics preset, sound, vibration), credits, and a question before leaving.
 
 ## Vibration
 
@@ -128,9 +140,9 @@ Short, friendly, mechanical. A low diesel hum with soft hammering and crumbling 
 
 ## Scope of what is built
 
-One countryside environment with the rules, screens, sounds and modes above, three machines with seven skins, four obstacles, stars and bottles. The crown and the repair toolbox exist only as models.
+One countryside environment with five levels and endless mode, five kinds of weather and light, three machines with seven skins, four obstacles, stars, bottles, three power-ups and the repair toolbox, missions, crowns, unlocking, saving, and all [screens](#screens).
 
-Not built: the campaign, unlocking, crowns, a screen for machines or skins, missions, power-ups, reviving, other environments, weather, night, and the final screens and music.
+Not built: the other six environments and 30 levels, the endless journey, two more machines, and music.
 
 **Tentative, not approved:** crossing animals, mud and traffic signals as obstacles; optional bridges; camera variations; lucky draws.
 
@@ -141,16 +153,12 @@ Where they would connect:
 | Feature | Connects to |
 |---|---|
 | New obstacles and collectibles | `ETrackItem` and `URunBalance`, with a mesh in `BP_Road`. Moving obstacles also need the generator to reserve their whole path |
-| Power-ups | A new collectible, with a timer in `FRunSimulation` |
-| Reviving | A way from `Failed` back to `Running`, in `FRunSimulation` |
-| Stars, crowns, unlocking | `URoadCrashSave`. Runs already report their stars separately from score |
-| Choosing machines and skins | `ARoadCrashGameMode::ChooseMachine`, a screen, and the choice in `URoadCrashSave` |
-| Environments and weather | A child of `BP_Road` with other meshes, plus light, sky and air colours |
+| A level or environment | The assets in `Core/Campaign/`; see [ARCHITECTURE.md](ARCHITECTURE.md#how-levels-and-weather-work) |
+| The endless journey | A change of `UEnvironmentDefinition` in `ARoadView` while driving |
 
 ## Open questions
 
 - Should each machine have its own best scores?
-- Does the owner agree with the [machines](#machines) and the [provisional defaults](#provisional-defaults)?
-- What makes the levels of one environment different besides length, weather and light?
+- Does the owner agree with the [machines](#machines), the [levels](#the-countryside-levels-built-provisional) and the [provisional defaults](#provisional-defaults)?
 - Should Android's back action resume a paused run, or leave to the menu?
 - Music style. Languages, age rating and accessibility needs, such as colour-blind support or one-tap steering.
