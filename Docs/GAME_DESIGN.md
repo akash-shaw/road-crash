@@ -168,11 +168,15 @@ These answer the open questions of the prototype. All are built. All are single 
 | Weather and light | One fixed look for each level, and four or five for each environment: for example snowfall, monsoon, sandstorm and mountain storm. Night comes in every environment | Every level is recognised at once, and an environment ends on its most striking look |
 | Endless journey | A new environment every 1500 m, through a tunnel of 60 m without obstacles, in the order of the levels, and only through environments that are open. After the last one it starts again. Health, water, score, power-ups, toolbox and difficulty go on | Hides the change of scenery, and gives a moment of rest |
 
+**Tips for new players (provisional, built).** Nine short sentences, each shown once at the moment it matters, below the machine and without stopping the game: swiping and automatic drilling, health, stars, water and dust, each of the three power-ups, the toolbox, and crowns with the first result. The first one stays until the player has changed lanes, for at most 9 seconds. The settings can switch tips off, and switching them on shows all of them again. Someone who has already finished a level is not told the basics.
+
+Every level has its own place for the clouds and for the sun or moon, always the same for that level. The sun stays on the right, because the shadows fall to the left.
+
 Weather and light may change looks, never rules, grip or how far the player can see, unless the owner decides otherwise.
 
 ## Screens
 
-Menu, level list and endless, garage, display during a run (health, water, power-ups, stars, score, distance or progress, missions, pause), pause, result with rewards, settings (graphics preset, sound, music, vibration), credits, and a question before leaving.
+Menu, level list and endless, garage, display during a run (health, water, power-ups, stars, score, distance or progress, missions, pause), pause, result with rewards, settings (graphics preset, sound, music, vibration, tips), credits, and a question before leaving.
 
 ## Vibration
 

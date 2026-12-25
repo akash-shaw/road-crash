@@ -106,6 +106,16 @@ Decided on 2026-12-25. The owner has not seen or heard it yet.
 - **Sections of each level are written out by hand** as an opening, acts and an arrival. Random order gave variety without a journey.
 - **The camera only moves in tools.** Store pictures use other angles of the real game; the camera in play stays as accepted.
 
+## Release candidate
+
+Decided on 2026-12-25.
+
+- **The app has no internet permission.** Unreal checks for a connection by calling example.com, google.com and samsung.com whenever a network appears. No setting turns that off. Without the permission nothing in the app can reach a network. The game never needs one.
+- **The folder of the saved game is set explicitly.** The Android File Server plugin had silently chosen a folder that the game may write to. It is off now, because it adds permissions and stops a Shipping build from packaging. Without `bUseExternalFilesDir`, the game could not save at all.
+- **ETC2 textures stay,** although ASTC alone would make the APK smaller. Some cheap phones may lack ASTC, and the size target is met.
+- **Tips never stop the game.** A tutorial level or a pause for each explanation would be in the way from the second run on.
+- **The sky of a level is worked out from its number,** so no level needs data of its own, and pictures stay repeatable.
+
 ## AI-assisted development
 
 Decided on 2026-12-24. How it works is in [AI_WORKFLOW.md](AI_WORKFLOW.md).

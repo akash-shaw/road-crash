@@ -28,9 +28,13 @@ Signing is not configured. Development builds use a debug key.
 
 ### Permissions
 
-The project adds no permissions. Unreal's own manifest includes `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS`, `VIBRATE` and `CHECK_LICENSE`. No project setting removes them.
+What remains: `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS` and `VIBRATE`. The first stays because Unreal asks for the state of the connection when it starts, and would crash without it.
 
-The Android File Server plugin, a development tool, also adds foreground service and notification permissions. Before the first release, check the merged manifest of a Shipping build and remove what the game does not need.
+`Source/RoadCrash/RoadCrash_Android.xml` changes the manifest. It removes `INTERNET`, `ACCESS_WIFI_STATE` and `CHECK_LICENSE`, which Unreal always adds, and marks the app as a game, so that Android 16 keeps it in portrait on tablets. The Android File Server plugin is off in the project, because it added foreground service and notification permissions.
+
+### Where the game saves
+
+`bUseExternalFilesDir=True` is needed. Without it Unreal writes to a shared folder that current Android versions refuse. A Development build then saves in `Android/data/<package>/files`, and a **Shipping build in the private folder of the app**. So progress does not move from a Development build to a Shipping build.
 
 ### Google libraries
 
@@ -78,22 +82,18 @@ Then verify the SDKs:
 Close the Unreal Editor and Blender. In PowerShell, from the project root:
 
 ```powershell
-.\Scripts\Set-BuildEnv.ps1
-.\Scripts\Test-MachineReady.ps1 -For Package
-& "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$PWD\RoadCrash.uproject" `
-  -platform=Android -cookflavor=Multi -clientconfig=Development `
-  -build -cook -stage -pak -package -archive "-archivedirectory=$PWD\Saved\Builds" -unattended -nop4 -utf8output
+.\Scripts\Package-Android.ps1 -Name my-build              # Development
+.\Scripts\Package-Android.ps1 -Name my-ship -Shipping     # what players would get, with the debug signature
+.\Scripts\Package-Android.ps1 -Name my-test -TestCopy     # installed beside the game, as com.akashshaw.roadcrash.test
 ```
 
-The result is `Saved/Builds/Android_Multi/RoadCrash-arm64.apk`. Git ignores it. The folder also holds install and uninstall scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
+The script checks that the computer is ready, and never replaces an APK. The result is in `Saved/Builds/<name>/Android_Multi/`, and the log in `Saved/pack-<name>.log`. Git ignores both. The folder also holds install scripts, and the symbols for reading crash reports. Unreal builds its own game program for this project, because the project turns off some default plugins.
+
+Use `-TestCopy` for measurements, so that a player's saved game is never touched. Set `ROADCRASH_PACKAGE=com.akashshaw.roadcrash.test` for `Scripts/phone_benchmark.py`. The script changes two lines of `Config/DefaultEngine.ini` for the time of the build. If a build was stopped in the middle, check them with `git diff`; the next build also puts them back.
 
 On the development computer (8 cores, 16 GB RAM) the first build took 12.5 minutes: 45 seconds of C++, 8 minutes of cooking, mostly shaders, and 3 minutes of packaging. The cook used 3.4 GB of memory at its peak. Later builds take 1.5 to 3 minutes.
 
-To measure performance, also include the benchmark map. Add this argument before `-build`. Leave it out of normal builds:
-
-```powershell
-"-map=/Game/Dev/Maps/L_DevRender+/Game/Dev/Maps/L_DevBenchmark"
-```
+To include the benchmark map, add `"-map=/Game/Dev/Maps/L_DevRender+/Game/Dev/Maps/L_DevBenchmark"` before `-build` in the script. Leave it out of normal builds.
 
 ### What the APK contains
 

@@ -94,6 +94,14 @@ The run itself knows nothing of this, so health, water, score, power-ups and dif
 
 `URunScreens` keeps a stack of open screens, and Android's back action takes the top one away. Each screen is a class declared in `UI/GameScreens.h`, built in C++ from the parts of `FScreenBuilder` with the fonts, colours and icons of the asset `DA_ScreenStyle`. Screens change only when something happens, and only send wishes to the game mode or the options. The result screen ticks for the few seconds in which its stars, score and rewards arrive.
 
+### How tips work
+
+`FTip` holds the texts and says which run event each explains. `URunDisplay` queues them and shows one at a time. The save remembers which were seen; it is written when the run stops, not in the middle.
+
+### When unused objects are cleared
+
+Unreal does this about once a minute, which took two or three frames on the phone. While a run is going, the game mode asks for a delay each frame, so it happens in a pause, at the end of a run, or deep in a tunnel of a journey, where nothing can be hit. After ten minutes it happens in any case.
+
 ### How music follows the game
 
 `URunSoundscape` holds three layers: music, air and weather. The environment asset names its music and air, the weather asset its sound and its thunder. A layer fades from one sound to the next. Music goes on at the next of its four parts after a restart, is quieter in a pause, and is silent while the ending of a run plays.
@@ -110,6 +118,7 @@ Not in Shipping builds. They work in the editor's console, and on a phone throug
 |---|---|
 | `RoadCrash.Start Level`, `Endless`, `Journey`, the id of a level such as `Snow3`, or of an environment such as `ModernCity` for endless mode there, with an optional distance in metres | Starts a run, further along if wanted |
 | `RoadCrash.Do Pause`, `Resume`, `Restart`, `Menu`, `Left`, `Right`, `Hide` | The same as the buttons and swipes. `Hide` is what happens when the player leaves the app |
+| `RoadCrash.Volume 0 3` | Sets sound and music, from 0 to 3, like the buttons of the settings |
 | `RoadCrash.Machine 0` to `4`, with an optional skin number | Changes the machine, for the next run |
 | `RoadCrash.Open Play`, `Endless`, `Garage`, `Settings`, `Credits`, `Leave` | Opens a screen |
 | `RoadCrash.Give WaterJet`, `Bumper`, `Magnet`, `Toolbox`, `Crowns 12`, `Levels` | Gives a power-up, crowns, or all levels |
