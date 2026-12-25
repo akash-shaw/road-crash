@@ -7,6 +7,7 @@
 #include "Components/Overlay.h"
 #include "Components/ProgressBar.h"
 #include "Components/SafeZone.h"
+#include "Components/ScaleBox.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/Spacer.h"
@@ -104,7 +105,13 @@ UWidget* UGameScreen::BuildCard(const FScreenBuilder& B, UWidget* Content)
 	USafeZone* Safe = B.Tree.ConstructWidget<USafeZone>();
 	Safe->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	UOverlay* Middle = B.Layers();
-	B.Add(Middle, B.Sized(Frame, 940.f, 0.f), HAlign_Center, VAlign_Center);
+	// A long card becomes smaller on a wide screen, such as a tablet, instead of losing its buttons.
+	UScaleBox* Fit = B.Tree.ConstructWidget<UScaleBox>();
+	Fit->SetStretch(EStretch::ScaleToFit);
+	Fit->SetStretchDirection(EStretchDirection::DownOnly);
+	Fit->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	Fit->AddChild(B.Sized(Frame, 940.f, 0.f));
+	B.Add(Middle, Fit, HAlign_Fill, VAlign_Fill, FMargin(0.f, 16.f));
 	Safe->AddChild(Middle);
 	B.Add(Layers, Safe);
 	return Layers;
@@ -380,7 +387,8 @@ UWidget* UPauseScreen::Build(const FScreenBuilder& B)
 void UPauseScreen::Refresh()
 {
 	const ULevelDefinition* Level = Game().GetLevel();
-	LevelText->SetText(Level ? FText::Format(LOCTEXT("NumberAndName", "Level {0}   {1}"), Campaign()->NumberOf(Level->Id), Level->Name) : LOCTEXT("EndlessRun", "Endless"));
+	LevelText->SetText(Level ? FText::Format(LOCTEXT("NumberAndName", "Level {0}   {1}"), Campaign()->NumberOf(Level->Id), Level->Name)
+		: Game().GetJourney().IsOn() ? LOCTEXT("JourneyRun", "Journey") : LOCTEXT("EndlessRun", "Endless"));
 	FillMissions(Missions, Level, true, 520.f);
 }
 

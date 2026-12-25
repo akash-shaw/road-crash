@@ -285,11 +285,27 @@ void URunDisplay::ShowMessage(const FText& Text, const FLinearColor& Color, floa
 void URunDisplay::QueueTip(FName Id)
 {
 	const URoadCrashSettings* Settings = Screens->GetSettings();
-	if (!Id.IsNone() && Settings && Settings->WantsTip(Id) && !Tips.Contains(Id)) { Tips.Add(Id); }
+	if (Id.IsNone() || !Settings || !Settings->WantsTip(Id) || Tips.Contains(Id)) { return; }
+	if (Id == FTip::Hit && !Tips.IsEmpty())
+	{
+		// Damage cannot wait until a player who never steers has read how to steer.
+		if (TipAge > 0.f) { TipAge = FMath::Max(TipAge, 100.f); }
+		Tips.Insert(Id, TipAge > 0.f ? 1 : 0);
+		return;
+	}
+	Tips.Add(Id);
 }
 
 void URunDisplay::ShowTip(float DeltaSeconds)
 {
+	const URoadCrashSettings* Wanted = Screens->GetSettings();
+	if (!Tips.IsEmpty() && Wanted && !Wanted->GetTips())
+	{
+		// Switched off in the middle of a run
+		Tips.Reset();
+		TipAge = 0.f;
+		TipPlate->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	const FTip* Tip = Tips.IsEmpty() ? nullptr : FTip::Find(Tips[0]);
 	if (!Tip) { return; }
 	if (TipAge <= 0.f)
