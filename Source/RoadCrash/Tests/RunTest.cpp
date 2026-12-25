@@ -26,7 +26,7 @@
 
 namespace
 {
-	constexpr double Frame = 1.0 / 60.0;
+	constexpr double RunStep = 1.0 / 60.0;
 
 	/** The balance the game is played with, not the defaults in C++, so that an unfair change to the asset fails here. */
 	const URunBalance& Shipped()
@@ -70,7 +70,7 @@ namespace
 		return Run;
 	}
 
-	void Play(FRunSimulation& Run, double Seconds, double Step = Frame)
+	void Play(FRunSimulation& Run, double Seconds, double Step = RunStep)
 	{
 		for (double Time = 0.0; Time < Seconds - 1.e-6; Time += Step)
 		{
@@ -91,10 +91,10 @@ namespace
 	/** Drives without steering until something stops it, and returns whether that happened. */
 	bool PlayUntilState(FRunSimulation& Run, ERunState State, double MaxSeconds, bool bSteer)
 	{
-		for (double Time = 0.0; Time < MaxSeconds && Run.GetState() != State; Time += Frame)
+		for (double Time = 0.0; Time < MaxSeconds && Run.GetState() != State; Time += RunStep)
 		{
 			if (bSteer) { Run.SteerSafely(); }
-			Run.Advance(Frame);
+			Run.Advance(RunStep);
 		}
 		return Run.GetState() == State;
 	}
@@ -113,7 +113,7 @@ bool FLaneTest::RunTest(const FString&)
 	TestTrue(TEXT("Moves right"), Run.ChangeLane(1));
 	TestTrue(TEXT("Second swipe counts at once"), Run.ChangeLane(1));
 	TestFalse(TEXT("Stops at the right edge"), Run.ChangeLane(1));
-	Play(Run, Shipped().LaneChangeTime * 1.5 + 2.0 * Frame);
+	Play(Run, Shipped().LaneChangeTime * 1.5 + 2.0 * RunStep);
 	TestEqual(TEXT("Two quick swipes arrive two lanes over"), Run.GetOffset(), static_cast<double>(Shipped().LaneWidth));
 	return true;
 }
@@ -128,7 +128,7 @@ bool FReversalTest::RunTest(const FString&)
 	for (int32 Index = 0; Index < 60; ++Index)
 	{
 		if (Index == 5) { Run.ChangeLane(-1); }
-		Run.Advance(Frame);
+		Run.Advance(RunStep);
 		LargestStep = FMath::Max(LargestStep, FMath::Abs(Run.GetOffset() - Previous));
 		Previous = Run.GetOffset();
 	}
@@ -206,7 +206,7 @@ bool FCollisionTest::RunTest(const FString&)
 		const FTrackItem Obstacle = *Blocking;
 		while (Run.GetDistance() < Row.End + 200.0 && Run.GetState() == ERunState::Running)
 		{
-			Run.Advance(Frame);
+			Run.Advance(RunStep);
 		}
 		TestEqual(TEXT("One hit"), CountEvents(Run, ERunEvent::ObstacleHit), 1);
 		TestEqual(TEXT("Damage of one obstacle"), Run.GetHealth(), Shipped().MaxHealth - Shipped().GetObstacle(Obstacle.Type).Damage);
@@ -256,7 +256,7 @@ bool FWaterTest::RunTest(const FString&)
 	bool bNeverClears = true;
 	while (Run.GetWater() > 0.f)
 	{
-		Run.Advance(Frame);
+		Run.Advance(RunStep);
 		bNeverClears &= Run.GetDust() >= LastDust;
 		LargestStep = FMath::Max(LargestStep, Run.GetDust() - LastDust);
 		LastDust = Run.GetDust();
@@ -271,7 +271,7 @@ bool FWaterTest::RunTest(const FString&)
 
 	Run.SetWater(1000.f);
 	TestEqual(TEXT("The tank cannot overflow"), Run.GetWater(), Balance->MaxWater);
-	Run.Advance(Frame);
+	Run.Advance(RunStep);
 	TestTrue(TEXT("Dust clears gradually"), Run.GetDust() > 0.9f);
 	Play(Run, Balance->DustClearTime + 0.1);
 	TestEqual(TEXT("Dust is gone"), Run.GetDust(), 0.f);
@@ -287,10 +287,10 @@ bool FWaterSupplyTest::RunTest(const FString&)
 		{
 			FRunSimulation Run = StartedRun(*Machine.Value, ERunMode::Endless, Seed);
 			float Lowest = Machine.Value->MaxWater;
-			for (double Time = 0.0; Time < 240.0; Time += Frame)
+			for (double Time = 0.0; Time < 240.0; Time += RunStep)
 			{
 				Run.SteerSafely();
-				Run.Advance(Frame);
+				Run.Advance(RunStep);
 				Lowest = FMath::Min(Lowest, Run.GetWater());
 			}
 			if (Lowest <= 0.f || CountEvents(Run, ERunEvent::WaterCollected) < 10)
@@ -310,10 +310,10 @@ bool FScoreTest::RunTest(const FString&)
 	FRunSimulation Run = StartedRun(Shipped(), ERunMode::Endless, 7);
 	TSet<double> Places;
 	int32 Collected = 0;
-	for (double Time = 0.0; Time < 60.0; Time += Frame)
+	for (double Time = 0.0; Time < 60.0; Time += RunStep)
 	{
 		Run.SteerSafely();
-		Run.Advance(Frame);
+		Run.Advance(RunStep);
 		for (const FRunEvent& Event : Run.GetEvents())
 		{
 			if (Event.Type == ERunEvent::StarCollected)
@@ -408,19 +408,19 @@ bool FPlayableTest::RunTest(const FString&)
 			FRunSimulation Run = StartedRun(Balance, ERunMode::Endless, Seed);
 			double RowStart = -1.0;
 			double Waited = 0.0;
-			for (double Time = 0.0; Time < 240.0; Time += Frame)
+			for (double Time = 0.0; Time < 240.0; Time += RunStep)
 			{
 				for (const FTrackRow& Row : Run.GetTrack().GetRows())
 				{
 					if (Row.End + Balance.MachineHalfLength > Run.GetDistance())
 					{
-						Waited = Row.Start == RowStart ? Waited + Frame : 0.0;
+						Waited = Row.Start == RowStart ? Waited + RunStep : 0.0;
 						RowStart = Row.Start;
 						break;
 					}
 				}
 				if (Waited >= Balance.ReactionTime * 0.9) { Run.SteerSafely(); }
-				Run.Advance(Frame);
+				Run.Advance(RunStep);
 			}
 			if (Run.GetHealth() < Balance.MaxHealth)
 			{
@@ -492,10 +492,10 @@ bool FBoundedTest::RunTest(const FString&)
 		FRunSimulation Run = StartedRun(*Machine.Value, ERunMode::Endless, 21);
 		int32 MostItems = 0;
 		int32 Most[static_cast<int32>(ETrackItem::Count)] = {};
-		for (double Time = 0.0; Time < 1800.0; Time += Frame)
+		for (double Time = 0.0; Time < 1800.0; Time += RunStep)
 		{
 			Run.SteerSafely();
-			Run.Advance(Frame);
+			Run.Advance(RunStep);
 			Run.GetEvents().Reset();
 			int32 Counts[static_cast<int32>(ETrackItem::Count)] = {};
 			const double RoadEnd = ARoadView::RoadEnd(Run.GetDistance(), 3000.0, 8);

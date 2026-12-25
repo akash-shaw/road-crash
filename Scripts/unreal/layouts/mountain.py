@@ -81,7 +81,7 @@ WEATHERS = {
     "MountainMorning": dict(name="Mountain air", sky_top=(.02, .20, .62), horizon=(.40, .61, .75), clouds=(1, 1, 1), sun=(1, .93, .78), sun_intensity=2.9, sun_direction=(-40, -62), ambient=(.86, .94, 1), ambient_intensity=.62),
     "MountainMist": dict(name="Clouds in the pass", sky_top=(.34, .42, .50), horizon=(.54, .60, .62), clouds=(.80, .84, .88), sun=(.94, .97, 1), sun_intensity=1.5, sun_direction=(-58, -44), ambient=(.86, .94, 1), ambient_intensity=.84, lift=.06,
                          dust_brightness=.85),
-    "MountainStorm": dict(name="Mountain storm", sky_top=(.06, .09, .16), horizon=(.20, .28, .39), clouds=(.26, .30, .38), sun=(.78, .88, 1), sun_intensity=1.15, sun_direction=(-60, -48), ambient=(.74, .86, 1), ambient_intensity=.82, night=.55, lift=.12,
+    "MountainStorm": dict(name="Mountain storm", sky_top=(.018, .030, .066), horizon=(.095, .145, .215), clouds=(.085, .105, .15), sun=(.70, .84, 1), sun_intensity=.95, sun_direction=(-60, -48), ambient=(.60, .76, 1), ambient_intensity=.52, night=.8, lift=.22,
                           dust_brightness=.6, rain=1),
     "MountainGold": dict(name="Golden larches", sky_top=(.08, .16, .46), horizon=(.80, .40, .15), disc=(1.6, .80, .36), disc_size=.5, clouds=(1.0, .66, .46), sun=(1, .62, .32), sun_intensity=3.0, sun_direction=(-21, -128), ambient=(.80, .76, 1),
                          ambient_intensity=.54, night=.35, lift=.10, dust_brightness=.86, particles="Leaf", particle_amount=.5),

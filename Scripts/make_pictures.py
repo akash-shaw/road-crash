@@ -5,6 +5,7 @@
 Writes SourceArt/UI/*.png and SourceArt/Materials/*.png. Everything is computed here, so there is nothing to license
 except the fonts. Import the files again in Unreal after changing them. Sounds are made by Scripts/audio/.
 """
+import sys
 import math
 from pathlib import Path
 
@@ -506,6 +507,37 @@ def patterns():
         Image.fromarray((np.clip(picture, 0, 1) * 255).astype("uint8")).resize((size, size), Image.LANCZOS).save(folder / f"T_Pattern_{name[3:]}.png")
 
 
+def cards():
+    """Pictures of the places on the Drive screen, from store_pictures.cards()."""
+    for shot in (ROOT / "Saved" / "Captures" / "cards").glob("*.png"):
+        Image.open(shot).convert("RGB").resize((1024, 384), Image.LANCZOS).save(ROOT / "SourceArt" / "UI" / f"T_Card_{shot.stem}.png")
+
+
+CAPTIONS = {"1_Drill": "RIP UP\nTHE ROAD", "2_Places": "7 PLACES\n35 LEVELS", "3_Machines": "5 MACHINES\n15 PAINT JOBS", "4_Storm": "SUN, SNOW\nAND STORM", "5_Night": "NO ADS\nPLAYS OFFLINE"}
+
+
+def store():
+    """Key art and store pictures, from store_pictures.store(). Nothing is drawn into the game's pictures except logo and caption."""
+    shots, art = ROOT / "Saved" / "Captures" / "store", ROOT / "SourceArt" / "Branding"
+    mark = Image.open(art / "Logo.png").convert("RGBA")
+    mark = mark.crop(mark.getbbox())
+    key = Image.open(shots / "Key.png").convert("RGBA")
+    key.save(art / "KeyArt_Plain.png")
+    wide = round(key.width * .47)
+    logo_there = mark.resize((wide, round(mark.height * wide / mark.width)), Image.LANCZOS)
+    key.alpha_composite(logo_there, (round(key.width * .035), (key.height - logo_there.height) // 2 - 40))
+    key = key.convert("RGB")
+    key.save(art / "KeyArt.png")
+    key.resize((1024, 500), Image.LANCZOS).save(art / "Store_Feature_1024x500.png")
+    letters = ImageFont.truetype(str(ROOT / "SourceArt" / "UI" / "Fonts" / "Bungee-Regular.ttf"), 112)
+    for name, words in CAPTIONS.items():
+        shot = Image.open(shots / f"{name}.png").convert("RGBA")
+        text = Image.new("RGBA", shot.size)
+        ImageDraw.Draw(text).multiline_text((shot.width / 2, 190), words, font=letters, fill=(255, 244, 222, 255), anchor="mm", align="center", spacing=8, stroke_width=14, stroke_fill=(24, 29, 42, 255))
+        shot.alpha_composite(text)
+        shot.convert("RGB").save(art / f"Store_{name}.png")
+
+
 def textures():
     folder = ROOT / "SourceArt" / "Materials"
     folder.mkdir(parents=True, exist_ok=True)
@@ -535,7 +567,9 @@ def textures():
     Image.fromarray((np.clip(rgb, 0, 1) * 255).astype("uint8")).save(folder / "T_Surface_Masks.png")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and len(sys.argv) > 1:        # only the pictures that come from captures
+    {"cards": cards, "store": store}[sys.argv[1]]()
+elif __name__ == "__main__":
     icons()
     (ROOT / "SourceArt" / "Branding").mkdir(exist_ok=True)
     branding()

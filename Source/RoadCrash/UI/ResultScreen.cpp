@@ -83,7 +83,7 @@ UWidget* UResultScreen::Build(const FScreenBuilder& B)
 	NewsText = B.Paragraph(FText::GetEmpty(), 33, B.Style.Paper, 760.f);
 	B.Add(Lines, NewsTitle);
 	B.Add(Lines, NewsText);
-	B.Add(News, Lines, HAlign_Left, VAlign_Bottom, FMargin(24.f, 0.f, 24.f, 14.f));
+	B.Add(News, B.Plate(Lines, FLinearColor(B.Style.Ink.R, B.Style.Ink.G, B.Style.Ink.B, 0.72f), FMargin(20.f, 6.f, 20.f, 10.f), 10.f), HAlign_Left, VAlign_Bottom, FMargin(14.f));   // reads on any picture
 	NewsBox = News;
 	B.Add(Content, News, 18.f);
 

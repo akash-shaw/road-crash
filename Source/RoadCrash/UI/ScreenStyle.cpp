@@ -149,6 +149,7 @@ UImage* FScreenBuilder::Photo(UTexture2D* Texture, FVector2D Size, float Corner)
 {
 	UImage* Image = Tree.ConstructWidget<UImage>();
 	FSlateBrush Brush = FSlateRoundedBoxBrush(FLinearColor::White, Corners(Corner), Style.Ink, 6.f, FVector2f(Size));
+	Brush.OutlineSettings.bUseBrushTransparency = true;   // otherwise the frame stays when the picture fades
 	Brush.SetResourceObject(Texture);
 	Image->SetBrush(Brush);
 	Image->SetVisibility(ESlateVisibility::HitTestInvisible);

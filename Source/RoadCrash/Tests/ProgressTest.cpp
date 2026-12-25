@@ -20,7 +20,7 @@
 
 namespace
 {
-	constexpr double Frame = 1.0 / 60.0;
+	constexpr double ProgressStep = 1.0 / 60.0;
 
 	const ARoadCrashGameMode& ShippedGame()
 	{
@@ -435,10 +435,10 @@ bool FLevelsTest::RunTest(const FString&)
 				Run.Reset(*Balance, ERunMode::Level, Level->Seed);
 				Run.Start();
 				int32 Most[static_cast<int32>(ETrackItem::Count)] = {};
-				for (double Time = 0.0; Time < 600.0 && Run.GetState() == ERunState::Running; Time += Frame)
+				for (double Time = 0.0; Time < 600.0 && Run.GetState() == ERunState::Running; Time += ProgressStep)
 				{
 					Run.SteerSafely();
-					Run.Advance(Frame);
+					Run.Advance(ProgressStep);
 					int32 Counts[static_cast<int32>(ETrackItem::Count)] = {};
 					const double RoadEnd = ARoadView::RoadEnd(Run.GetDistance(), 3000.0, 8);
 					for (const FTrackItem& Item : Run.GetTrack().GetItems()) { Counts[static_cast<int32>(Item.Type)] += Item.Distance < RoadEnd; }
@@ -519,7 +519,7 @@ bool FPowerUpTest::RunTest(const FString&)
 		Run.Start();
 		return Run;
 	};
-	auto Play = [](FRunSimulation& Run, double Seconds) { for (double Time = 0.0; Time < Seconds; Time += Frame) { Run.SteerSafely(); Run.Advance(Frame); } };
+	auto Play = [](FRunSimulation& Run, double Seconds) { for (double Time = 0.0; Time < Seconds; Time += ProgressStep) { Run.SteerSafely(); Run.Advance(ProgressStep); } };
 
 	FRunSimulation Run = Begin(3);
 	Run.Give(ETrackItem::WaterJet);
@@ -559,9 +559,9 @@ bool FRepairTest::RunTest(const FString&)
 	Balance->SecondsBetweenPowerUps = Balance->SecondsBetweenToolboxes = 0.f;
 	auto Until = [](FRunSimulation& Run, ERunEvent Type)
 	{
-		for (double Time = 0.0; Time < 400.0 && Run.GetState() == ERunState::Running; Time += Frame)
+		for (double Time = 0.0; Time < 400.0 && Run.GetState() == ERunState::Running; Time += ProgressStep)
 		{
-			Run.Advance(Frame);
+			Run.Advance(ProgressStep);
 			if (Run.GetEvents().ContainsByPredicate([Type](const FRunEvent& Event) { return Event.Type == Type; })) { return true; }
 			Run.GetEvents().Reset();
 		}
@@ -596,11 +596,11 @@ bool FCameraPauseTest::RunTest(const FString&)
 {
 	// A pause in the first moments of a run used to freeze the camera on its way from the menu.
 	float Blend = 0.f;
-	for (int32 Index = 0; Index < 6; ++Index) { Blend = ADrillMachine::NextCameraBlend(Blend, ERunState::Running, static_cast<float>(Frame), 0.8f); }
+	for (int32 Index = 0; Index < 6; ++Index) { Blend = ADrillMachine::NextCameraBlend(Blend, ERunState::Running, static_cast<float>(ProgressStep), 0.8f); }
 	TestTrue(TEXT("Still on its way after 0.1 s"), Blend > 0.f && Blend < 1.f);
-	for (int32 Index = 0; Index < 180; ++Index) { Blend = ADrillMachine::NextCameraBlend(Blend, ERunState::Paused, static_cast<float>(Frame), 0.8f); }
+	for (int32 Index = 0; Index < 180; ++Index) { Blend = ADrillMachine::NextCameraBlend(Blend, ERunState::Paused, static_cast<float>(ProgressStep), 0.8f); }
 	TestEqual(TEXT("Arrives while paused"), Blend, 1.f);
-	for (int32 Index = 0; Index < 180; ++Index) { Blend = ADrillMachine::NextCameraBlend(Blend, ERunState::Menu, static_cast<float>(Frame), 0.8f); }
+	for (int32 Index = 0; Index < 180; ++Index) { Blend = ADrillMachine::NextCameraBlend(Blend, ERunState::Menu, static_cast<float>(ProgressStep), 0.8f); }
 	TestEqual(TEXT("Returns in the menu"), Blend, 0.f);
 	return true;
 }
