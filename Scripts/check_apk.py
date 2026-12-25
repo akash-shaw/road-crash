@@ -73,7 +73,11 @@ def inspect(path, edition, version, tools):
         names = apk.namelist()
         check("ZIP is whole", apk.testzip() is None, f"{len(names)} files")
         check("nothing private inside", not [n for n in names if FORBIDDEN.search(n)], ", ".join(n for n in names if FORBIDDEN.search(n)))
-        check("icon, splash screen and game data", any("icon_ground" in n for n in names) and any("splashscreen" in n for n in names) and any("main.obb" in n or n.endswith((".pak", ".ucas", ".obb.png")) for n in names))
+        check("game data", "assets/main.obb.png" in names and apk.getinfo("assets/main.obb.png").file_size > 50_000_000)
+        # Release builds shorten the names of these files, so the table of resources says which ones they are.
+        _, table = run(aapt, "dump", "resources", path)
+        pictures = {n: re.search(rf"drawable/{n}\r?\n(?:.*\r?\n)*?.*?\(file\) (\S+)", table) for n in ("icon", "icon_ground", "icon_machine", "splashscreen_portrait")}
+        check("icon and splash screen", all(m and m[1] in names for m in pictures.values()))
         check("no validation layers", not any("VkLayer" in n for n in names))
         with tempfile.TemporaryDirectory() as folder:
             for name in [n for n in names if n.endswith(".so")]:

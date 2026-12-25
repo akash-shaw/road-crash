@@ -151,12 +151,14 @@
 | Every level is fair to a late player with every machine at the new speeds | Pass |
 | Countdowns, messages, menu, garage and icon of the Unlocked edition, in the editor | Pass by eye |
 | Independent review of rules, editions and tests | No fault in the rules; its points on tests and documents are done |
+| Signed Shipping APKs of both editions, by `Scripts/check_apk.py` | Pass, 114 MB each |
+| The same APKs on an Android 16 emulator: installed side by side, started, garage, a level played with swipes, no crash, no backup | Pass. It says nothing about speed |
 
-The APKs are checked by `Scripts/check_apk.py` when they are built.
+These two ran on a first pair of APKs. The published pair was built again from the tagged commit, after a change to the check script and documents only.
 
 ## Not checked
 
-- The release APKs of version 1.0.0 on a phone. All measurements on the phone are of earlier builds, in which runs were slower.
+- The release APKs of version 1.0.0 on a physical phone. All measurements on the phone are of earlier builds, in which runs were slower.
 
 - Release candidate: a call during a run, headphones, turning the screen off during a run in this build, and the sound on real speakers.
 - Full campaign: playing by hand on the phone, how hard the later levels feel, whether an old saved game with progress shows it all in the new build, closing the app during an endless run on the phone, ten minutes of heat, and Low and High in Snow, Village and Desert.
