@@ -41,9 +41,9 @@ public:
 	float GetHealthFraction() const;
 	float GetWater() const { return Water; }
 	float GetWaterFraction() const;
-	/** Seconds left of a power-up. The bumper has no time limit: 1 while it is held. */
+	/** Seconds left of a power-up or the toolbox. This is playing time: it stands still while the run is paused. */
 	double GetPowerUp(ETrackItem PowerUp) const;
-	bool HasToolbox() const { return bToolbox; }
+	bool HasToolbox() const { return ToolboxLeft > 0.0; }
 	bool WasRepaired() const { return bRepaired; }
 	/** Machine is left empty, because the rules do not know who drives. */
 	FRunSummary GetSummary() const;
@@ -78,6 +78,9 @@ private:
 	void Hit(const FTrackItem& Item);
 	void Collect(const FTrackItem& Item);
 	void UsePowerUps(double DeltaSeconds);
+	/** The time left of a power-up or the toolbox, or null for anything else. */
+	double* TimeLeft(ETrackItem PowerUp);
+	void DropPowerUps();
 	void Repair();
 	void Announce(ERunEvent Type, const FTrackItem* Item = nullptr, int32 Direction = 0);
 
@@ -105,8 +108,8 @@ private:
 	double Protection = 0.0;
 	double JetLeft = 0.0;
 	double MagnetLeft = 0.0;
-	bool bBumper = false;
-	bool bToolbox = false;
+	double BumperLeft = 0.0;
+	double ToolboxLeft = 0.0;
 	bool bRepaired = false;
 	int32 Stars = 0;
 	int32 StarsInLevel = 0;

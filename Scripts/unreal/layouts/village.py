@@ -71,18 +71,18 @@ WEATHERS = {
 ENDLESS_WEATHERS = ["VillageNoon", "VillageDusk", "Monsoon", "VillageNight", "VillageMorning"]
 LEVELS = [
     dict(id="Village1", name="Red Earth", hint="The asphalt ends here. The lanes are the same.", seed=161, length_metres=2200, start_difficulty=.21, end_difficulty=.68, weather="VillageMorning",
-         sections=[(.20, "Mixed", None), (.44, "Weave", None), (.56, "Breather", None), (.80, "Slalom", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
+         sections=[(.20, "Mixed", None), (.44, "Weave", None), (.56, "Breather", None), (.80, "Slalom", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Water", .35)], roadside=way(2200, "Street Banyan", "Fields Fields Grove Fields|Paddies Well Paddies Banyan Fields|Grove Fields Tower Fields", "Well Street")),
     dict(id="Village2", name="Market Morning", hint="Hay trailers line up on their way to the market.", seed=172, length_metres=2350, start_difficulty=.27, end_difficulty=.74, weather="VillageNoon",
-         sections=[(.16, "Mixed", None), (.38, "Corridor", "Van"), (.58, "Crossing", None), (.68, "Breather", None), (.88, "Weave", "Van"), (1, "Mixed", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=60,
+         sections=[(.16, "Mixed", None), (.38, "Corridor", "Van"), (.58, "Crossing", None), (.68, "Breather", None), (.88, "Weave", "Van"), (1, "Mixed", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=40,
          missions=[mission("Stars", 95), mission("Machine", machine="Mammoth")], roadside=way(2350, "Bazaar Bazaar", "Street Bazaar Street Well|Fields Banyan Street Grove Fields|Bazaar Street Bazaar Tower Bazaar", "Tank Bazaar")),
     dict(id="Village3", name="Monsoon Lane", hint="Rain on the paddies. Potholes hide between the puddles.", seed=183, length_metres=2550, start_difficulty=.33, end_difficulty=.83, weather="Monsoon",
-         sections=[(.18, "Slalom", "Pothole"), (.38, "Weave", "Pothole"), (.48, "Breather", None), (.70, "Crossing", "Pipes"), (.86, "Slalom", "Pothole"), (1, "Mixed", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.18, "Slalom", "Pothole"), (.38, "Weave", "Pothole"), (.48, "Breather", None), (.70, "Crossing", "Pipes"), (.86, "Slalom", "Pothole"), (1, "Mixed", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Health", .75)], roadside=way(2550, "Tank Paddies", "Paddies Paddies Grove Paddies|Tank Paddies Fields Paddies Well|Grove Grove Paddies Banyan Paddies", "Banyan Tank")),
     dict(id="Village4", name="Cow-dust Hour", hint="Everyone is on the way home, and so is the bamboo.", seed=194, length_metres=2750, start_difficulty=.41, end_difficulty=.92, weather="VillageDusk",
-         sections=[(.16, "Crossing", None), (.36, "Slalom", None), (.52, "Crossing", "Pipes"), (.60, "Breather", None), (.80, "Corridor", "Barrier"), (1, "Weave", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.16, "Crossing", None), (.36, "Slalom", None), (.52, "Crossing", "Pipes"), (.60, "Breather", None), (.80, "Corridor", "Barrier"), (1, "Weave", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("Stars", 118), mission("Machine", machine="Jackrabbit")], roadside=way(2750, "Banyan Fields", "Fields Banyan Fields Grove|Well Street Fields Tower Street|Grove Tank Banyan Fields Grove", "Tower Banyan")),
     dict(id="Village5", name="Festival Night", hint="Windows glow and the road fills up. Stay calm.", seed=205, length_metres=3000, start_difficulty=.48, end_difficulty=1, weather="VillageNight",
          sections=[(.14, "Mixed", None), (.30, "Corridor", "Van"), (.44, "Slalom", None), (.52, "Breather", None), (.68, "Weave", "Barrier"), (.84, "Crossing", "Pipes"), (1, "Corridor", None)],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 135)], roadside=way(3000, "Street Bazaar", "Bazaar Street Bazaar Well Bazaar|Grove Paddies Grove Tank|Street Tower Street Bazaar|Banyan Bazaar Bazaar Street", "Tank Bazaar")),
+         seconds_between_power_ups=22, seconds_between_toolboxes=40, missions=[mission("NoHits"), mission("Stars", 135)], roadside=way(3000, "Street Bazaar", "Bazaar Street Bazaar Well Bazaar|Grove Paddies Grove Tank|Street Tower Street Bazaar|Banyan Bazaar Bazaar Street", "Tank Bazaar")),
 ]

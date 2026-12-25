@@ -51,7 +51,23 @@ public:
 	float StartSpeed = 1250.f;
 
 	UPROPERTY(EditAnywhere, Category = "Movement", meta = (Units = "CentimetersPerSecond", ClampMin = 100))
-	float MaxSpeed = 2300.f;
+	float MaxSpeed = 2600.f;
+
+	/** The speed a level at full difficulty would begin with. Lower than the maximum, so that every level has room to get faster. */
+	UPROPERTY(EditAnywhere, Category = "Movement", meta = (Units = "CentimetersPerSecond", ClampMin = 100))
+	float LevelStartMaxSpeed = 2300.f;
+
+	/** How gently a level gets faster near its start and its finish. 0: evenly all the way, 1: hardly at all at both ends. */
+	UPROPERTY(EditAnywhere, Category = "Movement", meta = (ClampMin = 0, ClampMax = 1))
+	float LevelSpeedEase = 0.5f;
+
+	/** Distance at which endless mode reaches the maximum speed. */
+	UPROPERTY(EditAnywhere, Category = "Movement", meta = (Units = "m", ClampMin = 100))
+	float EndlessSpeedRampMetres = 4000.f;
+
+	/** How much of the gain in endless mode comes early. 1: evenly, 2: twice as fast at first and softly at the end. */
+	UPROPERTY(EditAnywhere, Category = "Movement", meta = (ClampMin = 1, ClampMax = 3))
+	float EndlessSpeedEase = 1.6f;
 
 	/** Time to move over by one lane. */
 	UPROPERTY(EditAnywhere, Category = "Movement", meta = (Units = "s", ClampMin = 0.05))
@@ -73,7 +89,7 @@ public:
 
 	// Difficulty
 
-	/** Distance at which difficulty, and with it speed, reaches its maximum in endless mode. */
+	/** Distance at which the obstacles of endless mode are at their hardest. */
 	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (Units = "m", ClampMin = 100))
 	float EndlessRampMetres = 3000.f;
 
@@ -229,15 +245,23 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
 	float SecondsBetweenPowerUps = 24.f;
 
-	/** Time until the first toolbox, and from one that was missed to the next. 0: none. There are no more after one was taken. */
+	/** Time until the first toolbox, and from one to the next. 0: none. There are no more after a repair. */
 	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
-	float SecondsBetweenToolboxes = 55.f;
+	float SecondsBetweenToolboxes = 40.f;
 
 	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 1))
 	float WaterJetTime = 6.f;
 
 	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 1))
 	float MagnetTime = 8.f;
+
+	/** The bumper is gone after this time, or as soon as it has broken an obstacle. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 1))
+	float BumperTime = 12.f;
+
+	/** The toolbox repairs a breakdown only within this time. */
+	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 1))
+	float ToolboxTime = 25.f;
 
 	/** Stars this far ahead are pulled to the machine. */
 	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "cm", ClampMin = 100))
@@ -254,6 +278,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Power-ups", meta = (Units = "s", ClampMin = 0))
 	float RepairProtection = 2.f;
 
+	/** How long a power-up or the toolbox lasts. */
+	float PowerUpTime(ETrackItem PowerUp) const;
+
 	const FObstacleBalance& GetObstacle(ETrackItem Item) const;
 	/** The section of a level at this distance, or null. */
 	const FTrackSection* SectionAt(ERunMode Mode, double Distance) const;
@@ -266,7 +293,10 @@ public:
 
 	/** 0 to 1. Depends only on mode and distance, so a seed always gives the same track. */
 	float DifficultyAt(ERunMode Mode, double Distance) const;
+	/** Rises all the way through a level, and in endless mode until EndlessSpeedRampMetres. Never falls and never passes MaxSpeed. */
 	float SpeedAt(ERunMode Mode, double Distance) const;
+	/** 0 at the slowest speed of the game, 1 at the fastest. For everything that is seen or heard. */
+	float SpeedPart(double Speed) const { return static_cast<float>(FMath::Clamp((Speed - StartSpeed) / FMath::Max(1.f, MaxSpeed - StartSpeed), 0.0, 1.0)); }
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(class FDataValidationContext& Context) const override;

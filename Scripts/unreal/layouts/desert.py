@@ -70,18 +70,18 @@ WEATHERS = {
 ENDLESS_WEATHERS = ["DesertNoon", "DesertSunset", "Sandstorm", "DesertNight", "DesertMorning"]
 LEVELS = [
     dict(id="Desert1", name="Dry Season", hint="Bottles are rare out here. Take every one.", seed=261, length_metres=2600, start_difficulty=.27, end_difficulty=.78, weather="DesertMorning",
-         sections=[(.18, "Mixed", None), (.42, "Weave", None), (.54, "Breather", None), (.80, "Slalom", "Pothole"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
+         sections=[(.18, "Mixed", None), (.42, "Weave", None), (.54, "Breather", None), (.80, "Slalom", "Pothole"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=40,
          missions=[mission("Water", .30), mission("Stars", 105)], roadside=way(2600, "Station Cacti", "Cacti Cacti Dunes Cacti|Flats Mesa Flats Dunes Mesa|Cacti Ruins Cacti Flats", "Oasis Station")),
     dict(id="Desert2", name="Fallen Columns", hint="The old temple did not stay beside the road.", seed=272, length_metres=2750, start_difficulty=.33, end_difficulty=.82, weather="DesertNoon",
-         sections=[(.16, "Mixed", None), (.40, "Crossing", "Pipes"), (.54, "Slalom", None), (.62, "Breather", None), (.86, "Crossing", "Pipes"), (1, "Weave", None)], seconds_between_power_ups=24, seconds_between_toolboxes=60,
+         sections=[(.16, "Mixed", None), (.40, "Crossing", "Pipes"), (.54, "Slalom", None), (.62, "Breather", None), (.86, "Crossing", "Pipes"), (1, "Weave", None)], seconds_between_power_ups=24, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Machine", machine="Mammoth")], roadside=way(2750, "Ruins Ruins", "Ruins Flats Ruins Arch|Dunes Mesa Pueblo Dunes Flats|Ruins Arch Ruins Ruins Mesa", "Pueblo Ruins")),
     dict(id="Desert3", name="Sand in the Wind", hint="Pale streaks are only wind. Grey clouds mean the drill is dry.", seed=283, length_metres=2950, start_difficulty=.39, end_difficulty=.89, weather="Sandstorm",
-         sections=[(.16, "Weave", "Barrier"), (.36, "Corridor", None), (.50, "Weave", "Van"), (.58, "Breather", None), (.80, "Slalom", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.16, "Weave", "Barrier"), (.36, "Corridor", None), (.50, "Weave", "Van"), (.58, "Breather", None), (.80, "Slalom", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("Health", .75), mission("Stars", 120)], roadside=way(2950, "Dunes Station", "Dunes Dunes Flats Dunes|Cacti Dunes Station Dunes Flats|Dunes Arch Dunes Dunes", "Station Oasis")),
     dict(id="Desert4", name="Red Mesas", hint="Fast road, long shadows.", seed=294, length_metres=3150, start_difficulty=.45, end_difficulty=.96, weather="DesertSunset",
-         sections=[(.14, "Slalom", None), (.34, "Crossing", None), (.48, "Slalom", "Van"), (.56, "Breather", None), (.76, "Corridor", "Van"), (1, "Weave", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.14, "Slalom", None), (.34, "Crossing", None), (.48, "Slalom", "Van"), (.56, "Breather", None), (.76, "Corridor", "Van"), (1, "Weave", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Machine", machine="Jackrabbit")], roadside=way(3150, "Mesa Arch", "Mesa Mesa Arch Flats Mesa|Pueblo Cacti Pueblo Pueblo Flats|Arch Mesa Arch Mesa Cacti", "Arch Pueblo")),
     dict(id="Desert5", name="Caravan Night", hint="The caravan rests at the oasis. You do not.", seed=305, length_metres=3400, start_difficulty=.52, end_difficulty=1, weather="DesertNight",
          sections=[(.12, "Mixed", None), (.28, "Weave", "Van"), (.44, "Crossing", "Pipes"), (.52, "Breather", None), (.68, "Corridor", "Barrier"), (.84, "Slalom", None), (1, "Crossing", None)],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 155)], roadside=way(3400, "Oasis Pueblo", "Oasis Dunes Oasis Cacti|Pueblo Station Pueblo Flats Pueblo|Ruins Ruins Dunes Mesa Ruins|Dunes Oasis Dunes Arch", "Oasis Oasis")),
+         seconds_between_power_ups=22, seconds_between_toolboxes=40, missions=[mission("NoHits"), mission("Stars", 155)], roadside=way(3400, "Oasis Pueblo", "Oasis Dunes Oasis Cacti|Pueblo Station Pueblo Flats Pueblo|Ruins Ruins Dunes Mesa Ruins|Dunes Oasis Dunes Arch", "Oasis Oasis")),
 ]

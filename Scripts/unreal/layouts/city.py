@@ -73,18 +73,18 @@ WEATHERS = {
 ENDLESS_WEATHERS = ["CityNoon", "CityDusk", "CityRain", "CityNight", "CityMorning"]
 LEVELS = [
     dict(id="City1", name="Rush Hour", hint="New town, new rules: barriers at every corner.", seed=216, length_metres=2400, start_difficulty=.24, end_difficulty=.73, weather="CityMorning",
-         sections=[(.18, "Mixed", None), (.42, "Slalom", "Barrier"), (.54, "Breather", None), (.80, "Corridor", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
+         sections=[(.18, "Mixed", None), (.42, "Slalom", "Barrier"), (.54, "Breather", None), (.80, "Corridor", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Stars", 95)], roadside=way(2400, "Shops Shops", "Shops Avenue Shops Crossing|Park Avenue Park Shops Crossing|Towers Avenue Towers Cinema", "Square Towers")),
     dict(id="City2", name="Delivery Lane", hint="Trucks unload wherever they stop.", seed=227, length_metres=2550, start_difficulty=.30, end_difficulty=.78, weather="CityNoon",
-         sections=[(.16, "Mixed", None), (.40, "Weave", "Van"), (.52, "Slalom", None), (.62, "Breather", None), (.86, "Corridor", "Van"), (1, "Slalom", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=60,
+         sections=[(.16, "Mixed", None), (.40, "Weave", "Van"), (.52, "Slalom", None), (.62, "Breather", None), (.86, "Corridor", "Van"), (1, "Slalom", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=40,
          missions=[mission("Health", .75), mission("Machine", machine="Jackrabbit")], roadside=way(2550, "Avenue Towers", "Avenue Avenue Crossing Avenue Towers|Shops Square Shops Crossing|Towers Avenue Towers Towers", "Towers Park")),
     dict(id="City3", name="Road Works", hint="The city works took two lanes. Take the third.", seed=238, length_metres=2750, start_difficulty=.36, end_difficulty=.86, weather="CityRain",
-         sections=[(.16, "Weave", None), (.38, "Crossing", "Pipes"), (.54, "Slalom", "Pothole"), (.62, "Breather", None), (.84, "Crossing", "Pipes"), (1, "Mixed", "Pothole")], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.16, "Weave", None), (.38, "Crossing", "Pipes"), (.54, "Slalom", "Pothole"), (.62, "Breather", None), (.84, "Crossing", "Pipes"), (1, "Mixed", "Pothole")], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Water", .30)], roadside=way(2750, "Works Works", "Works Shops Works Crossing|Shops Park Shops Avenue Works|Works Works Crossing Works Towers", "Cinema Works")),
     dict(id="City4", name="Violet Hour", hint="The lights come on, and nobody slows down.", seed=249, length_metres=2950, start_difficulty=.43, end_difficulty=.94, weather="CityDusk",
-         sections=[(.16, "Slalom", None), (.36, "Weave", "Barrier"), (.50, "Corridor", None), (.58, "Breather", None), (.80, "Slalom", "Van"), (1, "Crossing", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.16, "Slalom", None), (.36, "Weave", "Barrier"), (.50, "Corridor", None), (.58, "Breather", None), (.80, "Slalom", "Van"), (1, "Crossing", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("Stars", 128), mission("Machine", machine="Mammoth")], roadside=way(2950, "Cinema Square", "Cinema Crossing Shops Cinema|Park Avenue Park Square Park|Towers Cinema Avenue Crossing", "Square Cinema")),
     dict(id="City5", name="City Lights", hint="Straight through the middle at midnight.", seed=250, length_metres=3200, start_difficulty=.50, end_difficulty=1, weather="CityNight",
          sections=[(.12, "Mixed", None), (.30, "Corridor", "Van"), (.44, "Crossing", None), (.52, "Breather", None), (.70, "Weave", "Barrier"), (.86, "Slalom", None), (1, "Corridor", "Barrier")],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 145)], roadside=way(3200, "Towers Crossing", "Towers Towers Crossing Towers Avenue|Cinema Shops Cinema Crossing Cinema|Park Square Park Works|Towers Avenue Towers Crossing", "Square Towers")),
+         seconds_between_power_ups=22, seconds_between_toolboxes=40, missions=[mission("NoHits"), mission("Stars", 145)], roadside=way(3200, "Towers Crossing", "Towers Towers Crossing Towers Avenue|Cinema Shops Cinema Crossing Cinema|Park Square Park Works|Towers Avenue Towers Crossing", "Square Towers")),
 ]

@@ -530,11 +530,12 @@ void ARunFeedback::Tick(float DeltaSeconds)
 	if (Run.GetState() == ERunState::Running)
 	{
 		ThrowFromDrills(DeltaSeconds);
-		const float SpeedPart = static_cast<float>(Run.GetSpeed() / GameMode->GetBalance().StartSpeed);
+		const float SpeedPart = GameMode->GetBalance().SpeedPart(Run.GetSpeed());
+		const float Labour = FMath::Min(1.f, static_cast<float>(Run.GetSpeed()) / GameMode->GetBalance().StartSpeed);   // after a hit
 		// The engine pulls away, labours a little while it turns, and slowly hunts, so that a long run does not drone.
 		const float Turning = static_cast<float>(FMath::Min(1.0, FMath::Abs(Run.GetHeading())));
 		const float Hunting = 0.018f * FMath::Sin(0.9f * GetWorld()->GetTimeSeconds()) + 0.012f * FMath::Sin(2.3f * GetWorld()->GetTimeSeconds());
-		const float Wanted = FMath::Lerp(0.8f, 0.98f, FMath::Clamp(SpeedPart, 0.f, 1.8f)) * (1.f - 0.07f * Turning) + Hunting;
+		const float Wanted = (FMath::Lerp(0.8f, 0.98f, Labour) + 0.2f * SpeedPart) * (1.f - 0.07f * Turning) + Hunting;
 		DrillPitch = FMath::FInterpTo(DrillPitch, Wanted, DeltaSeconds, 5.f);
 		if (DrillAudio) { DrillAudio->SetPitchMultiplier(DrillPitch); }
 	}

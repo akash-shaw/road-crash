@@ -175,6 +175,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 0))
 	float LiftedDrills = 16.f;
 
+	/** How much faster drills, drums and saws work at the highest speed of the game. */
+	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (ClampMin = 0, ClampMax = 1))
+	float FasterTools = 0.35f;
+
 private:
 	/** Swings back to zero after a push, like a body on springs. */
 	struct FSpring

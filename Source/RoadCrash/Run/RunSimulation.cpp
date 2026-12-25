@@ -26,8 +26,9 @@ void FRunSimulation::Reset(const URunBalance& InBalance, ERunMode InMode, int32 
 	Water = Balance->MaxWater;
 	Dust = 0.f;
 	Recovery = 0.0;
-	Protection = JetLeft = MagnetLeft = 0.0;
-	bBumper = bToolbox = bRepaired = false;
+	Protection = 0.0;
+	DropPowerUps();
+	bRepaired = false;
 	Stars = Hits = 0;
 	LowestWater = 1.f;
 	StarsInLevel = Mode == ERunMode::Level ? FTrackGenerator::CountStars(*Balance, Seed) : 0;
@@ -106,13 +107,25 @@ FRunSummary FRunSimulation::GetSummary() const
 
 double FRunSimulation::GetPowerUp(ETrackItem PowerUp) const
 {
+	const double* Left = const_cast<FRunSimulation*>(this)->TimeLeft(PowerUp);
+	return Left ? *Left : 0.0;
+}
+
+double* FRunSimulation::TimeLeft(ETrackItem PowerUp)
+{
 	switch (PowerUp)
 	{
-	case ETrackItem::WaterJet: return JetLeft;
-	case ETrackItem::Magnet: return MagnetLeft;
-	case ETrackItem::Bumper: return bBumper ? 1.0 : 0.0;
-	default: return 0.0;
+	case ETrackItem::WaterJet: return &JetLeft;
+	case ETrackItem::Bumper: return &BumperLeft;
+	case ETrackItem::Magnet: return &MagnetLeft;
+	case ETrackItem::Toolbox: return &ToolboxLeft;
+	default: return nullptr;
 	}
+}
+
+void FRunSimulation::DropPowerUps()
+{
+	JetLeft = BumperLeft = MagnetLeft = ToolboxLeft = 0.0;
 }
 
 float FRunSimulation::GetLevelProgress() const
@@ -213,6 +226,7 @@ void FRunSimulation::Step(double DeltaSeconds)
 	{
 		Distance = Balance->LevelLength();
 		State = ERunState::Completed;
+		DropPowerUps();
 	}
 	Track.RemoveBefore(Distance - KeepBehind);
 	Track.GenerateTo(Distance + GenerateAhead);
@@ -257,18 +271,17 @@ void FRunSimulation::UseWater(double DeltaSeconds)
 
 void FRunSimulation::UsePowerUps(double DeltaSeconds)
 {
-	auto CountDown = [this, DeltaSeconds](double& Left, ETrackItem Item)
+	for (const ETrackItem Item : {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet, ETrackItem::Toolbox})
 	{
-		if (Left <= 0.0) { return; }
+		double& Left = *TimeLeft(Item);
+		if (Left <= 0.0) { continue; }
 		Left = FMath::Max(0.0, Left - DeltaSeconds);
 		if (Left <= 0.0)
 		{
 			Announce(ERunEvent::PowerUpEnded);
 			Events.Last().Item = Item;
 		}
-	};
-	CountDown(JetLeft, ETrackItem::WaterJet);
-	CountDown(MagnetLeft, ETrackItem::Magnet);
+	}
 	if (MagnetLeft <= 0.0)
 	{
 		return;
@@ -287,18 +300,13 @@ void FRunSimulation::UsePowerUps(double DeltaSeconds)
 
 void FRunSimulation::Give(ETrackItem Item)
 {
-	switch (Item)
+	if (Item == ETrackItem::Toolbox && bRepaired)
 	{
-	// A second one starts the time again. It does not add up.
-	case ETrackItem::WaterJet: JetLeft = Balance->WaterJetTime; break;
-	case ETrackItem::Magnet: MagnetLeft = Balance->MagnetTime; break;
-	case ETrackItem::Bumper: bBumper = true; break;
-	case ETrackItem::Toolbox:
-		// One for the whole run.
-		if (!bToolbox && !bRepaired) { bToolbox = true; }
-		Track.RemoveToolboxes();
-		break;
-	default: break;
+		return;   // one repair in a run, however many toolboxes are found
+	}
+	if (double* Left = TimeLeft(Item))
+	{
+		*Left = Balance->PowerUpTime(Item);   // a second one starts the time again, it does not add up
 	}
 }
 
@@ -327,8 +335,9 @@ void FRunSimulation::Collect(const FTrackItem& Item)
 
 void FRunSimulation::Repair()
 {
-	bToolbox = false;
+	ToolboxLeft = 0.0;
 	bRepaired = true;
+	Track.RemoveToolboxes();
 	Health = Balance->MaxHealth * Balance->RepairedFraction;
 	Water = FMath::Max(Water, Balance->MaxWater * Balance->RepairedFraction);
 	Protection = Balance->RepairProtection;
@@ -342,7 +351,7 @@ void FRunSimulation::TouchItems(double From)
 	{
 		if (!Items.IsValidIndex(Index))
 		{
-			continue;   // taking a toolbox can remove others
+			continue;   // a repair removes the toolboxes that are left
 		}
 		const FTrackItem Item = Items[Index];
 		const bool bObstacle = IsObstacle(Item.Type);
@@ -361,9 +370,9 @@ void FRunSimulation::TouchItems(double From)
 			{
 				Announce(ERunEvent::ObstacleSmashed, &Item);
 			}
-			else if (bBumper)
+			else if (BumperLeft > 0.0)
 			{
-				bBumper = false;
+				BumperLeft = 0.0;
 				Protection = Balance->BumperProtection;
 				Announce(ERunEvent::BumperUsed, &Item);
 			}
@@ -385,7 +394,7 @@ void FRunSimulation::Hit(const FTrackItem& Item)
 	Recovery = Balance->RecoveryTime;
 	++Hits;
 	Announce(ERunEvent::ObstacleHit, &Item);
-	if (Health <= 0.f && bToolbox)
+	if (Health <= 0.f && ToolboxLeft > 0.0)
 	{
 		Repair();
 		return;
@@ -393,6 +402,7 @@ void FRunSimulation::Hit(const FTrackItem& Item)
 	if (Health <= 0.f)
 	{
 		State = ERunState::Failed;
+		DropPowerUps();
 		return;
 	}
 	const float LowHealth = Balance->LowHealthFraction * Balance->MaxHealth;

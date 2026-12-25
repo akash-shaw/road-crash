@@ -320,7 +320,9 @@ void ADrillMachine::MoveParts(float DeltaSeconds)
 	const bool bRunning = Run.GetState() == ERunState::Running;
 	const bool bShow = IsInGarage() && FMath::Fmod(GarageClock, static_cast<double>(SecondsBetweenShows)) > SecondsBetweenShows - ShowSeconds;
 	Power = FMath::FInterpConstantTo(Power, bRunning ? 1.f : bShow ? 0.55f : 0.f, DeltaSeconds, bRunning ? 6.f : 1.8f);
-	DrillAngle = FMath::Fmod(DrillAngle + 360.0 * Machine->TurnsPerSecond * Power * DeltaSeconds, 360.0);
+	// The tools work faster on a faster machine, within limits that still look like a machine and keep the number of strikes small.
+	const float Pace = bRunning ? 1.f + FasterTools * GameMode->GetBalance().SpeedPart(Run.GetSpeed()) : 1.f;
+	DrillAngle = FMath::Fmod(DrillAngle + 360.0 * Machine->TurnsPerSecond * Pace * Power * DeltaSeconds, 360.0);
 	if (bRunning)
 	{
 		Rolled += Run.GetSpeed() * DeltaSeconds * ShownRolling;
@@ -328,7 +330,7 @@ void ADrillMachine::MoveParts(float DeltaSeconds)
 
 	// The right drill is half a stroke behind the left one.
 	const double Before = Strokes;
-	Strokes += Machine->StrokesPerSecond * Power * DeltaSeconds;
+	Strokes += Machine->StrokesPerSecond * Pace * Power * DeltaSeconds;
 	StrikePulse = FMath::FInterpConstantTo(StrikePulse, 0.f, DeltaSeconds, 9.f);
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
@@ -403,8 +405,8 @@ void ADrillMachine::MovePowerUps(float DeltaSeconds)
 		}
 		Size = FMath::FInterpConstantTo(Size, Left > 0.0 ? 1.f : 0.f, DeltaSeconds, 5.f);
 		Shown[Index]->SetVisibility(Size > 0.f && Shown[Index]->GetStaticMesh());
-		// It blinks in the last second and a half. The bumper has no time limit.
-		const bool bEnding = Index != 0 && Left > 0.0 && Left < 1.5 && FMath::Fmod(Clock, 0.24) < 0.1;
+		// It blinks in the last second and a half.
+		const bool bEnding = Left > 0.0 && Left < 1.5 && FMath::Fmod(Clock, 0.24) < 0.1;
 		const double Big = bEnding ? 0.55 * Size : Size;
 		if (Index == 0)
 		{
@@ -470,7 +472,7 @@ void ADrillMachine::MoveCamera(float DeltaSeconds)
 		const FRunSimulation& Run = GameMode->GetRun();
 		CameraSide = FMath::FInterpTo(CameraSide, static_cast<float>(Run.GetOffset()) * SidewaysFollow, DeltaSeconds, SidewaysFollowSpeed);
 		SpeedPart = Run.GetMode() == ERunMode::Level && Run.GetState() == ERunState::Menu ? 0.f
-			: GameMode->GetBalance().DifficultyAt(Run.GetMode(), Run.GetDistance());
+			: GameMode->GetBalance().SpeedPart(GameMode->GetBalance().SpeedAt(Run.GetMode(), Run.GetDistance()));
 	}
 	const float Shake = HitShake * HitPulse * HitPulse;
 	const FVector RunLocation = RunCameraLocation + FVector(0.0, CameraSide + Shake * 0.5 * FMath::Sin(Clock * 43.0), Shake * FMath::Sin(Clock * 57.0));

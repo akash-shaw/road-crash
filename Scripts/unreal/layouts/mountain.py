@@ -91,18 +91,18 @@ WEATHERS = {
 ENDLESS_WEATHERS = ["MountainMorning", "MountainGold", "MountainMist", "MountainNight", "MountainStorm"]
 LEVELS = [
     dict(id="Mountain1", name="The Climb", hint="Rock on the right, air on the left.", seed=316, length_metres=2800, start_difficulty=.30, end_difficulty=.84, weather="MountainMorning",
-         sections=[(.16, "Mixed", None), (.40, "Slalom", "Barrier"), (.52, "Breather", None), (.78, "Weave", None), (1, "Crossing", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
+         sections=[(.16, "Mixed", None), (.40, "Slalom", "Barrier"), (.52, "Breather", None), (.78, "Weave", None), (1, "Crossing", None)], seconds_between_power_ups=25, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Stars", 115)], roadside=way(2800, "Chalet Forest", "Forest Forest Falls Forest|Wall Cliffs Forest Wall Viewpoint|Forest Falls Nets Forest", "Viewpoint Chalet")),
     dict(id="Mountain2", name="Timber Trucks", hint="The loggers park on the only straight piece.", seed=327, length_metres=3000, start_difficulty=.36, end_difficulty=.88, weather="MountainGold",
-         sections=[(.14, "Mixed", None), (.36, "Corridor", "Van"), (.50, "Slalom", None), (.58, "Breather", None), (.82, "Weave", "Van"), (1, "Corridor", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=60,
+         sections=[(.14, "Mixed", None), (.36, "Corridor", "Van"), (.50, "Slalom", None), (.58, "Breather", None), (.82, "Weave", "Van"), (1, "Corridor", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=40,
          missions=[mission("Health", .75), mission("Machine", machine="Jackrabbit")], roadside=way(3000, "Forest Chalet", "Forest Forest Forest Falls Forest|Viaduct Forest Wall Forest|Chalet Forest Falls Forest Viewpoint", "Viaduct Chalet")),
     dict(id="Mountain3", name="Rockfall", hint="The nets did not hold everything.", seed=338, length_metres=3250, start_difficulty=.42, end_difficulty=.93, weather="MountainMist",
-         sections=[(.14, "Weave", None), (.34, "Crossing", "Pipes"), (.48, "Slalom", "Pothole"), (.56, "Breather", None), (.78, "Crossing", "Pipes"), (1, "Slalom", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.14, "Weave", None), (.34, "Crossing", "Pipes"), (.48, "Slalom", "Pothole"), (.56, "Breather", None), (.78, "Crossing", "Pipes"), (1, "Slalom", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Water", .30)], roadside=way(3250, "Nets Cliffs", "Nets Nets Cliffs Nets Forest|Falls Cliffs Viewpoint Cliffs|Nets Cliffs Nets Wall Nets", "Falls Viewpoint")),
     dict(id="Mountain4", name="Storm Pass", hint="Thunder ahead. Trust the lines on the road.", seed=349, length_metres=3550, start_difficulty=.48, end_difficulty=.97, weather="MountainStorm",
          sections=[(.12, "Slalom", None), (.30, "Corridor", "Barrier"), (.44, "Crossing", None), (.52, "Breather", None), (.70, "Weave", "Barrier"), (.86, "Corridor", None), (1, "Slalom", "Pothole")], seconds_between_power_ups=22,
-         seconds_between_toolboxes=60, missions=[mission("Stars", 160), mission("Machine", machine="Mammoth")], roadside=way(3550, "Wall Viaduct", "Wall Cliffs Wall Falls|Forest Viaduct Nets Forest Cliffs|Wall Falls Cliffs Wall Viaduct", "Chalet Falls")),
+         seconds_between_toolboxes=40, missions=[mission("Stars", 160), mission("Machine", machine="Mammoth")], roadside=way(3550, "Wall Viaduct", "Wall Cliffs Wall Falls|Forest Viaduct Nets Forest Cliffs|Wall Falls Cliffs Wall Viaduct", "Chalet Falls")),
     dict(id="Mountain5", name="The Last Road", hint="Everything you learned, one more time, up to the castle.", seed=350, length_metres=4000, start_difficulty=.55, end_difficulty=1, weather="MountainNight",
          sections=[(.10, "Mixed", None), (.22, "Weave", "Barrier"), (.34, "Corridor", "Van"), (.42, "Breather", None), (.56, "Crossing", "Pipes"), (.68, "Slalom", None), (.74, "Breather", None), (.88, "Corridor", None), (1, "Weave", None)],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 180)], roadside=way(4000, "Chalet Wall", "Forest Chalet Forest Falls Forest|Nets Cliffs Wall Cliffs Viaduct|Falls Viewpoint Forest Viaduct Falls|Wall Castle Wall Wall Castle", "Castle Castle")),
+         seconds_between_power_ups=22, seconds_between_toolboxes=40, missions=[mission("NoHits"), mission("Stars", 180)], roadside=way(4000, "Chalet Wall", "Forest Chalet Forest Falls Forest|Nets Cliffs Wall Cliffs Viaduct|Falls Viewpoint Forest Viaduct Falls|Wall Castle Wall Wall Castle", "Castle Castle")),
 ]

@@ -16,6 +16,18 @@ URunBalance::URunBalance()
 	Van = {205.f, 88.f, 35.f, 0.7f, 0.15f};
 }
 
+float URunBalance::PowerUpTime(ETrackItem PowerUp) const
+{
+	switch (PowerUp)
+	{
+	case ETrackItem::WaterJet: return WaterJetTime;
+	case ETrackItem::Bumper: return BumperTime;
+	case ETrackItem::Magnet: return MagnetTime;
+	case ETrackItem::Toolbox: return ToolboxTime;
+	default: return 0.f;
+	}
+}
+
 const FObstacleBalance& URunBalance::GetObstacle(ETrackItem Item) const
 {
 	switch (Item)
@@ -54,7 +66,15 @@ float URunBalance::DifficultyAt(ERunMode Mode, double Distance) const
 
 float URunBalance::SpeedAt(ERunMode Mode, double Distance) const
 {
-	return FMath::Lerp(StartSpeed, MaxSpeed, DifficultyAt(Mode, Distance));
+	if (Mode == ERunMode::Level)
+	{
+		const float Part = static_cast<float>(FMath::Clamp(Distance / LevelLength(), 0.0, 1.0));
+		const float First = FMath::Lerp(StartSpeed, FMath::Min(LevelStartMaxSpeed, MaxSpeed), LevelStartDifficulty);
+		const float Last = FMath::Max(First, FMath::Lerp(StartSpeed, MaxSpeed, LevelEndDifficulty));
+		return FMath::Lerp(First, Last, FMath::Lerp(Part, FMath::SmoothStep(0.f, 1.f, Part), LevelSpeedEase));
+	}
+	const float Part = static_cast<float>(FMath::Clamp(Distance / (EndlessSpeedRampMetres * RoadCrash::CmPerMetre), 0.0, 1.0));
+	return FMath::Lerp(StartSpeed, MaxSpeed, 1.f - FMath::Pow(1.f - Part, EndlessSpeedEase));
 }
 
 #if WITH_EDITOR

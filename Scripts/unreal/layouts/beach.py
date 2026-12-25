@@ -75,18 +75,18 @@ WEATHERS = {
 ENDLESS_WEATHERS = ["BeachNoon", "BeachSunset", "BeachShower", "BeachNight", "BeachMorning"]
 LEVELS = [
     dict(id="Beach1", name="Coast Road", hint="Sea on the left, dunes on the right, and sand on the asphalt.", seed=116, length_metres=2000, start_difficulty=.18, end_difficulty=.64, weather="BeachNoon",
-         sections=[(.20, "Mixed", None), (.42, "Slalom", None), (.54, "Breather", None), (.80, "Weave", None), (1, "Mixed", "Barrier")], seconds_between_power_ups=25, seconds_between_toolboxes=60,
+         sections=[(.20, "Mixed", None), (.42, "Slalom", None), (.54, "Breather", None), (.80, "Weave", None), (1, "Mixed", "Barrier")], seconds_between_power_ups=25, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Stars", 75)], roadside=way(2000, "Huts Sands", "Sands Grove Sands Huts|Bay Dunes Sands Dunes Grove|Watch Sands Huts Sands", "Pier Watch")),
     dict(id="Beach2", name="Boat Day", hint="Boats block two lanes. Look for the way round early.", seed=127, length_metres=2150, start_difficulty=.24, end_difficulty=.70, weather="BeachMorning",
-         sections=[(.18, "Mixed", None), (.40, "Crossing", "Pipes"), (.60, "Weave", "Pothole"), (.70, "Breather", None), (.88, "Crossing", "Pipes"), (1, "Slalom", None)], seconds_between_power_ups=24, seconds_between_toolboxes=60,
+         sections=[(.18, "Mixed", None), (.40, "Crossing", "Pipes"), (.60, "Weave", "Pothole"), (.70, "Breather", None), (.88, "Crossing", "Pipes"), (1, "Slalom", None)], seconds_between_power_ups=24, seconds_between_toolboxes=40,
          missions=[mission("Health", .75), mission("Machine", machine="Jackrabbit")], roadside=way(2150, "Pier Bay", "Bay Bay Sands Bay Grove|Dunes Bay Dunes Sands Dunes|Pier Bay Light Bay Sands", "Light Pier")),
     dict(id="Beach3", name="Camper Jam", hint="The campers have parked anywhere they like.", seed=138, length_metres=2350, start_difficulty=.30, end_difficulty=.79, weather="BeachShower",
-         sections=[(.16, "Mixed", "Van"), (.38, "Corridor", "Van"), (.50, "Slalom", None), (.60, "Breather", None), (.84, "Corridor", "Van"), (1, "Weave", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=60,
+         sections=[(.16, "Mixed", "Van"), (.38, "Corridor", "Van"), (.50, "Slalom", None), (.60, "Breather", None), (.84, "Corridor", "Van"), (1, "Weave", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=40,
          missions=[mission("NoHits"), mission("Water", .30)], roadside=way(2350, "Villas Huts", "Huts Watch Huts Huts Sands|Villas Grove Villas Villas Huts|Sands Watch Huts Grove Huts", "Villas Watch")),
     dict(id="Beach4", name="Coral Sunset", hint="A long, fast bend of light along the bay.", seed=149, length_metres=2550, start_difficulty=.38, end_difficulty=.90, weather="BeachSunset",
-         sections=[(.18, "Slalom", None), (.36, "Weave", "Barrier"), (.52, "Slalom", "Pothole"), (.62, "Breather", None), (.82, "Weave", None), (1, "Crossing", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
+         sections=[(.18, "Slalom", None), (.36, "Weave", "Barrier"), (.52, "Slalom", "Pothole"), (.62, "Breather", None), (.82, "Weave", None), (1, "Crossing", None)], seconds_between_power_ups=23, seconds_between_toolboxes=40,
          missions=[mission("Stars", 110), mission("Machine", machine="Mammoth")], roadside=way(2550, "Grove Grove", "Grove Grove Sands Grove Bay|Dunes Dunes Villas Dunes Grove|Bay Pier Bay Grove Watch", "Pier Grove")),
     dict(id="Beach5", name="Lighthouse Night", hint="Follow the lamps of the promenade to the lighthouse.", seed=150, length_metres=2800, start_difficulty=.46, end_difficulty=1, weather="BeachNight",
          sections=[(.14, "Mixed", None), (.30, "Crossing", None), (.44, "Corridor", "Van"), (.52, "Breather", None), (.70, "Slalom", "Barrier"), (.86, "Crossing", "Pipes"), (1, "Weave", None)],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 125)], roadside=way(2800, "Huts Villas", "Villas Huts Villas Watch Huts|Pier Bay Bay Pier Sands|Grove Dunes Grove Dunes|Villas Huts Villas Light", "Light Light")),
+         seconds_between_power_ups=22, seconds_between_toolboxes=40, missions=[mission("NoHits"), mission("Stars", 125)], roadside=way(2800, "Huts Villas", "Villas Huts Villas Watch Huts|Pier Bay Bay Pier Sands|Grove Dunes Grove Dunes|Villas Huts Villas Light", "Light Light")),
 ]
