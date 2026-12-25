@@ -90,20 +90,20 @@ def hedge(k, a, b, h, color):
 
 
 def clump(k, p, r, h, low, high, seed, n=5):
-    """A far tree: half a low dome that looks at the player."""
+    """A far tree: a shallow dome that looks at the player. If it were deeper, its foot would hang over the slope."""
     rnd = random.Random(seed)
     inward = Vector((-p.x, -p.y, 0)).normalized()
     side = Vector((-inward.y, inward.x, 0))
-    p = p + inward * .6
+    p = p + inward * .2
     bm = bmesh.new()
     top = bm.verts.new(p + Vector((0, 0, h)))
     rim, foot = [], []
     for i in range(n):
         a = math.pi * i / (n - 1)
         q = r * rnd.uniform(.85, 1.12)
-        d = side * math.cos(a) * q + inward * math.sin(a) * r * .5
+        d = side * math.cos(a) * q + inward * math.sin(a) * r * .12
         rim.append(bm.verts.new(p + d + Vector((0, 0, h * rnd.uniform(.42, .56)))))
-        foot.append(bm.verts.new(p + d * .72 - Vector((0, 0, .5))))
+        foot.append(bm.verts.new(p + d * .92 - Vector((0, 0, 1.2))))
     for i in range(n - 1):
         for vs in ((rim[i], rim[i + 1], top), (foot[i], foot[i + 1], rim[i + 1], rim[i])):
             f = bm.faces.new(vs)

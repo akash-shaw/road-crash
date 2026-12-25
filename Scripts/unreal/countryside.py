@@ -33,12 +33,12 @@ class Section:
             x += step
         return self
 
-    def scatter(self, mesh, count, near, far, side=None, low=.85, high=1.25, preset=LOW, vary=.8):
+    def scatter(self, mesh, count, near, far, side=None, low=.85, high=1.25, preset=LOW, vary=.8, any_yaw=True):
         """Spread evenly along the section, so that nothing piles up."""
         for i in range(count):
             s = side or self.random.choice((1, -1))
             x = (i + self.random.uniform(.15, .85)) * 30 / count
-            self.put(mesh, x, s * self.random.uniform(near, far), scale=self.random.uniform(low, high), vary=vary, any_yaw=True, preset=preset)
+            self.put(mesh, x, s * self.random.uniform(near, far), scale=self.random.uniform(low, high), vary=vary, any_yaw=any_yaw, preset=preset)
         return self
 
     def green(self, flowers=4, grass=5):
@@ -74,7 +74,7 @@ def sections():
     s = out["WheatField"] = Section(4, "Wheat")
     s.put("Scarecrow", 17, 13.5, 0).put("HayBale", 7, -12, 25).put("HayBale", 14, -15.5, -10).put("HayBale", 23, -12.5, 60)
     s.put("Tree_Oak", 28, 31, vary=1).put("Tree_Tall", 10, 30, vary=1).put("Tree_Tall", 13, 31, vary=1).put("Tree_Round", 20, -30, vary=2)
-    s.scatter("Sunflowers", 3, 7.6, 8.4, 1, .85, 1.05, vary=.2).green(5)
+    s.scatter("Sunflowers", 3, 7.6, 8.4, 1, .85, 1.05, vary=.2, any_yaw=False).green(5)      # sunflowers have no back
 
     s = out["Sunflowers"] = Section(5, "Plough")
     for x in (3, 9, 15, 21, 27):

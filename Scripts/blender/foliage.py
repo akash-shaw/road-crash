@@ -330,7 +330,8 @@ def sunflowers():
             f.normal_update()
             if f.normal.x > 0:
                 f.normal_flip()
-        k.add(bm, lambda co, nn, t, r=r: mix("#5F3D2A", "#8E623E", math.hypot(co.y, co.z) / r * 2) if t == 0 else mix("#D08F2E", "#F4D164", smoothstep(.4, 1.0, math.hypot(co.y, co.z) / r)), m, outward=False, ao=False)
+        k.add(bm, lambda co, nn, t, r=r: mix("#7A4E30", "#A06F42", math.hypot(co.y, co.z) / r * 2) if t == 0 else mix("#F0A51E", "#FFDC55", smoothstep(.4, 1.0, math.hypot(co.y, co.z) / r)), m, outward=False, ao=False,
+              soft=((x + .5, y, h - 1.0), .85))      # they look at the player, away from the sun, and would be black without this
     return k.finish(ground=False, cull=False, ao=0, top=0, grade=0, sharp=30)
 
 

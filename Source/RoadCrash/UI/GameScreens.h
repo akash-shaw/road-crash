@@ -79,6 +79,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NoticeText;
+	UPROPERTY(Transient) TObjectPtr<UWidget> NoticePlate;
 };
 
 /** Levels of every environment, and endless mode. */

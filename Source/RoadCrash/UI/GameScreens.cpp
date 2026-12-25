@@ -149,7 +149,8 @@ UWidget* UMenuScreen::Build(const FScreenBuilder& B)
 	B.Add(Top, B.Picture(B.Style.Logo, FVector2D(880.0, 440.0)), 0.f, HAlign_Center);
 	NoticeText = B.Paragraph(FText::GetEmpty(), 32, B.Style.Paper, 860.f);
 	NoticeText->SetJustification(ETextJustify::Center);
-	B.Add(Top, NoticeText, 0.f, HAlign_Center);
+	NoticePlate = B.Plate(NoticeText, B.Style.Ink, FMargin(32.f, 20.f, 32.f, 24.f));
+	B.Add(Top, NoticePlate, 0.f, HAlign_Center);
 	B.Add(Layers, Top, HAlign_Center, VAlign_Top, FMargin(0.f, 210.f, 0.f, 0.f));
 
 	UVerticalBox* Bottom = B.Column();
@@ -211,6 +212,7 @@ void UMenuScreen::Refresh()
 	const ESaveState State = Settings().GetSaveState();
 	NoticeText->SetText(State == ESaveState::FromCopy ? LOCTEXT("FromCopy", "Your saved game was damaged. A second copy was used, so the last run may be missing.")
 		: State == ESaveState::Lost ? LOCTEXT("Lost", "Your saved game could not be read. A new one was started, and the damaged file was kept.") : FText::GetEmpty());
+	NoticePlate->SetVisibility(ShownIf(State == ESaveState::FromCopy || State == ESaveState::Lost));
 }
 
 // Levels and endless mode
@@ -387,6 +389,7 @@ void UPlayScreen::Refresh()
 		EndlessNext->SetText(Next > All->EndlessCrowns ? LOCTEXT("AllCrowns", "Every crown of endless mode is yours.")
 			: FText::Format(LOCTEXT("NextCrown", "Next crown at {0} m"), Next * All->EndlessRecordMetres));
 		PlayText->SetText(LOCTEXT("Play", "PLAY"));
+		PlayText->SetColorAndOpacity(Style().Ink);
 		PlayButton->SetAvailable(true);
 		return;
 	}
@@ -401,6 +404,7 @@ void UPlayScreen::Refresh()
 	DetailBest->SetWrapTextAt(880.f);
 	FillMissions(DetailMissions, Level, false, 560.f);
 	PlayText->SetText(bOpen ? LOCTEXT("Play", "PLAY") : LOCTEXT("LockedShort", "LOCKED"));
+	PlayText->SetColorAndOpacity(bOpen ? Style().Ink : Style().Faded);
 	PlayButton->SetAvailable(bOpen);
 }
 
