@@ -1,9 +1,11 @@
 #pragma once
 
 #include "Engine/DataAsset.h"
+#include "Run/RunTypes.h"
 #include "EnvironmentDefinition.generated.h"
 
 class UStaticMesh;
+class UWeatherDefinition;
 
 /** One object of a roadside section. */
 USTRUCT(BlueprintType)
@@ -91,6 +93,32 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Environment", meta = (Units = "cm", ClampMin = 50))
 	float GroundStep = 125.f;
+
+	// What the road is made of. Everything here only changes looks; an environment never changes a rule.
+
+	/** Broken road behind the drills. Empty: the pieces of BP_Road. */
+	UPROPERTY(EditAnywhere, Category = "Road")
+	TArray<TObjectPtr<UStaticMesh>> DamageMeshes;
+
+	/** Bits that the drills throw up: large, small, soft, and a flat slab. Empty: the bits of BP_RunFeedback. */
+	UPROPERTY(EditAnywhere, Category = "Road")
+	TArray<TObjectPtr<UStaticMesh>> Rubble;
+
+	/** Obstacles with a look of their own. Each has the size of the one that it replaces. */
+	UPROPERTY(EditAnywhere, Category = "Road")
+	TMap<ETrackItem, TObjectPtr<UStaticMesh>> Items;
+
+	/** The air when the water runs out. Unlike the ground, so that it is never taken for scenery. */
+	UPROPERTY(EditAnywhere, Category = "Road")
+	FLinearColor DustColor = FLinearColor(0.76f, 0.52f, 0.29f);
+
+	/** The small clouds beside the track. */
+	UPROPERTY(EditAnywhere, Category = "Road")
+	FLinearColor PuffColor = FLinearColor(0.62f, 0.43f, 0.25f);
+
+	/** For endless mode, one for each run in turn. Empty: those of the campaign. */
+	UPROPERTY(EditAnywhere, Category = "Environment")
+	TArray<TObjectPtr<UWeatherDefinition>> EndlessWeathers;
 
 	double GroundHeightAt(double Along, double Side, double SegmentLength) const;
 	/** The sections of a list of names, as indices. Unknown names are left out. */

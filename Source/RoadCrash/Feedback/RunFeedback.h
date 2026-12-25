@@ -133,9 +133,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Dust", meta = (Units = "cm"))
 	float ClearAroundMachine = 1100.f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Dust")
-	FLinearColor DustColor = FLinearColor(0.76f, 0.52f, 0.29f);
-
 	// Sound
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
@@ -209,6 +206,8 @@ private:
 	void Smoulder(float DeltaSeconds);
 	void MoveBits(float DeltaSeconds);
 	void ShowAir();
+	/** Bits and dust in the colours of the environment around the machine. */
+	void ShowLook();
 	void Play(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f);
 	void Vibrate(EHaptic Haptic);
 
@@ -239,6 +238,8 @@ private:
 	float Density = 1.f;
 	float ShownDust = -1.f;
 	const void* ShownWeather = nullptr;
+	const void* ShownEnvironment = nullptr;
+	FLinearColor DustColor = FLinearColor(0.76f, 0.52f, 0.29f);
 	double LastStarTime = -10.0;
 	int32 StarsInARow = 0;
 };

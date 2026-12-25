@@ -9,6 +9,36 @@ class UInstancedStaticMeshComponent;
 class UEnvironmentDefinition;
 class UStaticMesh;
 class UStaticMeshComponent;
+struct FJourney;
+
+/**
+ * The meshes of one environment, ready to be placed beside the road. A journey needs two of them near a change: the old one
+ * behind the machine and the new one ahead. The new one is made a little in each frame, and the old one goes the same way.
+ */
+USTRUCT()
+struct FScenerySet
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<const UEnvironmentDefinition> Environment;
+
+	/** One for each mesh of the environment, then one for each kind of road. The same number for the near and the far segments. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Far;
+
+	/** Free instances of each mesh. */
+	TArray<TArray<int32>> FreeNear;
+	TArray<TArray<int32>> FreeFar;
+	/** Sections of the roadside in their order. */
+	TArray<int32> Order;
+	int32 Quality = -1;
+	/** So many meshes have the instances they need. */
+	int32 Ready = 0;
+};
 
 /**
  * Draws the road, the roadside, the broken track behind the drills, and everything standing on the road.
@@ -55,7 +85,7 @@ public:
 		case ETrackItem::Star: return 48;
 		case ETrackItem::Pothole:
 		case ETrackItem::Barrier: return 20;
-		case ETrackItem::Van: return 16;
+		case ETrackItem::Van: return 18;
 		case ETrackItem::Pipes: return 8;
 		case ETrackItem::Water: return 4;
 		default: return 2;
@@ -129,6 +159,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Items")
 	TObjectPtr<UStaticMesh> ShadowMesh;
 
+	/** Stands over the road where a journey changes its environment. 60 m long, with its middle at the change. */
+	UPROPERTY(EditDefaultsOnly, Category = "Road")
+	TObjectPtr<UStaticMesh> TunnelMesh;
+
 private:
 	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, int32 CustomData = 0);
 	void OnRunStateChanged(ERunState State);
@@ -136,6 +170,14 @@ private:
 	void ResetForRun();
 	/** Makes sure that every mesh of the roadside has as many instances as this run can need. */
 	void PrepareRoadside();
+	/** Gets at most so many more meshes ready. Returns true when all are. */
+	bool PrepareSet(FScenerySet& Set, const UEnvironmentDefinition& Wanted, TArray<int32>&& Order, int32 AtMost);
+	/** Destroys the components of at most so many meshes. */
+	void ClearSet(FScenerySet& Set, int32 AtMost);
+	/** On a journey: makes the next environment ready, and takes it over when the game mode has. */
+	void Travel();
+	/** Obstacles and broken road in the look of the environment around the machine. */
+	void ShowLook();
 	void FillSegment(int64 Segment, bool bNear);
 	void EmptySegment(int32 Slot);
 	void MoveSegments();
@@ -150,26 +192,16 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Hills;
 
-	/** The environment that Near- and FarScenery were made for. */
+	/** Sets[Current] belongs to the environment around the machine. */
 	UPROPERTY(Transient)
-	TObjectPtr<const UEnvironmentDefinition> Environment;
+	FScenerySet Sets[2];
+	int32 Current = 0;
 
-	/** One for each mesh of the environment, then one for each kind of road. */
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> NearScenery;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> FarScenery;
-
-	struct FUsed { int32 Mesh = 0; int32 Instance = 0; bool bNear = false; };
-	/** Free instances of each mesh. */
-	TArray<TArray<int32>> FreeNear;
-	TArray<TArray<int32>> FreeFar;
+	struct FUsed { int32 Set = 0; int32 Mesh = 0; int32 Instance = 0; bool bNear = false; };
 	/** What stands in each segment, by SlotOf. */
 	TArray<TArray<FUsed>> Used;
-	/** Sections of the roadside in their order. */
-	TArray<int32> Order;
-	int32 PreparedQuality = -1;
+	/** Meshes of the next environment made in one frame, and of the last one removed. */
+	static constexpr int32 MeshesInOneFrame = 2;
 	/** This segment is filled in the next frame, so that the work of one frame stays small. */
 	int64 NextFar = MIN_int64;
 
@@ -188,6 +220,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Finish;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Tunnel;
 
 	TArray<FTransform> Scratch;
 	int64 ShownFirst = MIN_int64;

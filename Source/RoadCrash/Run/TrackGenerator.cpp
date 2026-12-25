@@ -121,6 +121,12 @@ int32 FTrackGenerator::ChooseSafeLane(const FTrackSection* Section)
 	{
 		return PreviousLane == RoadCrash::CentreLane ? (Random.FRand() < 0.5f ? 0 : LastLane) : LastLane - PreviousLane;
 	}
+	if (Pattern == ETrackPattern::Weave)
+	{
+		if (PreviousLane != RoadCrash::CentreLane) { return RoadCrash::CentreLane; }
+		Sweep = -Sweep;
+		return PreviousLane + Sweep;
+	}
 	RowsInCorridor = Pattern == ETrackPattern::Corridor ? RowsInCorridor + 1 : 0;
 	if (Pattern == ETrackPattern::Slalom || Pattern == ETrackPattern::Corridor)
 	{
@@ -133,7 +139,7 @@ int32 FTrackGenerator::ChooseSafeLane(const FTrackSection* Section)
 	}
 
 	// Mixed: often the same lane, usually the next one, sometimes all the way across.
-	const float LaneRoll = Random.FRand();
+	const float LaneRoll = Random.FRand() * (Pattern == ETrackPattern::Breather ? 1.f - Balance->FarLaneChance : 1.f);
 	int32 NewLane = PreviousLane;
 	if (LaneRoll > Balance->SameLaneChance)
 	{
@@ -186,8 +192,8 @@ void FTrackGenerator::AddRow()
 	TArray<FPlaced, TInlineAllocator<RoadCrash::NumLanes>> Placed;
 	// A corridor and a crossing have both other lanes closed, and a slalom usually, or the pattern could not be seen.
 	const ETrackPattern Pattern = Section ? Section->Pattern : ETrackPattern::Mixed;
-	const float BlockChance = FMath::Max(FMath::Lerp(Balance->BlockChanceEasy, Balance->BlockChanceHard, Difficulty),
-		Pattern == ETrackPattern::Corridor || Pattern == ETrackPattern::Crossing ? 1.1f : Pattern == ETrackPattern::Slalom ? 0.7f : 0.f);
+	const float BlockChance = Pattern == ETrackPattern::Breather ? 0.f : FMath::Max(FMath::Lerp(Balance->BlockChanceEasy, Balance->BlockChanceHard, Difficulty),
+		Pattern == ETrackPattern::Corridor || Pattern == ETrackPattern::Crossing ? 1.1f : Pattern == ETrackPattern::Slalom || Pattern == ETrackPattern::Weave ? 0.7f : 0.f);
 	TArray<int32, TInlineAllocator<RoadCrash::NumLanes>> Blocked;
 	for (int32 Lane = 0; Lane < RoadCrash::NumLanes; ++Lane)
 	{
@@ -227,6 +233,14 @@ void FTrackGenerator::AddRow()
 	const double Start = LastRowEnd + 2.0 * Balance->MachineHalfLength + Speed * Time;
 	const double Centre = Start + HalfLength;
 	const double End = Centre + HalfLength;
+
+	if (const double Rest = Balance->RestAfter(Mode, Start, End); Rest > 0.0)
+	{
+		// The road between two environments stays free. The next row comes after it.
+		LastRowEnd = Rest;
+		SafeLane = NewLane;
+		return;
+	}
 
 	if (Mode == ERunMode::Level && End > Balance->LevelLength() - Balance->ClearStartMetres * RoadCrash::CmPerMetre)
 	{

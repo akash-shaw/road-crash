@@ -10,6 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Road/EnvironmentDefinition.h"
 #include "Road/WeatherDefinition.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(WeatherView)
@@ -78,21 +79,32 @@ void AWeatherView::BeginPlay()
 	{
 		Settings->OnChanged.AddUObject(this, &AWeatherView::ShowRain);
 	}
-	Show();
+	From = NewObject<UWeatherDefinition>(this);
+	Mixed = NewObject<UWeatherDefinition>(this);
+	Change(0.f);
 }
 
 void AWeatherView::OnRunStateChanged(ERunState State)
 {
 	if (GameMode->GetWeather() != Shown)
 	{
-		Show();
+		Change(0.f);
 	}
 }
 
-void AWeatherView::Show()
+void AWeatherView::Change(float Seconds)
 {
+	const UWeatherDefinition* Default = GetDefault<UWeatherDefinition>();
+	From->CopyLook(Way < 1.f ? *Mixed : Shown ? *Shown : *Default);
 	Shown = GameMode->GetWeather();
-	const UWeatherDefinition& Weather = Shown ? *Shown : *GetDefault<UWeatherDefinition>();
+	Way = Seconds > 0.f ? 0.f : 1.f;
+	WaySeconds = Seconds;
+	if (Seconds <= 0.f) { Show(Shown ? *Shown : *Default); }
+	ShowRain();
+}
+
+void AWeatherView::Show(const UWeatherDefinition& Weather)
+{
 	Sun->SetWorldRotation(Weather.SunDirection);
 	Sun->SetLightColor(Weather.Sun);
 	Sun->SetIntensity(Weather.SunIntensity);
@@ -115,7 +127,6 @@ void AWeatherView::Show()
 		Values->SetScalarParameterValue(TEXT("Rain"), Weather.Rain);
 		Values->SetVectorParameterValue(TEXT("Clouds"), Weather.Clouds);
 	}
-	ShowRain();
 }
 
 void AWeatherView::ShowRain()
@@ -125,7 +136,11 @@ void AWeatherView::ShowRain()
 		return;
 	}
 	const URoadCrashSettings* Settings = GetGameInstance()->GetSubsystem<URoadCrashSettings>();
-	const int32 Count = Shown && Shown->Rain > 0.f ? FMath::RoundToInt32(Shown->Rain * Streaks[Settings ? Settings->GetQuality() : 1]) : 0;
+	const bool bOther = Shown && Shown->Particles;
+	const float Amount = !Shown ? 0.f : bOther ? Shown->ParticleAmount : Shown->Rain;
+	const int32 Count = FMath::RoundToInt32(Amount * Streaks[Settings ? Settings->GetQuality() : 1]);
+	UStaticMesh* Mesh = bOther ? Shown->Particles : RainMesh;
+	if (Rain->GetStaticMesh() != Mesh) { Rain->SetStaticMesh(Mesh); }
 	if (Rain->GetInstanceCount() == Count)
 	{
 		return;
@@ -147,6 +162,21 @@ void AWeatherView::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
 	Backdrop->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
+	if (GameMode->GetWeather() != Shown)
+	{
+		Change(1.2f);
+	}
+	if (Way < 1.f)
+	{
+		Way = FMath::Min(1.f, Way + DeltaSeconds / WaySeconds);
+		Mixed->MixLook(*From, Shown ? *Shown : *GetDefault<UWeatherDefinition>(), Way);
+		Show(*Mixed);
+	}
+	if (const UEnvironmentDefinition* Environment = GameMode->GetEnvironment(); Sky && Environment && Environment != ShownEnvironment)
+	{
+		ShownEnvironment = Environment;
+		Sky->SetVectorParameterValue(TEXT("DustColor"), Environment->DustColor);
+	}
 	if (Sky && !FMath::IsNearlyEqual(Run.GetDust(), ShownDust, 0.002f))
 	{
 		ShownDust = Run.GetDust();

@@ -10,6 +10,7 @@
 #include "Player/MachineDefinition.h"
 #include "Progress/Campaign.h"
 #include "Road/EnvironmentDefinition.h"
+#include "Road/Journey.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RoadView)
@@ -85,21 +86,20 @@ void ARoadView::BeginPlay()
 		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind) { Shadows += MaxShown(static_cast<ETrackItem>(Kind)); }
 		ShadowInstances = AddInstances(ShadowMesh, Shadows, false);
 	}
-	if (FinishMesh)
+	auto AddMesh = [this](UStaticMesh* Mesh, bool bShadow)
 	{
-		Finish = NewObject<UStaticMeshComponent>(this);
-		Finish->SetStaticMesh(FinishMesh);
-		Finish->SetMobility(EComponentMobility::Movable);
-		Finish->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Finish->SetupAttachment(RootComponent);
-		Finish->RegisterComponent();
-	}
-	Hills = NewObject<UStaticMeshComponent>(this);
-	Hills->SetMobility(EComponentMobility::Movable);
-	Hills->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Hills->SetCastShadow(false);
-	Hills->SetupAttachment(RootComponent);
-	Hills->RegisterComponent();
+		UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
+		Component->SetStaticMesh(Mesh);
+		Component->SetMobility(EComponentMobility::Movable);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetCastShadow(bShadow);
+		Component->SetupAttachment(RootComponent);
+		Component->RegisterComponent();
+		return Component;
+	};
+	Finish = FinishMesh ? AddMesh(FinishMesh, true) : nullptr;
+	Tunnel = TunnelMesh ? AddMesh(TunnelMesh, false) : nullptr;
+	Hills = AddMesh(nullptr, false);
 	Used.SetNum(NumSegments);
 	if (URoadCrashSettings* Settings = GetGameInstance()->GetSubsystem<URoadCrashSettings>())
 	{
@@ -128,7 +128,7 @@ void ARoadView::OnQualityChanged()
 		Pair.Value->SetForcedLodModel(Pair.Value->GetStaticMesh()->GetNumLODs());
 		Pair.Value->SetCastShadow(Quality >= 2 && Pair.Key != ETrackItem::Pothole);
 	}
-	if (ShownRun >= 0 && Quality != PreparedQuality)
+	if (ShownRun >= 0 && Quality != Sets[Current].Quality)
 	{
 		PrepareRoadside();
 	}
@@ -167,6 +167,7 @@ void ARoadView::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
 	Hills->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
+	Travel();
 	const bool bNewSegment = FirstSegment(Run.GetDistance(), SegmentLength) != ShownFirst;
 	MoveSegments();
 	LayDamage();
@@ -189,35 +190,37 @@ void ARoadView::PrepareRoadside()
 	{
 		return;
 	}
-	TArray<int32> NewOrder = Wanted->Resolve(GameMode->GetRoadside());
-	if (Wanted == Environment && NewOrder == Order && Quality == PreparedQuality)
+	if (Sets[1 - Current].Environment == Wanted)
 	{
-		return;
+		Current = 1 - Current;   // a journey has just made it
 	}
-	if (Wanted != Environment)
-	{
-		for (const TArray<TObjectPtr<UInstancedStaticMeshComponent>>* List : {&NearScenery, &FarScenery})
-		{
-			for (UInstancedStaticMeshComponent* Component : *List) { Component->DestroyComponent(); }
-		}
-		NearScenery.Reset();
-		FarScenery.Reset();
-		Environment = Wanted;
-		TArray<TObjectPtr<UStaticMesh>> All(Environment->Meshes);
-		All.Append(Environment->Roads);
-		for (UStaticMesh* Mesh : All)
-		{
-			NearScenery.Add(AddInstances(Mesh, 0, false));
-			FarScenery.Add(AddInstances(Mesh, 0, false));
-			FarScenery.Last()->SetForcedLodModel(Mesh->GetNumLODs());
-		}
-		Hills->SetStaticMesh(Environment->Hills);
-	}
-	Order = MoveTemp(NewOrder);
-	PreparedQuality = Quality;
+	ClearSet(Sets[1 - Current], MAX_int32);
+	PrepareSet(Sets[Current], *Wanted, Wanted->Resolve(GameMode->GetRoadside()), MAX_int32);
+	ShowLook();
+}
 
-	TArray<UEnvironmentDefinition::FNeed> Needs = Environment->CountNeeds(Order, NearSegments, NumSegments, Quality);
-	for (int32 Kind = 0; Kind < Environment->Roads.Num(); ++Kind)
+bool ARoadView::PrepareSet(FScenerySet& Set, const UEnvironmentDefinition& Wanted, TArray<int32>&& Order, int32 AtMost)
+{
+	const int32 NumMeshes = Wanted.Meshes.Num() + Wanted.Roads.Num();
+	if (&Wanted != Set.Environment)
+	{
+		ClearSet(Set, MAX_int32);
+		Set.Environment = &Wanted;
+		Set.Ready = 0;
+	}
+	else if (Order == Set.Order && Quality == Set.Quality)
+	{
+		if (Set.Ready == NumMeshes) { return true; }
+	}
+	else
+	{
+		Set.Ready = 0;
+	}
+	Set.Order = MoveTemp(Order);
+	Set.Quality = Quality;
+
+	TArray<UEnvironmentDefinition::FNeed> Needs = Wanted.CountNeeds(Set.Order, NearSegments, NumSegments, Quality);
+	for (int32 Kind = 0; Kind < Wanted.Roads.Num(); ++Kind)
 	{
 		UEnvironmentDefinition::FNeed& Most = Needs.AddDefaulted_GetRef();
 		for (int32 First = 0; First < 5; ++First)
@@ -225,22 +228,31 @@ void ARoadView::PrepareRoadside()
 			UEnvironmentDefinition::FNeed Now;
 			for (int32 Offset = 0; Offset < NumSegments; ++Offset)
 			{
-				(Offset < NearSegments ? Now.Near : Now.Far) += RoadKind(First + Offset, Environment->Roads.Num()) == Kind;
+				(Offset < NearSegments ? Now.Near : Now.Far) += RoadKind(First + Offset, Wanted.Roads.Num()) == Kind;
 			}
 			Most.Near = FMath::Max(Most.Near, Now.Near);
 			Most.Far = FMath::Max(Most.Far, Now.Far);
 		}
 	}
-	FreeNear.SetNum(Needs.Num());
-	FreeFar.SetNum(Needs.Num());
-	for (int32 Index = 0; Index < Needs.Num(); ++Index)
+	Set.FreeNear.SetNum(NumMeshes);
+	Set.FreeFar.SetNum(NumMeshes);
+	for (int32 Done = 0; Set.Ready < NumMeshes && Done < AtMost; ++Done, ++Set.Ready)
 	{
+		const int32 Index = Set.Ready;
+		const bool bRoad = Index >= Wanted.Meshes.Num();
+		UStaticMesh* Mesh = bRoad ? Wanted.Roads[Index - Wanted.Meshes.Num()] : Wanted.Meshes[Index];
+		if (!Set.Near.IsValidIndex(Index))
+		{
+			Set.Near.Add(AddInstances(Mesh, 0, false));
+			Set.Far.Add(AddInstances(Mesh, 0, false));
+			Set.Far.Last()->SetForcedLodModel(Mesh->GetNumLODs());
+		}
 		auto Resize = [this](UInstancedStaticMeshComponent& Component, int32 Count, TArray<int32>& Free, bool bShadow)
 		{
 			if (Component.GetInstanceCount() != Count)
 			{
 				Component.ClearInstances();
-				Scratch.Init(HiddenAt(0.0), Count);
+				Scratch.Init(HiddenAt(GameMode->GetRun().GetDistance()), Count);
 				Component.AddInstances(Scratch, false);
 			}
 			Component.SetCastShadow(bShadow);
@@ -248,16 +260,87 @@ void ARoadView::PrepareRoadside()
 			for (int32 Instance = Count - 1; Instance >= 0; --Instance) { Free.Add(Instance); }
 		};
 		// Shadows draw an object once more. Beside the road only High can afford that, and only for what is near.
-		const bool bLand = Index >= Environment->Meshes.Num() || Order.ContainsByPredicate([this, Index](int32 Section) { return Environment->Sections[Section].Ground == Index; });
-		Resize(*NearScenery[Index], Needs[Index].Near, FreeNear[Index], Quality >= 2 && !bLand);
-		Resize(*FarScenery[Index], Needs[Index].Far, FreeFar[Index], false);
-		NearScenery[Index]->SetForcedLodModel(Quality == 0 && !bLand ? FMath::Min(2, NearScenery[Index]->GetStaticMesh()->GetNumLODs()) : 1);
+		const bool bLand = bRoad || Set.Order.ContainsByPredicate([&Wanted, Index](int32 Section) { return Wanted.Sections[Section].Ground == Index; });
+		Resize(*Set.Near[Index], Needs[Index].Near, Set.FreeNear[Index], Quality >= 2 && !bLand);
+		Resize(*Set.Far[Index], Needs[Index].Far, Set.FreeFar[Index], false);
+		Set.Near[Index]->SetForcedLodModel(Quality == 0 && !bLand ? FMath::Min(2, Mesh->GetNumLODs()) : 1);
+	}
+	return Set.Ready == NumMeshes;
+}
+
+void ARoadView::ClearSet(FScenerySet& Set, int32 AtMost)
+{
+	for (int32 Done = 0; !Set.Near.IsEmpty() && Done < AtMost; ++Done)
+	{
+		Set.Near.Pop()->DestroyComponent();
+		Set.Far.Pop()->DestroyComponent();
+	}
+	if (Set.Near.IsEmpty())
+	{
+		Set = FScenerySet();
+	}
+}
+
+void ARoadView::Travel()
+{
+	if (Tunnel)
+	{
+		const double Change = GameMode->GetJourney().NearestChange(GameMode->GetRun().GetDistance());
+		Tunnel->SetVisibility(GameMode->GetJourney().IsOn());
+		Tunnel->SetRelativeLocation(FVector(Change, 0.0, 0.0));
+	}
+	const UEnvironmentDefinition* Now = GameMode->GetEnvironment();
+	const UEnvironmentDefinition* Next = GameMode->GetNextEnvironment();
+	FScenerySet* Other = &Sets[1 - Current];
+	if (Now && Now != Sets[Current].Environment)
+	{
+		if (Now != Other->Environment)
+		{
+			PrepareRoadside();
+			return;
+		}
+		Current = 1 - Current;
+		ShowLook();
+		Other = &Sets[1 - Current];
+	}
+	if (Next && (!Other->Environment || Other->Environment == Next))
+	{
+		// Everything at once if its road is already in view, which only happens when loading took very long.
+		const bool bLate = GameMode->GetJourney().NextChange() - GameMode->GetRun().GetDistance() < FJourney::NeededAhead;
+		PrepareSet(*Other, *Next, Next->Resolve(Next->EndlessRoadside), bLate ? MAX_int32 : MeshesInOneFrame);
+	}
+	else if (Other->Environment && !Used.ContainsByPredicate([this](const TArray<FUsed>& Segment) { return Segment.ContainsByPredicate([this](const FUsed& Item) { return Item.Set != Current; }); }))
+	{
+		ClearSet(*Other, MeshesInOneFrame);
+	}
+}
+
+void ARoadView::ShowLook()
+{
+	const UEnvironmentDefinition* Environment = Sets[Current].Environment;
+	if (!Environment)
+	{
+		return;
+	}
+	Hills->SetStaticMesh(Environment->Hills);
+	for (int32 Kind = 0; Kind < DamageInstances.Num(); ++Kind)
+	{
+		DamageInstances[Kind]->SetStaticMesh(Environment->DamageMeshes.IsEmpty() ? DamageMeshes[Kind] : Environment->DamageMeshes[Kind % Environment->DamageMeshes.Num()]);
+	}
+	for (const TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>* Group : {&NearItems, &FarItems})
+	{
+		for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : *Group)
+		{
+			const TObjectPtr<UStaticMesh>* Own = Environment->Items.Find(Pair.Key);
+			Pair.Value->SetStaticMesh(Own ? *Own : ItemMeshes[Pair.Key]);
+			if (Group == &FarItems) { Pair.Value->SetForcedLodModel(Pair.Value->GetStaticMesh()->GetNumLODs()); }
+		}
 	}
 }
 
 void ARoadView::MoveSegments()
 {
-	if (!Environment || Order.IsEmpty())
+	if (!Sets[Current].Environment || Sets[Current].Order.IsEmpty())
 	{
 		return;
 	}
@@ -292,8 +375,9 @@ void ARoadView::EmptySegment(int32 Slot)
 	const FTransform Hidden = HiddenAt(GameMode->GetRun().GetDistance());
 	for (const FUsed& Item : Used[Slot])
 	{
-		(Item.bNear ? NearScenery : FarScenery)[Item.Mesh]->UpdateInstanceTransform(Item.Instance, Hidden, false, false, true);
-		(Item.bNear ? FreeNear : FreeFar)[Item.Mesh].Add(Item.Instance);
+		FScenerySet& Set = Sets[Item.Set];
+		(Item.bNear ? Set.Near : Set.Far)[Item.Mesh]->UpdateInstanceTransform(Item.Instance, Hidden, false, false, true);
+		(Item.bNear ? Set.FreeNear : Set.FreeFar)[Item.Mesh].Add(Item.Instance);
 	}
 	Used[Slot].Reset();
 }
@@ -303,21 +387,31 @@ void ARoadView::FillSegment(int64 Segment, bool bNear)
 	const int32 Slot = SlotOf(Segment, NumSegments);
 	EmptySegment(Slot);
 	const double Start = Segment * static_cast<double>(SegmentLength);
-	const FRoadsideSection& Section = Environment->Sections[Order[SlotOf(Segment, Order.Num())]];
+	// Segments beyond the next change belong to the environment that comes next.
+	const FJourney& Journey = GameMode->GetJourney();
+	const bool bNext = Journey.StageAt(Start + 1.0) > Journey.Stage && Sets[1 - Current].Environment && Sets[1 - Current].Ready > 0;
+	const int32 SetIndex = bNext ? 1 - Current : Current;
+	FScenerySet& Set = Sets[SetIndex];
+	const UEnvironmentDefinition* Environment = Set.Environment;
+	const FRoadsideSection& Section = Environment->Sections[Set.Order[SlotOf(Segment, Set.Order.Num())]];
 	FRandomStream Random(static_cast<int32>(HashCombineFast(GetTypeHash(Segment), 7919u)));
-	auto Place = [this, Slot, bNear](int32 Mesh, const FTransform& Transform)
+	auto Place = [this, &Set, SetIndex, Slot, bNear](int32 Mesh, const FTransform& Transform)
 	{
-		TArray<int32>& Free = (bNear ? FreeNear : FreeFar)[Mesh];
+		TArray<int32>& Free = (bNear ? Set.FreeNear : Set.FreeFar)[Mesh];
 		if (!Free.IsEmpty())
 		{
 			const int32 Instance = Free.Pop(EAllowShrinking::No);
-			(bNear ? NearScenery : FarScenery)[Mesh]->UpdateInstanceTransform(Instance, Transform, false, false, true);
-			Used[Slot].Add({Mesh, Instance, bNear});
+			(bNear ? Set.Near : Set.Far)[Mesh]->UpdateInstanceTransform(Instance, Transform, false, false, true);
+			Used[Slot].Add({SetIndex, Mesh, Instance, bNear});
 		}
 	};
 	Place(Environment->Meshes.Num() + RoadKind(Segment, Environment->Roads.Num()), FTransform(FVector(Start, 0.0, 0.0)));
 	Place(Section.Ground, FTransform(FVector(Start, 0.0, 0.0)));
 
+	if (Journey.IsInTunnel(Segment, SegmentLength))
+	{
+		return;
+	}
 	for (const FSceneryPlace& Item : Section.Places)
 	{
 		// Every number is drawn also for hidden objects, so that quality removes objects without moving the others.

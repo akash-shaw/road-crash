@@ -14,6 +14,7 @@ class UProgressBar;
 class URoadCrashSettings;
 class URunScreens;
 class UScreenStyle;
+class UScrollBox;
 class UTextBlock;
 class UVerticalBox;
 class UWidget;
@@ -102,6 +103,7 @@ protected:
 private:
 	void ShowTab(bool bInEndless);
 	void Select(FName Level);
+	void SelectRoad(int32 Where);
 	UWidget* BuildLevel(const FScreenBuilder& B, const ULevelDefinition& Level, int32 Number);
 
 	/** What changes on the plate of one level. */
@@ -115,6 +117,27 @@ private:
 	};
 	TArray<FPlate> Plates;
 	FName Selected;
+
+	/** The line above the levels of one environment. */
+	struct FHead
+	{
+		int32 Environment = 0;
+		UTextBlock* Name = nullptr;
+		UTextBlock* State = nullptr;
+	};
+	TArray<FHead> Heads;
+
+	/** One road of endless mode: an environment of the campaign, or the journey. */
+	struct FRoad
+	{
+		int32 Where = 0;
+		UGameButton* Button = nullptr;
+		UTextBlock* Name = nullptr;
+		UImage* Lock = nullptr;
+	};
+	TArray<FRoad> Roads;
+	int32 SelectedRoad = 0;
+	bool IsRoadOpen(int32 Where) const;
 	bool bEndless = false;
 
 	UPROPERTY(Transient) TObjectPtr<UGameButton> LevelsTab;
@@ -127,6 +150,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> DetailMissions;
 	UPROPERTY(Transient) TObjectPtr<UGameButton> PlayButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PlayText;
+	UPROPERTY(Transient) TObjectPtr<UScrollBox> LevelList;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessTitle;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessHint;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessBest;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessNext;
 };

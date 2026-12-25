@@ -270,23 +270,24 @@ UWidget* UPlayScreen::Build(const FScreenBuilder& B)
 	UVerticalBox* Levels = B.Column();
 	UScrollBox* List = B.Tree.ConstructWidget<UScrollBox>();
 	List->SetScrollBarVisibility(ESlateVisibility::Collapsed);
+	LevelList = List;
 	const UCampaign* All = Campaign();
+	int32 Number = 0;   // counts on through all environments
 	for (int32 Index = 0; All && Index < All->Environments.Num(); ++Index)
 	{
 		const FCampaignEnvironment& Environment = All->Environments[Index];
 		UVerticalBox* Group = B.Column();
-		const bool bThere = !Environment.Levels.IsEmpty();
-		UHorizontalBox* Head = B.Row();
-		B.Add(Head, B.Title(Environment.Name.ToUpper(), 36, bThere ? B.Style.Yellow : B.Style.Faded), 8.f, true);
-		if (!bThere)
+		UHorizontalBox* Line = B.Row();
+		FHead& Head = Heads.AddDefaulted_GetRef();
+		Head.Environment = Index;
+		Head.Name = B.Title(Environment.Name.ToUpper(), 36, B.Style.Yellow);
+		Head.State = B.Text(FText::GetEmpty(), 30, B.Style.Faded);
+		B.Add(Line, Head.Name, 8.f, true);
+		B.Add(Line, Head.State, 0.f);
+		B.Add(Group, Line, Index == 0 ? 0.f : 30.f);
+		for (const ULevelDefinition* Level : Environment.Levels)
 		{
-			// Only announced. This is a line of text and not a button, so that nothing looks as if it could be played.
-			B.Add(Head, B.Text(LOCTEXT("Later", "COMING LATER"), 30, B.Style.Faded), 0.f);
-		}
-		B.Add(Group, Head, Index == 0 ? 0.f : bThere ? 30.f : 20.f);
-		for (int32 Number = 0; Number < Environment.Levels.Num(); ++Number)
-		{
-			B.Add(Group, BuildLevel(B, *Environment.Levels[Number], Number + 1), 12.f);
+			B.Add(Group, BuildLevel(B, *Level, ++Number), 12.f);
 		}
 		List->AddChild(Group);
 	}
@@ -306,28 +307,46 @@ UWidget* UPlayScreen::Build(const FScreenBuilder& B)
 
 	// Endless
 	UVerticalBox* Endless = B.Column();
-	auto Fact = [&B](const FText& Head, UWidget* Body)
+	UScrollBox* RoadList = B.Tree.ConstructWidget<UScrollBox>();
+	RoadList->SetScrollBarVisibility(ESlateVisibility::Collapsed);
+	auto AddRoad = [this, &B, RoadList](int32 Where, const FText& Name)
 	{
-		UVerticalBox* Box = B.Column();
-		B.Add(Box, B.Title(Head, 38, B.Style.Yellow));
-		B.Add(Box, Body, 6.f);
-		return B.Plate(Box, B.Style.Ink, FMargin(32.f, 26.f, 32.f, 30.f));
+		FRoad& Road = Roads.AddDefaulted_GetRef();
+		Road.Where = Where;
+		UHorizontalBox* Row = B.Row();
+		Road.Name = B.Title(Name, 36, B.Style.Paper);
+		Road.Lock = B.Icon(TEXT("Lock"), 62.f);
+		B.Add(Row, Road.Name, 14.f, true);
+		B.Add(Row, Road.Lock);
+		Road.Button = B.Button(B.Sized(Row, 904.f, 0.f), B.Style.Slate, [this, Where] { SelectRoad(Where); });
+		Road.Button->SetTouchMethod(EButtonTouchMethod::PreciseTap);
+		UVerticalBox* Space = B.Column();
+		B.Add(Space, B.Sized(Road.Button, 0.f, 116.f), Roads.Num() == 1 ? 0.f : 12.f);
+		RoadList->AddChild(Space);
 	};
-	UVerticalBox* Country = B.Column();
-	B.Add(Country, B.Paragraph(LOCTEXT("EndlessText", "Faster and faster until the machine breaks down. The weather changes with every run."), 36, B.Style.Paper, 860.f));
-	EndlessBest = B.Text(FText::GetEmpty(), 36, B.Style.Paper);
-	EndlessNext = B.Paragraph(FText::GetEmpty(), 34, B.Style.Faded, 860.f);
-	B.Add(Country, EndlessBest, 16.f);
-	B.Add(Country, EndlessNext, 4.f);
-	B.Add(Endless, Fact(All && !All->Environments.IsEmpty() ? All->Environments[0].Name.ToUpper() : FText::GetEmpty(), Country));
-	B.Add(Endless, Fact(LOCTEXT("Journey", "JOURNEY - COMING LATER"), B.Paragraph(LOCTEXT("JourneyText", "One endless road through every environment. It opens when there is more than one."), 34, B.Style.Faded, 860.f)), 22.f);
+	AddRoad(ARoadCrashGameMode::JourneyPlace, LOCTEXT("Journey", "JOURNEY"));
+	for (int32 Index = 0; All && Index < All->Environments.Num(); ++Index)
+	{
+		if (!All->Environments[Index].Levels.IsEmpty()) { AddRoad(Index, All->Environments[Index].Name.ToUpper()); }
+	}
+	B.Add(Endless, RoadList, 0.f, HAlign_Fill, true);
+	UVerticalBox* About = B.Column();
+	EndlessTitle = B.Title(FText::GetEmpty(), 40, B.Style.Yellow);
+	EndlessHint = B.Paragraph(FText::GetEmpty(), 34, B.Style.Paper, 880.f);
+	EndlessBest = B.Text(FText::GetEmpty(), 34, B.Style.Paper);
+	EndlessNext = B.Paragraph(FText::GetEmpty(), 32, B.Style.Faded, 880.f);
+	B.Add(About, EndlessTitle);
+	B.Add(About, EndlessHint, 0.f);
+	B.Add(About, EndlessBest, 10.f);
+	B.Add(About, EndlessNext, 2.f);
+	B.Add(Endless, B.Plate(About, B.Style.Ink, FMargin(32.f, 24.f, 32.f, 28.f)), 22.f);
 	EndlessPage = Endless;
 	B.Add(Pages, Endless);
 
 	UTextBlock* Label = nullptr;
 	PlayButton = B.Button(TEXT("PlayDark"), FText::GetEmpty(), 56, B.Style.Yellow, [this]
 	{
-		if (bEndless) { Game().StartRun(ERunMode::Endless); }
+		if (bEndless) { Game().StartEndless(SelectedRoad); }
 		else { Game().StartLevel(Selected); }
 	}, &Label);
 	PlayText = Label;
@@ -343,10 +362,31 @@ void UPlayScreen::OnShown()
 	if (!All) { return; }
 	// The newest level that is open is usually the one the player came for.
 	Selected = NAME_None;
+	const FPlate* Shown = nullptr;
 	for (const FPlate& Plate : Plates)
 	{
-		if (Selected.IsNone() || (Progress.IsLevelOpen(*All, Plate.Level) && Progress.GetLevel(Selected).IsFinished())) { Selected = Plate.Level; }
+		if (Selected.IsNone() || (Progress.IsLevelOpen(*All, Plate.Level) && Progress.GetLevel(Selected).IsFinished()))
+		{
+			Selected = Plate.Level;
+			Shown = &Plate;
+		}
 	}
+	if (Shown) { LevelList->ScrollWidgetIntoView(Shown->Button, false, EDescendantScrollDestination::Center); }
+	SelectedRoad = Game().GetEndlessPlace();
+	if (!IsRoadOpen(SelectedRoad)) { SelectedRoad = 0; }
+}
+
+bool UPlayScreen::IsRoadOpen(int32 Where) const
+{
+	const UCampaign* All = Campaign();
+	const TArray<int32> Open = All ? Settings().GetProgress().OpenEnvironments(*All) : TArray<int32>();
+	return Where == ARoadCrashGameMode::JourneyPlace ? Open.Num() > 1 : Open.Contains(Where);
+}
+
+void UPlayScreen::SelectRoad(int32 Where)
+{
+	SelectedRoad = Where;
+	Refresh();
 }
 
 void UPlayScreen::ShowTab(bool bInEndless)
@@ -380,24 +420,51 @@ void UPlayScreen::Refresh()
 		Plate.Lock->SetVisibility(ShownIf(!bOpen));
 		for (int32 Star = 0; Star < 3; ++Star) { Plate.Stars[Star]->SetColorAndOpacity(Star < Record.Stars() ? FLinearColor::White : Dim); }
 	}
+	for (const FHead& Head : Heads)
+	{
+		const FCampaignEnvironment& Environment = All->Environments[Head.Environment];
+		const bool bThere = !Environment.Levels.IsEmpty();
+		const bool bOpen = Progress.IsEnvironmentOpen(*All, Head.Environment);
+		Head.Name->SetColorAndOpacity(FSlateColor(bOpen ? Style().Yellow : Style().Faded));
+		Head.State->SetText(!bThere ? LOCTEXT("Later", "COMING LATER")
+			: bOpen ? FText::Format(LOCTEXT("StarsHere", "{0} of {1} stars"), Progress.StarsIn(*All, Head.Environment), 3 * Environment.Levels.Num())
+			: FText::Format(LOCTEXT("StarsToOpen", "{0} stars in {1}"), All->StarsToGoOn, All->Environments[Head.Environment - 1].Name));
+	}
 	if (bEndless)
 	{
-		const int32 Best = Settings().GetBestEndlessScore();
+		const bool bJourney = SelectedRoad == ARoadCrashGameMode::JourneyPlace;
+		const bool bRoadOpen = IsRoadOpen(SelectedRoad);
+		for (const FRoad& Road : Roads)
+		{
+			const bool bOpen = IsRoadOpen(Road.Where);
+			Road.Button->SetColor(Road.Where == SelectedRoad ? Style().Teal : bOpen ? Style().Slate : Style().Slate * FLinearColor(0.45f, 0.45f, 0.5f, 1.f));
+			Road.Name->SetColorAndOpacity(FSlateColor(bOpen ? Style().Paper : Style().Faded));
+			Road.Lock->SetVisibility(ShownIf(!bOpen));
+		}
+		EndlessTitle->SetText(bJourney ? LOCTEXT("Journey", "JOURNEY") : All->Environments.IsValidIndex(SelectedRoad) ? All->Environments[SelectedRoad].Name.ToUpper() : FText::GetEmpty());
+		EndlessHint->SetText(bJourney ? (bRoadOpen ? LOCTEXT("JourneyText", "One endless road through every environment you have opened, with a tunnel between them.")
+				: LOCTEXT("JourneyLocked", "Open a second environment in the levels first."))
+			: bRoadOpen ? LOCTEXT("EndlessText", "Faster and faster until the machine breaks down. The weather changes with every run.")
+			: LOCTEXT("RoadLocked", "Open this environment in the levels first."));
+		const int32 Best = Settings().GetBestEndlessScore(bJourney);
 		EndlessBest->SetText(Best > 0 ? FText::Format(LOCTEXT("EndlessBest", "Best score {0}"), Best) : LOCTEXT("NoBest", "No best score yet"));
 		int32 Next = 1;
 		while (Next <= All->EndlessCrowns && Progress.Rewards.Contains(FName(*FString::Printf(TEXT("Endless.%d"), Next)))) { ++Next; }
 		EndlessNext->SetText(Next > All->EndlessCrowns ? LOCTEXT("AllCrowns", "Every crown of endless mode is yours.")
 			: FText::Format(LOCTEXT("NextCrown", "Next crown at {0} m"), Next * All->EndlessRecordMetres));
-		PlayText->SetText(LOCTEXT("Play", "PLAY"));
-		PlayText->SetColorAndOpacity(Style().Ink);
-		PlayButton->SetAvailable(true);
+		PlayText->SetText(bRoadOpen ? LOCTEXT("Play", "PLAY") : LOCTEXT("LockedShort", "LOCKED"));
+		PlayText->SetColorAndOpacity(bRoadOpen ? Style().Ink : Style().Faded);
+		PlayButton->SetAvailable(bRoadOpen);
 		return;
 	}
 	const ULevelDefinition* Level = All->FindLevel(Selected);
 	if (!Level) { return; }
 	const bool bOpen = Progress.IsLevelOpen(*All, Selected);
 	DetailTitle->SetText(Level->Name.ToUpper());
-	DetailHint->SetText(bOpen ? Level->Hint : LOCTEXT("Locked", "Finish the level before this one to open it."));
+	const int32 Environment = All->EnvironmentOf(Selected);
+	DetailHint->SetText(bOpen ? Level->Hint : Progress.IsEnvironmentOpen(*All, Environment) || Environment == 0 ? LOCTEXT("Locked", "Finish the level before this one to open it.")
+		: FText::Format(LOCTEXT("LockedPlace", "Finish the last level of {0} and collect {1} stars there to open {2}."),
+			All->Environments[Environment - 1].Name, All->StarsToGoOn, All->Environments[Environment].Name));
 	const int32 Best = Progress.GetLevel(Selected).BestScore;
 	DetailBest->SetText(FText::Format(LOCTEXT("Goals", "Stars for: finishing, {0} health, {1} of the stars{2}"), FText::AsPercent(All->HealthGoal), FText::AsPercent(All->StarGoal),
 		Best > 0 ? FText::Format(LOCTEXT("BestScore", ".  Best {0}"), Best) : FText::GetEmpty()));
@@ -756,7 +823,7 @@ void UResultScreen::Refresh()
 		}
 	}
 	ScoreText->SetText(FText::AsNumber(Run.Score));
-	const int32 Best = Level ? Settings().GetProgress().GetLevel(Level->Id).BestScore : Settings().GetBestEndlessScore();
+	const int32 Best = Level ? Settings().GetProgress().GetLevel(Level->Id).BestScore : Settings().GetBestEndlessScore(Game().GetJourney().IsOn());
 	BestText->SetText(Earned.bNewBest ? LOCTEXT("NewBest", "NEW BEST!") : FText::Format(LOCTEXT("Best", "BEST {0}"), Best));
 	FactsText->SetText(FText::Format(LOCTEXT("ResultFacts", "{0} m    {1} stars    {2}"), Run.Metres, Run.Stars,
 		Run.Hits == 0 ? LOCTEXT("NoHits", "no hits") : FText::Format(LOCTEXT("Hits", "{0} {0}|plural(one=hit,other=hits)"), Run.Hits)));

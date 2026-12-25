@@ -12,6 +12,7 @@
 #include "Game/RoadCrashGameMode.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Progress/Campaign.h"
+#include "Road/EnvironmentDefinition.h"
 #include "Road/WeatherDefinition.h"
 #include "Run/RunBalance.h"
 #include "UI/RunScreens.h"
@@ -291,6 +292,10 @@ void URunDisplay::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 	{
 		ShownDust = Dust;
 		DustInstance->SetScalarParameterValue(TEXT("Dust"), Dust);
+		const UEnvironmentDefinition* Environment = Screens->GetGameMode()->GetEnvironment();
+		const UWeatherDefinition* Weather = Screens->GetGameMode()->GetWeather();   // both can change on a journey
+		if (Environment) { DustInstance->SetVectorParameterValue(TEXT("DustColor"), Environment->DustColor); }
+		if (Weather) { DustInstance->SetScalarParameterValue(TEXT("Light"), Weather->DustBrightness); }
 		DustImage->SetVisibility(Dust > 0.01f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (Run.GetState() != ERunState::Running)

@@ -77,6 +77,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (Units = "m", ClampMin = 100))
 	float EndlessRampMetres = 3000.f;
 
+	/** Endless mode only: every so far the road leads into another environment. 0: never. The game sets this for a journey. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (Units = "m", ClampMin = 0))
+	float StageMetres = 0.f;
+
+	/** Free road before and after each change of environment. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (Units = "m", ClampMin = 0))
+	float RestMetres = 40.f;
+
 	/** Difficulty (0 to 1) at the start of a level. */
 	UPROPERTY(EditAnywhere, Category = "Difficulty", meta = (ClampMin = 0, ClampMax = 1))
 	float LevelStartDifficulty = 0.f;
@@ -249,6 +257,9 @@ public:
 	const FObstacleBalance& GetObstacle(ETrackItem Item) const;
 	/** The section of a level at this distance, or null. */
 	const FTrackSection* SectionAt(ERunMode Mode, double Distance) const;
+
+	/** Where the free road ends that a row from Start to End would stand in, or 0 if it stands in none. */
+	double RestAfter(ERunMode Mode, double Start, double End) const;
 
 	double LaneOffset(double Lane) const { return (Lane - RoadCrash::CentreLane) * LaneWidth; }
 	double LevelLength() const { return LevelLengthMetres * RoadCrash::CmPerMetre; }

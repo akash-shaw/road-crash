@@ -9,7 +9,9 @@
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/DrillMachine.h"
+#include "Road/EnvironmentDefinition.h"
 #include "Road/WeatherDefinition.h"
 #include "Run/RunBalance.h"
 
@@ -90,7 +92,28 @@ void ARunFeedback::BeginPlay()
 	CrumbleAudio = MakeLoop(CrumbleLoop);
 	bVibrationWasOn = Settings->GetVibration();
 	OnSettingsChanged();
+	ShowLook();
 	ShowAir();
+}
+
+void ARunFeedback::ShowLook()
+{
+	const UEnvironmentDefinition* Environment = GameMode->GetEnvironment();
+	if (!Environment || Environment == ShownEnvironment)
+	{
+		return;
+	}
+	ShownEnvironment = Environment;
+	ShownDust = -1.f;   // the air takes its new colour
+	DustColor = Environment->DustColor;
+	for (int32 Index = 0; Index <= static_cast<int32>(EBit::Slab); ++Index)
+	{
+		BitInstances[Index]->SetStaticMesh(Environment->Rubble.IsValidIndex(Index) ? Environment->Rubble[Index] : GetKind(static_cast<EBit>(Index)).Mesh);
+	}
+	UInstancedStaticMeshComponent* Puffs = BitInstances[static_cast<int32>(EBit::Dust)];
+	UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Puffs->GetMaterial(0));
+	if (!Paint) { Paint = Puffs->CreateDynamicMaterialInstance(0); }
+	if (Paint) { Paint->SetVectorParameterValue(TEXT("DustColor"), Environment->PuffColor); }
 }
 
 void ARunFeedback::OnSettingsChanged()
@@ -426,6 +449,7 @@ void ARunFeedback::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
+	ShowLook();
 	ShowAir();
 	FollowMachine();
 	if (Run.GetState() == ERunState::Paused)

@@ -2,6 +2,7 @@
 
 #include "GameFramework/GameModeBase.h"
 #include "Progress/PlayerProgress.h"
+#include "Road/Journey.h"
 #include "Run/RunBalance.h"
 #include "Run/RunSimulation.h"
 #include "RoadCrashGameMode.generated.h"
@@ -12,6 +13,7 @@ class ULevelDefinition;
 class UMachineDefinition;
 class URoadCrashSettings;
 class UWeatherDefinition;
+struct FStreamableHandle;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnRunEvent, const FRunEvent&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnRunStateChanged, ERunState);
@@ -39,6 +41,10 @@ public:
 	bool StartLevel(FName Id);
 	/** The same without asking whether it is open. For tests. */
 	bool StartAnyLevel(FName Id);
+	/** Endless mode in one environment of the campaign, or through all that are open (Journey). Returns false if it is still locked. */
+	bool StartEndless(int32 Where);
+	/** The same without asking. A journey goes through every environment that exists. For tests. */
+	void StartAnyEndless(int32 Where);
 	void RestartRun();
 	void PauseRun();
 	void ResumeRun();
@@ -56,7 +62,14 @@ public:
 	URoadCrashSettings* GetSettings() const;
 
 	// How the current run looks
+	/** The environment around the machine. It changes during a journey. */
 	const UEnvironmentDefinition* GetEnvironment() const { return Environment; }
+	/** On a journey, the one that comes next, once it is loaded. */
+	const UEnvironmentDefinition* GetNextEnvironment() const { return NextEnvironment; }
+	const FJourney& GetJourney() const { return Journey; }
+	/** Environment of the campaign for endless mode, or Journey. */
+	int32 GetEndlessPlace() const { return EndlessPlace; }
+	static constexpr int32 JourneyPlace = INDEX_NONE;
 	const UWeatherDefinition* GetWeather() const;
 	const TArray<FName>& GetRoadside() const;
 	/** The rules for the chosen machine. */
@@ -101,7 +114,9 @@ private:
 	void ApplyTestOptions();
 
 	void MakeRunBalance(ERunMode Mode);
-	void LoadEnvironment();
+	void LoadEnvironment(ERunMode Mode);
+	/** Loads the next environment of a journey in time, and changes to it inside the tunnel. */
+	void Travel();
 
 	/** The balance with the statistics of the chosen machine, and in a level with those of the level. */
 	UPROPERTY(Transient)
@@ -114,8 +129,18 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<const UEnvironmentDefinition> Environment;
 
+	UPROPERTY(Transient)
+	TObjectPtr<const UEnvironmentDefinition> NextEnvironment;
+
+	TSharedPtr<FStreamableHandle> Loading;
+	FJourney Journey;
+	/** The stops of the next journey. */
+	TArray<int32> JourneyStops;
+	int32 EndlessPlace = 0;
+
 	/** What RunBalance was made for. */
 	const void* BalanceMadeFor[2] = {};
+	bool bBalanceForJourney = false;
 	FRunRewards Rewards;
 	int32 EndlessRuns = 0;
 

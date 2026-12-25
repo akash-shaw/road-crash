@@ -66,7 +66,11 @@ enum class ETrackPattern : uint8
 	/** Both other lanes are blocked. The way through stays for three rows, then shifts. */
 	Corridor,
 	/** From one edge of the road to the other. */
-	Crossing
+	Crossing,
+	/** Out to one side, back to the middle, then out to the other side. */
+	Weave,
+	/** A moment of rest: one obstacle in a row, and the way through changes little. */
+	Breather
 };
 
 /** One part of a level. */

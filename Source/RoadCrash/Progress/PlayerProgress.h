@@ -89,6 +89,8 @@ struct ROADCRASH_API FPlayerProgress
 	bool IsLevelOpen(const UCampaign& Campaign, FName Id) const;
 	/** An environment that exists and that the player may enter. */
 	bool IsEnvironmentOpen(const UCampaign& Campaign, int32 Environment) const;
+	/** Their indices, in the order of the campaign. */
+	TArray<int32> OpenEnvironments(const UCampaign& Campaign) const;
 	bool IsMissionDone(FName Id) const { return Rewards.Contains(MissionKey(Id)); }
 
 	/** Records a run that has ended. Calling it again with the same run changes nothing. Level is null in endless mode. */

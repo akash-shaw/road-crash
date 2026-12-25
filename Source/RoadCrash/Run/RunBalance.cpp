@@ -33,6 +33,18 @@ const FTrackSection* URunBalance::SectionAt(ERunMode Mode, double Distance) cons
 		: Sections.FindByPredicate([Part = Distance / LevelLength()](const FTrackSection& Section) { return Part < Section.Until; });
 }
 
+double URunBalance::RestAfter(ERunMode Mode, double Start, double End) const
+{
+	if (Mode != ERunMode::Endless || StageMetres <= 0.f)
+	{
+		return 0.0;
+	}
+	const double Stage = StageMetres * RoadCrash::CmPerMetre;
+	const double Rest = RestMetres * RoadCrash::CmPerMetre;
+	const double Change = FMath::Max(1.0, FMath::RoundToDouble(0.5 * (Start + End) / Stage)) * Stage;
+	return Start < Change + Rest && End > Change - Rest ? Change + Rest : 0.0;
+}
+
 float URunBalance::DifficultyAt(ERunMode Mode, double Distance) const
 {
 	const double Length = Mode == ERunMode::Level ? LevelLength() : EndlessRampMetres * RoadCrash::CmPerMetre;

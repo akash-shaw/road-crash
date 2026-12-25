@@ -146,13 +146,14 @@ void URoadCrashSettings::SetVibration(bool bEnabled)
 	OnChanged.Broadcast();
 }
 
-FRunRewards URoadCrashSettings::SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run)
+FRunRewards URoadCrashSettings::SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run, bool bJourney)
 {
 	FRunRewards Rewards = Save->Progress.Record(Campaign, Level, Run);
 	if (!Level)
 	{
-		Rewards.bNewBest = Run.Score > Save->BestEndlessScore;
-		Save->BestEndlessScore = FMath::Max(Save->BestEndlessScore, Run.Score);
+		int32& Best = bJourney ? Save->BestJourneyScore : Save->BestEndlessScore;
+		Rewards.bNewBest = Run.Score > Best;
+		Best = FMath::Max(Best, Run.Score);
 	}
 	Store();
 	OnProgressChanged.Broadcast();

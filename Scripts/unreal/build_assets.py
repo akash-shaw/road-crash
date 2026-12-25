@@ -8,7 +8,8 @@ Each step can run again. It replaces what it made before, so hand edits to these
 or stop using the step. Make the .fbx files first with Scripts/blender/run_group.py.
 """
 import ast
-import math
+import importlib
+import importlib.util
 import os
 import sys
 
@@ -19,7 +20,12 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 sys.path.insert(0, os.path.join(ROOT, "Scripts", "unreal"))
-import countryside  # noqa: E402
+from layouts import countryside  # noqa: E402
+
+LAYOUTS = [countryside] + [importlib.import_module("layouts." + n) for n in ("snow", "beach", "village", "city", "desert", "mountain")
+                           if os.path.exists(os.path.join(ROOT, "Scripts", "unreal", "layouts", n + ".py"))]
+NEW = LAYOUTS[1:]       # these also have a road, broken road, rubble and obstacles of their own
+COMING_LATER = ["Snow", "Beachside", "Village", "Modern City", "Desert", "Mountains"][len(NEW):]
 
 MESHES = {   # mesh name: (folder, material)
     **{f"SM_Badger_{n}": ("/Game/Vehicles/Badger", "MI_Badger") for n in ("Body", "Wheel", "Auger", "Water")},
@@ -39,6 +45,7 @@ MESHES = {   # mesh name: (folder, material)
     "SM_Env_Windmill_Blades": ("/Game/Environments/Countryside", "MI_Blades"),
     "SM_Env_Hills": ("/Game/Environments/Countryside", "MI_Prop"),
     **{f"SM_Env_Cloud{n}": ("/Game/Environments/Countryside", "MI_Cloud") for n in ("", "_B", "_C")},
+    "SM_Road_Tunnel": ("/Game/Road", "MI_Prop"),
 }
 PALETTE = {  # instances of M_Palette: (folder, row in Scripts/blender/palette.py)
     "MI_Badger": ("/Game/Vehicles/Badger", 0), "MI_Badger_Polar": ("/Game/Vehicles/Badger", 1), "MI_Badger_NightShift": ("/Game/Vehicles/Badger", 2),
@@ -48,9 +55,28 @@ PALETTE = {  # instances of M_Palette: (folder, row in Scripts/blender/palette.p
     "MI_Star": ("/Game/Collectibles", 18), "MI_Bottle": ("/Game/Collectibles", 19), "MI_Crown": ("/Game/Collectibles", 20), "MI_Toolbox": ("/Game/Collectibles", 21),
     "MI_Pickup_Jet": ("/Game/Collectibles", 22), "MI_Pickup_Bumper": ("/Game/Collectibles", 23), "MI_Pickup_Magnet": ("/Game/Collectibles", 24),
 }
+DRIFTING = {   # what the air can carry: (way in cm that one piece travels, times in a second, swaying in cm)
+    "Snow": ((-1500, 0, -620), .34, 45), "Sand": ((-2600, 900, -60), .80, 0), "Leaf": ((-1500, 260, -420), .36, 60),
+}
+for env in NEW:
+    def own(names, material, env=env):
+        MESHES.update({f"{env.PREFIX}_{n}": (env.FOLDER, material) for n in names})
+    own([f"Ground_{n}" for n in env.GROUNDS], f"MI_{env.ID}_Ground")
+    own([f"Road{n}" for n in ("", "_B", "_C")], "MI_Road")
+    own([f"Damage_{n}" for n in "ABCD"], "MI_Broken")
+    own([f"Rubble_{n}" for n in "ABCD"] + ["Hills"], "MI_Prop")
+    own([n for n in env.SCENERY if not n.startswith("SM_")], "MI_Prop")
+    own(env.SWAYING, "MI_Foliage")
+    for item, (n, row) in env.OBSTACLES.items():
+        own([f"Obs_{n}"], f"MI_{env.ID}_{item}")
+        PALETTE[f"MI_{env.ID}_{item}"] = (env.FOLDER, row)
+    for n, material in env.MATERIALS.items():
+        own([n], material)
+MESHES.update({f"SM_FX_{n}": ("/Game/VFX", f"M_FX_{n}") for n in DRIFTING if any(w.get("particles") == n for e in LAYOUTS for w in e.WEATHERS.values())})
 FLAT = ("SM_Env_Hills", "SM_Env_Cloud", "SM_Env_Fence", "SM_Env_Post", "SM_Env_Grass", "SM_Env_Pole", "SM_Env_Windmill_Blades", "SM_Env_Reeds")      # thin or already plain: fewer triangles would show
-SIMPLER = {name: (.45, .18) if name.startswith("SM_Obs") else (.5, .25) if name.startswith("SM_Env") else (.45,)      # triangles kept in each LOD. Low uses LOD 1; things far down the road use the last one
-           for name in MESHES if name.startswith(("SM_Badger", "SM_Jackrabbit", "SM_Mammoth", "SM_Obs", "SM_Star", "SM_Env", "SM_Pickup", "SM_Toolbox")) and not name.startswith(FLAT)}
+SIMPLER = {name: (.45, .18) if "_Obs_" in name else (.5, .25) if name.startswith(("SM_Env", *(e.PREFIX for e in NEW))) else (.45,)      # triangles kept in each LOD. Low uses LOD 1; things far down the road use the last one
+           for name in MESHES if name.startswith(("SM_Badger", *(e.PREFIX for e in NEW), "SM_Jackrabbit", "SM_Mammoth", "SM_Obs", "SM_Star", "SM_Env", "SM_Pickup", "SM_Toolbox")) and not name.startswith(FLAT) and not any(part in name for part in ("_Ground_", "_Road", "_Damage_", "_Rubble_", "_Hills"))
+           and name not in {f"{e.PREFIX}_{n}" for e in NEW for n in getattr(e, "PLAIN", ())}}
 MACHINES = {  # provisional numbers; see Docs/GAME_DESIGN.md. parts come from Scripts/blender/machines.py
     # skins: (id, name, material, price in crowns, two colours for its button)
     "Badger": dict(stats={}, price=0, motto="An honest all-rounder for every road.",
@@ -337,7 +363,7 @@ def palette_master():
     """Paint from one row of the palette, times the shading in the vertex colours. Slots are along U, see palette.py."""
     g = Graph("/Game/Materials/M_Palette")
     g.material.set_editor_property("used_with_instanced_static_meshes", True)
-    rows = 32
+    rows = 64
     # Items with colour variants add the number of their variant to the row.
     row = g.node("Add", {"A": g.scalar("Row", 0), "B": g.node("VertexInterpolator", {"VS": g.node("PerInstanceCustomData", data_index=0, const_default_value=0)})})
     v = g.node("Divide", {"A": g.node("Add", {"A": row}, const_b=.5)}, const_b=rows)
@@ -424,6 +450,48 @@ def rain():
     return g.finish()
 
 
+def drifting(name, way, speed, sway):
+    """Snow, sand or leaves: every piece travels its way again and again, towards the player, who drives into it."""
+    g = Graph(f"/Game/Materials/M_FX_{name}")
+    g.material.set_editor_property("used_with_instanced_static_meshes", True)
+    g.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    own = g.node("PerInstanceRandom")
+    at = g.node("Frac", {"": g.plus(g.node("Multiply", {"A": g.node("Time")}, const_b=speed), own)})
+    along = g.node("Multiply", {"A": g.node("Constant3Vector", constant=unreal.LinearColor(*way, 0)), "B": g.node("Subtract", {"A": at}, const_b=.5)})
+    swing = g.node("Sine", {"": g.plus(g.node("Multiply", {"A": own}, const_b=7), g.node("Multiply", {"A": g.node("Time")}, const_b=.35))}, period=1)
+    aside = g.node("Multiply", {"A": g.node("Constant3Vector", constant=unreal.LinearColor(0, sway, 0, 0)), "B": swing})
+    g.out(g.plus(along, aside), "WORLD_POSITION_OFFSET")
+    # As bright as the clouds of this weather, so that flakes do not glow at night.
+    light = g.node("ComponentMask", {"": g.weather("Clouds")}, r=True, g=True, b=True, a=False)
+    g.out(g.times(g.node("Power", {"Base": g.node("VertexColor")}, const_exponent=2.2), g.node("Add", {"A": light}, const_b=.10)), "EMISSIVE_COLOR")
+    return g.finish()
+
+
+def sea():
+    """Water beside the road: painted depth, lines of foam that roll to the beach, and glints. One texture sample, opaque."""
+    g = Graph("/Game/Materials/M_Sea")
+    g.material.set_editor_property("used_with_instanced_static_meshes", True)
+    paint = g.node("Power", {"Base": g.node("VertexColor")}, const_exponent=2.2)
+    world = g.node("WorldPosition")
+    across = g.node("ComponentMask", {"": world}, r=False, g=True, b=False, a=False)
+    time = g.node("Time")
+    flat = g.node("Multiply", {"A": g.node("ComponentMask", {"": world}, r=True, g=True, b=False, a=False)}, const_b=.00085)
+    drift = g.node("AppendVector", {"A": g.node("Multiply", {"A": time}, const_b=.012), "B": g.node("Multiply", {"A": time}, const_b=.020)})
+    noise = g.node("TextureSample", {"UVs": g.plus(flat, drift)}, texture=load("/Game/Materials/T_Surface_Masks"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    # Metres from the edge of the water. The sea is on the left, where Unreal's Y is negative.
+    out = g.node("Subtract", {"A": g.node("Multiply", {"A": across}, const_b=-.01)}, const_b=20.0)
+    wave = g.node("Frac", {"": g.plus(g.plus(g.node("Multiply", {"A": out}, const_b=.17), g.node("Multiply", {"A": time}, const_b=.11)), g.node("Multiply", {"A": (noise, "B")}, const_b=.55))})
+    line = g.node("Saturate", {"": g.node("Multiply", {"A": g.node("Subtract", {"A": wave}, const_b=.90)}, const_b=12)})
+    near = g.node("Saturate", {"": g.node("OneMinus", {"": g.node("Multiply", {"A": out}, const_b=.055)})})
+    edge = g.node("Saturate", {"": g.node("Subtract", {"A": g.node("Multiply", {"A": (noise, "G")}, const_b=2.6), "B": g.node("Multiply", {"A": out}, const_b=.9)})})
+    foam = g.node("Saturate", {"": g.plus(g.times(line, near), edge)})
+    glint = g.node("Add", {"A": g.node("Multiply", {"A": g.node("Subtract", {"A": (noise, "R")}, const_b=.5)}, const_b=.55)}, const_b=1)
+    g.out(g.node("LinearInterpolate", {"A": g.times(paint, glint), "B": g.node("Constant3Vector", constant=unreal.LinearColor(.86, .95, .94, 1)), "Alpha": foam}), "BASE_COLOR")
+    g.out(g.number(.32), "ROUGHNESS")
+    g.out(g.number(.45), "SPECULAR")
+    return g.finish()
+
+
 def dust():
     """A soft cloud on a flat sprite. The game puts how much is left of it into the scale of the axis that the sprite does not use."""
     g = Graph("/Game/Materials/M_Dust")
@@ -481,6 +549,24 @@ def screen_dust():
     return g.finish()
 
 
+def env_materials(*names):
+    """Only the materials of the environments after the countryside, or of some of them. Leaves the others alone."""
+    parent, painted = load("/Game/Materials/M_Stylized"), load("/Game/Materials/M_Palette")
+    if any("M_Sea" in e.MATERIALS.values() for e in NEW) and not library.does_asset_exist("/Game/Materials/M_Sea"):
+        sea()
+    for env in NEW:
+        if names and env.ID not in names:
+            continue
+        look = dict(env.GROUND_LOOK)
+        grass = look.pop("Grass", False)
+        instance(f"MI_{env.ID}_Ground", parent, look, {"SurfaceDetail": True, "Grass": grass})
+        for item, (_, row) in env.OBSTACLES.items():
+            instance(f"MI_{env.ID}_{item}", painted, {"Row": row})
+    for name in DRIFTING:
+        if f"SM_FX_{name}" in MESHES and not library.does_asset_exist(f"/Game/Materials/M_FX_{name}"):
+            drifting(name, *DRIFTING[name])
+
+
 def materials():
     weather_values()
     parent = master()
@@ -498,6 +584,7 @@ def materials():
     painted = palette_master()
     for name, (_, row) in PALETTE.items():
         instance(name, painted, {"Row": row})
+    env_materials()
     for name, shape, material in (("SM_FX_Shadow", "Plane", blob), ("SM_FX_Headlights", "Plane", headlights()), ("SM_FX_Rain", "Cube", rain()), ("SM_FX_Dust", "Plane", dust())):
         if not library.does_asset_exist(f"/Game/VFX/{name}"):
             library.duplicate_asset(f"/Engine/BasicShapes/{shape}", f"/Game/VFX/{name}")
@@ -541,15 +628,13 @@ def finish(bp):
     save(bp)
 
 
-def ground_heights(step=1.25, half_width=60):
+def ground_heights(env, step=1.25, half_width=60):
     """The same height formula as the ground mesh. Unreal's Y points the other way."""
-    with open(os.path.join(ROOT, "Scripts", "blender", "road.py")) as f:
-        source = f.read()
-    source = source[source.index("def ground_height("):]
-    space = {"math": math, "TAU": math.tau, "smoothstep": lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))}
-    exec(source[:source.index("\n\n\n")], space)
+    spec = importlib.util.spec_from_file_location("terrain", os.path.join(ROOT, "Scripts", "blender", "terrain.py"))
+    terrain = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(terrain)
     columns = int(2 * half_width / step) + 1
-    return [100 * space["ground_height"](row * step, -(column * step - half_width)) for row in range(int(30 / step)) for column in range(columns)]
+    return [100 * terrain.HEIGHTS[env](row * step, -(column * step - half_width)) for row in range(int(30 / step)) for column in range(columns)]
 
 
 def plan():
@@ -632,53 +717,68 @@ def bits(cdo):
     cdo.set_editor_property("dust", kind)
 
 
-def environment():
-    """The countryside: all its meshes, and the sections from countryside.py."""
-    grounds = [mesh("SM_Ground_" + n) for n in countryside.GROUNDS]
-    index = {n: len(grounds) + i for i, n in enumerate(countryside.SCENERY)}
-    made = []
-    for name, section in countryside.sections().items():
-        places = []
-        for p in section.places:
-            place = fill(unreal.SceneryPlace(), mesh=index[p["mesh"]], at=unreal.Vector2D(*(100 * v for v in p["at"])), yaw=p["yaw"], scale=p["scale"], lift=100 * p["lift"],
-                         vary=100 * p["vary"], preset=p["preset"])
-            place.set_editor_property("any_yaw", p["any_yaw"])
-            places.append(place)
-        made.append(fill(unreal.RoadsideSection(), id=name, ground=countryside.GROUNDS.index(section.ground), places=places))
-    save(fill(data(unreal.EnvironmentDefinition, "/Game/Environments/Countryside/DA_Countryside"), meshes=grounds + [mesh("SM_Env_" + n) for n in countryside.SCENERY],
-              roads=[mesh("SM_Road_Segment" + n) for n in ("", "_B", "_C")], hills=mesh("SM_Env_Hills"), sections=made, endless_roadside=countryside.ENDLESS,
-              ground_heights=ground_heights(), ground_step=125))
+WEATHER_KEYS = ("sky_top", "horizon", "disc", "disc_size", "stars", "clouds", "sun", "sun_intensity", "sun_direction", "ambient", "ambient_intensity", "night", "lift", "dust_brightness", "rain",
+                "particles", "particle_amount")
+
+
+def weather(name):
+    return load(f"/Game/Environments/Weather/DA_Weather_{name}")
+
+
+def environment(*names):
+    """The weathers of every environment, all its meshes, and its sections. With names: only those environments."""
+    fresh = unreal.get_default_object(unreal.WeatherDefinition)
+    chosen = [e for e in LAYOUTS if not names or e.ID in names]
+    for env in chosen:
+        for name, spec in env.WEATHERS.items():
+            asset = data(unreal.WeatherDefinition, f"/Game/Environments/Weather/DA_Weather_{name}")
+            for key in WEATHER_KEYS:
+                asset.set_editor_property(key, fresh.get_editor_property(key))
+            values = {k: unreal.Rotator(0, *v) if k == "sun_direction" else mesh("SM_FX_" + v) if k == "particles" else unreal.LinearColor(*v, 1) if isinstance(v, tuple) else v for k, v in spec.items()}
+            save(fill(asset, id=name, **values))
+    for env in chosen:
+        full = lambda n: n if n.startswith("SM_") else f"{env.PREFIX}_{n}"
+        ground = "SM_Ground_" if env is countryside else env.PREFIX + "_Ground_"
+        grounds = [mesh(ground + n) for n in env.GROUNDS]
+        index = {n: len(grounds) + i for i, n in enumerate(env.SCENERY)}
+        made = []
+        for name, section in env.sections().items():
+            places = []
+            for p in section.places:
+                place = fill(unreal.SceneryPlace(), mesh=index[p["mesh"]], at=unreal.Vector2D(*(100 * v for v in p["at"])), yaw=p["yaw"], scale=p["scale"], lift=100 * p["lift"],
+                             vary=100 * p["vary"], preset=p["preset"])
+                place.set_editor_property("any_yaw", p["any_yaw"])
+                places.append(place)
+            made.append(fill(unreal.RoadsideSection(), id=name, ground=env.GROUNDS.index(section.ground), places=places))
+        more = {}
+        if env is not countryside:
+            items = {"Van": unreal.TrackItem.VAN, "Pipes": unreal.TrackItem.PIPES, "Barrier": unreal.TrackItem.BARRIER, "Pothole": unreal.TrackItem.POTHOLE}
+            more = dict(damage_meshes=[mesh(f"{env.PREFIX}_Damage_{n}") for n in "ABCD"], rubble=[mesh(f"{env.PREFIX}_Rubble_{n}") for n in "ABCD"],
+                        items={items[k]: mesh(f"{env.PREFIX}_Obs_{n}") for k, (n, _) in env.OBSTACLES.items()}, dust_color=unreal.LinearColor(*env.DUST, 1), puff_color=unreal.LinearColor(*env.PUFF, 1))
+        save(fill(data(unreal.EnvironmentDefinition, f"{env.FOLDER}/DA_{env.ID}"), meshes=grounds + [mesh(full(n)) for n in env.SCENERY],
+                  roads=[mesh(("SM_Road_Segment" if env is countryside else env.PREFIX + "_Road") + n) for n in ("", "_B", "_C")], hills=mesh(env.PREFIX + "_Hills"), sections=made,
+                  endless_roadside=env.ENDLESS, ground_heights=ground_heights(env.ID), ground_step=125, endless_weathers=[weather(n) for n in env.ENDLESS_WEATHERS], **more))
 
 
 def campaign():
-    """Weathers, levels and the campaign, from countryside.py."""
-    fresh = unreal.get_default_object(unreal.WeatherDefinition)
-    weathers = {}
-    for name, spec in countryside.WEATHERS.items():
-        asset = weathers[name] = data(unreal.WeatherDefinition, f"/Game/Environments/Weather/DA_Weather_{name}")
-        for key in ("sky_top", "horizon", "disc", "disc_size", "stars", "clouds", "sun", "sun_intensity", "sun_direction", "ambient", "ambient_intensity", "night", "lift", "dust_brightness", "rain"):
-            asset.set_editor_property(key, fresh.get_editor_property(key))
-        values = {k: unreal.Rotator(0, *v) if k == "sun_direction" else unreal.LinearColor(*v, 1) if isinstance(v, tuple) else v for k, v in spec.items()}
-        save(fill(asset, id=name, **values))
-
+    """All levels, and the campaign. Needs the environments."""
     objective = {"NoHits": "NO_HITS", "Stars": "STARS", "Health": "HEALTH", "Water": "WATER", "Machine": "MACHINE"}
-    item = lambda name: getattr(unreal.TrackItem, name.upper()) if name else unreal.TrackItem.COUNT
-    levels = []
-    for spec in countryside.LEVELS:
-        spec = dict(spec)
-        spec["weather"] = weathers[spec["weather"]]
-        spec["sections"] = [fill(unreal.TrackSection(), until=until, pattern=getattr(unreal.TrackPattern, pattern.upper())) for until, pattern, _ in spec["sections"]]
-        for section, (_, _, favourite) in zip(spec["sections"], next(l["sections"] for l in countryside.LEVELS if l["id"] == spec["id"])):
-            section.import_text(f"(Favourite={favourite or 'Count'})")      # Python hides the last value of the enum
-        spec["missions"] = [fill(unreal.Mission(), id=f"{spec['id']}.{m['objective']}", objective=getattr(unreal.Objective, objective[m["objective"]]), amount=m["amount"], machine=m["machine"], crowns=m["crowns"])
-                            for m in spec["missions"]]
-        level = data(unreal.LevelDefinition, f"/Game/Core/Campaign/DA_Level_{spec['id']}")
-        save(fill(level, **spec))
-        levels.append(level)
-
-    first = fill(unreal.CampaignEnvironment(), id="Countryside", name="Countryside", environment=load("/Game/Environments/Countryside/DA_Countryside"), levels=levels)
-    later = [fill(unreal.CampaignEnvironment(), id=n.replace(" ", ""), name=n) for n in countryside.COMING_LATER]
-    save(fill(data(unreal.Campaign, "/Game/Core/Campaign/DA_Campaign"), environments=[first] + later, endless_weathers=[weathers[n] for n in countryside.ENDLESS_WEATHERS]))
+    made = []
+    for env in LAYOUTS:
+        levels = []
+        for original in env.LEVELS:
+            spec = dict(original, weather=weather(original["weather"]))
+            spec["sections"] = [fill(unreal.TrackSection(), until=until, pattern=getattr(unreal.TrackPattern, pattern.upper())) for until, pattern, _ in original["sections"]]
+            for section, (_, _, favourite) in zip(spec["sections"], original["sections"]):
+                section.import_text(f"(Favourite={favourite or 'Count'})")      # Python hides the last value of the enum
+            spec["missions"] = [fill(unreal.Mission(), id=f"{spec['id']}.{m['objective']}", objective=getattr(unreal.Objective, objective[m["objective"]]), amount=m["amount"], machine=m["machine"],
+                                     crowns=m["crowns"]) for m in original["missions"]]
+            level = data(unreal.LevelDefinition, f"/Game/Core/Campaign/DA_Level_{spec['id']}")
+            save(fill(level, **spec))
+            levels.append(level)
+        made.append(fill(unreal.CampaignEnvironment(), id=env.ID, name=env.NAME, environment=load(f"{env.FOLDER}/DA_{env.ID}"), levels=levels))
+    made += [fill(unreal.CampaignEnvironment(), id=n.replace(" ", ""), name=n) for n in COMING_LATER]
+    save(fill(data(unreal.Campaign, "/Game/Core/Campaign/DA_Campaign"), environments=made, endless_weathers=[weather(n) for n in countryside.ENDLESS_WEATHERS]))
 
 
 def screen_style():
@@ -690,10 +790,7 @@ def screen_style():
     return style
 
 
-def blueprints():
-    if not library.does_asset_exist("/Game/Core/DA_RunBalance"):   # never replaced: designers tune this one
-        save(data(unreal.RunBalance, "/Game/Core/DA_RunBalance"))
-
+def road_blueprint():
     road = blueprint("BP_Road", "/Game/Road", unreal.RoadView)
     item = unreal.TrackItem
     defaults(road,
@@ -702,8 +799,15 @@ def blueprints():
                           item.VAN: mesh("SM_Obs_Van"), item.STAR: mesh("SM_Star"), item.WATER: mesh("SM_Bottle"), item.WATER_JET: mesh("SM_Pickup_Jet"),
                           item.BUMPER: mesh("SM_Pickup_Bumper"), item.MAGNET: mesh("SM_Pickup_Magnet"), item.TOOLBOX: mesh("SM_Toolbox")},
              item_variants={item.VAN: 3},
-             finish_mesh=mesh("SM_Finish_Arch"), shadow_mesh=load("/Game/VFX/SM_FX_Shadow"))
+             finish_mesh=mesh("SM_Finish_Arch"), tunnel_mesh=mesh("SM_Road_Tunnel"), shadow_mesh=load("/Game/VFX/SM_FX_Shadow"))
     finish(road)
+
+
+def blueprints():
+    if not library.does_asset_exist("/Game/Core/DA_RunBalance"):   # never replaced: designers tune this one
+        save(data(unreal.RunBalance, "/Game/Core/DA_RunBalance"))
+
+    road_blueprint()
 
     weather = blueprint("BP_Weather", "/Game/Environments", unreal.WeatherView)
     clouds = [((21000, -9000, 6500), 5), ((22500, 5500, 7800), 6), ((16000, 14000, 6000), 5), ((14000, -17000, 7500), 6), ((24000, -1500, 9800), 4.5)]
@@ -785,7 +889,7 @@ def game_map():
 
 
 def run(*steps):
-    known = {"palette": palette, "meshes": meshes, "textures": textures, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "machines": machines, "sounds": sounds, "blueprints": blueprints, "map": game_map}
+    known = {"palette": palette, "meshes": meshes, "textures": textures, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "road_blueprint": road_blueprint, "palette_master": palette_master, "machines": machines, "sounds": sounds, "blueprints": blueprints, "map": game_map}
     for step in steps:
         name, _, choice = step.partition(":")      # "meshes:SM_Obs,SM_Star" builds only those
         known[name](*filter(None, choice.split(",")))

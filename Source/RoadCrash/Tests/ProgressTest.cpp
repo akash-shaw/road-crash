@@ -132,6 +132,10 @@ bool FUnlockTest::RunTest(const FString&)
 	Progress.Record(Campaign, &Small.Level(1), Finished(0, 0.1f, 1));
 	TestTrue(TEXT("Its last level and enough stars do"), Progress.IsLevelOpen(Campaign, TEXT("B1")));
 	TestFalse(TEXT("An environment without levels never opens"), Progress.IsEnvironmentOpen(Campaign, 2));
+	TestTrue(TEXT("Endless mode can use what is open"), Progress.OpenEnvironments(Campaign) == TArray<int32>({0, 1}) && FPlayerProgress().OpenEnvironments(Campaign) == TArray<int32>({0}));
+	Progress.Record(Campaign, &Small.Level(2), Finished(0, 0.1f, 1));
+	Small.Campaign->StarsToGoOn = 6;
+	TestTrue(TEXT("What was played stays open, also if an update asks for more"), Progress.IsLevelOpen(Campaign, TEXT("B1")));
 	TestFalse(TEXT("An unknown level is closed"), Progress.IsLevelOpen(Campaign, TEXT("Nowhere")));
 	return true;
 }
@@ -268,6 +272,7 @@ bool FSaveRoundTripTest::RunTest(const FString&)
 	Save->VolumeStep = 1;
 	Save->bVibration = false;
 	Save->BestEndlessScore = 777;
+	Save->BestJourneyScore = 888;
 	Save->Progress.Record(*Small.Campaign, &Small.Level(0), Finished(90, 1.f, 0));
 	Save->Progress.Rewards.Add(TEXT("Gift"), 10);
 	Save->Progress.Buy(*Small.Paid, 0);
@@ -280,7 +285,7 @@ bool FSaveRoundTripTest::RunTest(const FString&)
 	const URoadCrashSave* Read = SaveStore::Load(Slot.Name, State);
 	if (!TestNotNull(TEXT("Read back"), Read)) { return false; }
 	TestTrue(TEXT("Whole"), State == ESaveState::Good);
-	TestTrue(TEXT("Options"), Read->Quality == 2 && Read->VolumeStep == 1 && !Read->bVibration && Read->BestEndlessScore == 777);
+	TestTrue(TEXT("Options"), Read->Quality == 2 && Read->VolumeStep == 1 && !Read->bVibration && Read->BestEndlessScore == 777 && Read->BestJourneyScore == 888);
 	TestTrue(TEXT("Levels and missions"), Read->Progress.GetLevel(TEXT("A1")).Stars() == 3 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 1090 && Read->Progress.IsMissionDone(TEXT("A1.Clean")));
 	TestTrue(TEXT("Crowns, machine and skin"), Read->Progress.GetCrowns() == Crowns && Read->Progress.Machine == Small.Paid->Id && Read->Progress.ChosenSkin(*Small.Paid) == 1);
 	FPlayerProgress Later = Read->Progress;
@@ -356,7 +361,7 @@ bool FSaveUpgradeTest::RunTest(const FString&)
 	TestTrue(TEXT("It counts as whole"), State == ESaveState::Good);
 	Read->Upgrade(TEXT("A1"));
 	TestEqual(TEXT("Version"), Read->Version, URoadCrashSave::CurrentVersion);
-	TestTrue(TEXT("Options and best scores stay"), Read->Quality == 0 && Read->VolumeStep == 2 && Read->BestEndlessScore == 9000 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
+	TestTrue(TEXT("Options and best scores stay"), Read->Quality == 0 && Read->VolumeStep == 2 && Read->BestEndlessScore == 9000 && Read->BestJourneyScore == 0 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
 	Read->Progress.Rewards.Add(TEXT("Gift"), 5);
 	Read->Upgrade(TEXT("A1"));
 	TestTrue(TEXT("Upgrading again changes nothing"), Read->Progress.GetCrowns() == 5 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
@@ -442,6 +447,43 @@ bool FLevelsTest::RunTest(const FString&)
 					TestTrue(Name + TEXT(" can do ") + Mission.Id.ToString(), Mission.Judge(Summary) == EMissionState::Done);
 				}
 			}
+		}
+	}
+	return true;
+}
+
+PROGRESS_TEST(FCampaignTest, "Levels.CampaignGrows")
+bool FCampaignTest::RunTest(const FString&)
+{
+	const UCampaign* Campaign = ShippedGame().GetCampaign();
+	if (!TestNotNull(TEXT("The game has a campaign"), Campaign)) { return false; }
+	TSet<int32> Seeds;
+	const ULevelDefinition* First = nullptr;
+	const ULevelDefinition* Last = nullptr;
+	for (const FCampaignEnvironment& Environment : Campaign->Environments)
+	{
+		if (Environment.Levels.IsEmpty()) { continue; }
+		TestEqual(Environment.Id.ToString() + TEXT(" has five levels"), Environment.Levels.Num(), 5);
+		for (int32 Index = 0; Index < Environment.Levels.Num(); ++Index)
+		{
+			const ULevelDefinition* Level = Environment.Levels[Index];
+			const FString Name = Level->Id.ToString();
+			bool bKnown = false;
+			Seeds.Add(Level->Seed, &bKnown);
+			TestFalse(Name + TEXT(" has a track of its own"), bKnown);
+			TestEqual(Name + TEXT(" has two missions"), Level->Missions.Num(), 2);
+			if (Index > 0)
+			{
+				TestTrue(Name + TEXT(" is longer and harder than the one before"), Level->LengthMetres > Environment.Levels[Index - 1]->LengthMetres && Level->StartDifficulty > Environment.Levels[Index - 1]->StartDifficulty
+					&& Level->EndDifficulty >= Environment.Levels[Index - 1]->EndDifficulty);
+			}
+			if (First && Index == 0)
+			{
+				TestTrue(Name + TEXT(" is harder than the first level of the last environment"), Level->EndDifficulty > First->EndDifficulty && Level->LengthMetres > First->LengthMetres);
+				TestTrue(Name + TEXT(" lets the player breathe after the last level"), Level->EndDifficulty < Last->EndDifficulty);
+			}
+			if (Index == 0) { First = Level; }
+			Last = Level;
 		}
 	}
 	return true;

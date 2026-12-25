@@ -10,7 +10,8 @@ import zlib
 
 SLOTS = ("paint1", "paint2", "accent", "light", "dark", "rubber", "steel", "iron",
          "glass", "red", "amber", "lamp", "water", "foam", "black", "extra")
-SIZE = 32       # rows, and columns: 16 colours, then 16 surfaces
+SIZE = 32       # columns: 16 colours, then 16 surfaces
+HEIGHT = 64     # rows
 CELL = 2        # pixels
 
 COMMON = {      # slot: (colour, roughness, metal, glow)
@@ -49,6 +50,42 @@ ROWS = {
     13: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#FFC22E", light=("#FFFDF6", .4), extra="#FFFFFF", dark="#363D4C"),  # signs, cones
     14: row(paint1="#DE7440", paint2="#F0935A", accent="#FFC22E", light="#E9A876", dark="#4A2516", extra="#C68F56"),       # pipes, wood
     15: row(paint1="#8D94A6", paint2="#B7BDCB", accent="#6A4630", light="#D3D8E2", dark="#2B1F1B", extra="#A9764C"),       # broken road
+    # Snow: three ploughs, signs, timber. foam is snow here.
+    28: row(paint1="#FF8A2B", paint2="#4F6E8C", accent="#FFD23E", light="#FFF6E4", dark="#343B49", foam=("#F1F5FA", .8, 0, .1)),
+    29: row(paint1="#39A6C9", paint2="#E3E9F0", accent="#FFC22E", light="#FFFFFF", dark="#2C3850", foam=("#F1F5FA", .8, 0, .1)),
+    30: row(paint1="#E4544A", paint2="#5C6578", accent="#FFD23E", light="#FFF6E4", dark="#343B49", foam=("#F1F5FA", .8, 0, .1)),
+    31: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#FFC22E", light=("#FFFDF6", .4), extra="#FFFFFF", dark="#363D4C", foam=("#EAF1F9", .8, 0, .1)),
+    32: row(paint1="#7A4A30", paint2="#93603F", accent="#FFC22E", light="#E8B679", dark="#3A2418", extra="#B97F4C", red=("#EE3B34", .4, 0, .1), foam=("#F1F5FA", .8, 0, .1)),
+    # Beachside: three campers, a boat, signs. foam is sand here.
+    33: row(paint1="#2FB5A8", paint2="#1F8F88", accent="#FF9A3D", light="#FFF8EA", dark="#33404F", foam=("#EBCF9C", .9, 0, 0)),
+    34: row(paint1="#FF8F7A", paint2="#E8705E", accent="#2F9FC4", light="#FFF4E2", dark="#3A3F4F", foam=("#EBCF9C", .9, 0, 0)),
+    35: row(paint1="#4A86D0", paint2="#3368AE", accent="#FF9A3D", light="#FFFFFF", dark="#2C3850", foam=("#EBCF9C", .9, 0, 0)),
+    36: row(paint1="#2C8FB0", paint2="#3FB6C4", accent="#FFC22E", light="#FFF8EA", dark="#4A3A30", extra="#C99A63", red=("#EE3B34", .4, 0, .1), foam=("#FFF8EA", .6, 0, 0)),
+    37: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#FFC22E", light=("#FFFDF6", .4), extra="#FFFFFF", dark="#363D4C", red=("#EE3B34", .4, 0, .1), foam=("#EBCF9C", .9, 0, 0)),
+    # Village: three trailers, bamboo, signs. foam is hay.
+    38: row(paint1="#2F7FBF", paint2="#D9603F", accent="#F2B33C", light="#FFF3DC", dark="#33394A", foam=("#E9C46E", .9, 0, 0)),
+    39: row(paint1="#3E9A5C", paint2="#3B7FC4", accent="#F28A3C", light="#FFF3DC", dark="#33394A", foam=("#DDB45C", .9, 0, 0)),
+    40: row(paint1="#D9709A", paint2="#3E9A5C", accent="#F2C14E", light="#FFF3DC", dark="#3B3348", foam=("#E9C46E", .9, 0, 0)),
+    41: row(paint1="#C9A85A", paint2="#DDC27A", accent="#FFC22E", light="#EAD79C", dark="#5E4A2A", extra="#9A7B3E", red=("#EE3B34", .4, 0, .1), foam=("#FFF8EA", .6, 0, 0)),
+    42: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#2F7FBF", light=("#FFFDF6", .4), extra="#A9764C", dark="#363D4C", foam=("#DDB483", .9, 0, 0)),
+    # Modern City: three trucks, roadworks, barriers. foam is dug earth.
+    43: row(paint1="#2F9E98", paint2="#25807C", accent="#FF9A3D", light="#F6F4EE", dark="#333B4B"),
+    44: row(paint1="#6C5BB5", paint2="#5648A0", accent="#FFC22E", light="#F6F4EE", dark="#2F2F48"),
+    45: row(paint1="#E98540", paint2="#C96A2C", accent="#2F7FBF", light="#FFFFFF", dark="#33394A"),
+    46: row(paint1="#FF7A1A", paint2="#E0641A", accent="#FFC22E", light=("#FFFDF6", .4), extra="#5E9DC0", dark="#39404F", red=("#EE3B34", .4, 0, .1), foam=("#7C6A60", .9, 0, 0)),
+    47: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#FFC22E", light=("#FFFDF6", .4), extra="#FFFFFF", dark="#363D4C"),
+    # Desert: three off-road cars, a stone column, signs. foam is sand.
+    48: row(paint1="#2FA7A0", paint2="#D9824A", accent="#FFC22E", light="#FFF3DC", dark="#3B3A44", extra="#A9764C"),
+    49: row(paint1="#7E8F4E", paint2="#C46A46", accent="#FF9A3D", light="#F6E9CF", dark="#33382F", extra="#C9A06C"),
+    50: row(paint1="#8A5C86", paint2="#2FA7A0", accent="#FFC22E", light="#FFF3DC", dark="#352F40", extra="#A9764C"),
+    51: row(paint1="#D9A472", paint2="#F2CC98", accent="#FFC22E", light="#FFF0D4", dark="#8E5E42", extra="#6E4C38", red=("#EE3B34", .4, 0, .1), foam=("#F0CC94", .9, 0, 0)),
+    52: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#A9764C", light=("#FFFDF6", .4), extra="#CBA076", dark="#363D4C", foam=("#EBCB98", .9, 0, 0)),
+    # Mountains: three timber trucks, rocks, signs. foam is moss.
+    53: row(paint1="#2F7E78", paint2="#8E5F42", accent="#FF9A3D", light="#E9C08A", dark="#2F3646", extra="#B98052"),
+    54: row(paint1="#E0713C", paint2="#8E5F42", accent="#3FA7A0", light="#E9C08A", dark="#343341", extra="#B98052"),
+    55: row(paint1="#6470B0", paint2="#8E5F42", accent="#FFC22E", light="#E9C08A", dark="#2B2F45", extra="#B98052"),
+    56: row(paint1="#6B6E84", paint2="#9496A8", accent="#FFC22E", light="#C6C5CE", dark="#4B4450", extra="#FFF8EA", red=("#EE3B34", .4, 0, .1), foam=("#7DA05C", .9, 0, 0)),
+    57: row(paint1="#EE3B34", paint2="#FF7A1A", accent="#9A6B48", light=("#FFFDF6", .4), extra="#9496A8", dark="#363D4C"),
     # Collectibles
     18: row(paint1=("#FFC21A", .24, .25, .42), paint2=("#FF9A12", .26, .25, .35), accent=("#FFE98A", .2, .2, .6), light=("#FFFFFF", .2, 0, .5)),
     19: row(paint1=("#2EA8FF", .12, 0, .32), paint2=("#1478E0", .14, 0, .3), accent=("#A9E8FF", .1, 0, .45), light=("#FFFFFF", .3, 0, .25)),
@@ -67,7 +104,7 @@ def rgb(text):
 def pixels():
     """Rows from the top, as bytes of red, green, blue."""
     lines = []
-    for r in range(SIZE):
+    for r in range(HEIGHT):
         slots = ROWS.get(r, ROWS[0])
         cells = [rgb(slots[s][0]) for s in SLOTS] + [[round(255 * v) for v in slots[s][1:4]] for s in SLOTS]
         line = bytes(v for c in cells for _ in range(CELL) for v in c)
@@ -76,11 +113,11 @@ def pixels():
 
 
 def write(path):
-    side = SIZE * CELL
+    wide, high = SIZE * CELL, HEIGHT * CELL
     raw = b"".join(b"\0" + line for line in pixels())
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0))
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 

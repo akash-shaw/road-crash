@@ -171,7 +171,7 @@ def material(row):
     def look(offset, color):
         shift = add("ShaderNodeMath"); shift.operation = "ADD"; shift.inputs[1].default_value = offset
         link(split.outputs[0], shift.inputs[0])
-        at = add("ShaderNodeCombineXYZ"); at.inputs[1].default_value = 1 - (row + .5) / palette.SIZE
+        at = add("ShaderNodeCombineXYZ"); at.inputs[1].default_value = 1 - (row + .5) / palette.HEIGHT
         link(shift.outputs[0], at.inputs[0])
         t = add("ShaderNodeTexImage"); t.interpolation = "Closest"
         t.image = img

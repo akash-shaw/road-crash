@@ -61,13 +61,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Rain")
 	TObjectPtr<UStaticMesh> RainMesh;
 
-	/** On Low, Medium and High. */
+	/** Streaks of rain, or other particles, on Low, Medium and High. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rain")
 	FIntVector Streaks = FIntVector(70, 130, 180);
 
 private:
 	void OnRunStateChanged(ERunState State);
-	void Show();
+	/** Changes to the weather of the game mode: at once for a new run, softly on a journey. */
+	void Change(float Seconds);
+	void Show(const UWeatherDefinition& Weather);
 	void ShowRain();
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
@@ -84,6 +86,17 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UWeatherDefinition> Shown;
+
+	/** On the way from one weather to another: where it began, and what is shown now. */
+	UPROPERTY(Transient)
+	TObjectPtr<UWeatherDefinition> From;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWeatherDefinition> Mixed;
+
+	float Way = 1.f;
+	float WaySeconds = 0.f;
+	const void* ShownEnvironment = nullptr;
 
 	float ShownDust = -1.f;
 };

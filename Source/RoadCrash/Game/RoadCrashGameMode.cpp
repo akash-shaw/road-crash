@@ -1,6 +1,8 @@
 #include "Game/RoadCrashGameMode.h"
 
 #include "Async/Async.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "Game/RoadCrashSettings.h"
 #include "HAL/IConsoleManager.h"
@@ -25,13 +27,15 @@ static TAutoConsoleVariable<int32> CVarSeed(TEXT("RoadCrash.Seed"), 0, TEXT("Tra
 
 static ARoadCrashGameMode* FindGameMode(UWorld* World) { return World ? World->GetAuthGameMode<ARoadCrashGameMode>() : nullptr; }
 
-static FAutoConsoleCommandWithWorldAndArgs StartCommand(TEXT("RoadCrash.Start"), TEXT("Starts a run: RoadCrash.Start Level|Endless|<level id> [metres]"),
+static FAutoConsoleCommandWithWorldAndArgs StartCommand(TEXT("RoadCrash.Start"), TEXT("Starts a run: RoadCrash.Start Level|Endless|Journey|<level id>|<environment id> [metres]. An environment id starts endless mode there."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		if (ARoadCrashGameMode* GameMode = FindGameMode(World))
 		{
 			const FName Id(Args.Num() > 0 ? *Args[0] : TEXT("Endless"));
 			if (GameMode->GetCampaign() && GameMode->GetCampaign()->FindLevel(Id)) { GameMode->StartAnyLevel(Id); }
+			else if (const int32 Place = !GameMode->GetCampaign() ? INDEX_NONE : GameMode->GetCampaign()->Environments.IndexOfByPredicate([Id](const FCampaignEnvironment& Each) { return Each.Id == Id; });
+				Place != INDEX_NONE || Id == TEXT("Journey")) { GameMode->StartAnyEndless(Place); }
 			else { GameMode->StartRun(Id == TEXT("Level") ? ERunMode::Level : ERunMode::Endless); }
 			if (Args.Num() > 1)
 			{
@@ -118,7 +122,7 @@ void ARoadCrashGameMode::InitGame(const FString& MapName, const FString& Options
 		Skin = GetMachine() ? Progress.ChosenSkin(*GetMachine()) : 0;
 	}
 	Level = Campaign ? Campaign->FirstLevel() : nullptr;
-	LoadEnvironment();
+	LoadEnvironment(ERunMode::Level);
 	SetUpRun(ERunMode::Level);
 }
 
@@ -187,10 +191,12 @@ const UWeatherDefinition* ARoadCrashGameMode::GetWeather() const
 	{
 		return nullptr;
 	}
-	// The menu always shows the first one, so that machines can be judged in the same light.
-	return Run.GetState() == ERunState::Menu ? Campaign->EndlessWeathers[0].Get()
-		: GetLevel() ? GetLevel()->Weather.Get()
-		: Campaign->EndlessWeathers[FMath::Max(0, EndlessRuns - 1) % Campaign->EndlessWeathers.Num()].Get();
+	if (Run.GetState() == ERunState::Menu)
+	{
+		return Campaign->EndlessWeathers[0];   // always the same, so that machines can be judged in the same light
+	}
+	const TArray<TObjectPtr<UWeatherDefinition>>& Weathers = Environment && !Environment->EndlessWeathers.IsEmpty() ? Environment->EndlessWeathers : Campaign->EndlessWeathers;
+	return GetLevel() ? GetLevel()->Weather.Get() : Weathers[(FMath::Max(0, EndlessRuns - 1) + Journey.Stage) % Weathers.Num()].Get();
 }
 
 const TArray<FName>& ARoadCrashGameMode::GetRoadside() const
@@ -199,12 +205,25 @@ const TArray<FName>& ARoadCrashGameMode::GetRoadside() const
 	return GetLevel() && !GetLevel()->Roadside.IsEmpty() ? GetLevel()->Roadside : Environment ? Environment->EndlessRoadside : None;
 }
 
-void ARoadCrashGameMode::LoadEnvironment()
+void ARoadCrashGameMode::LoadEnvironment(ERunMode Mode)
 {
-	const int32 Index = Campaign && Level ? Campaign->EnvironmentOf(Level->Id) : INDEX_NONE;
-	if (Index != INDEX_NONE)
+	Journey.Stage = 0;
+	Journey.Stops.Reset();
+	NextEnvironment = nullptr;
+	Loading.Reset();
+	int32 Index = INDEX_NONE;
+	if (Campaign && Mode == ERunMode::Level && Level)
 	{
-		// Only the environment that is played stays in memory. This happens in the menu, never during a run.
+		Index = Campaign->EnvironmentOf(Level->Id);
+	}
+	else if (Campaign && Mode == ERunMode::Endless)
+	{
+		if (EndlessPlace == JourneyPlace) { Journey.Stops = JourneyStops; }
+		Index = Journey.Stops.IsEmpty() ? FMath::Max(0, EndlessPlace) : Journey.StopOf(0);
+	}
+	if (Campaign && Campaign->Environments.IsValidIndex(Index) && !Campaign->Environments[Index].Environment.IsNull())
+	{
+		// Only the environment that is played stays in memory, and on a journey also the next one for a while.
 		Environment = Campaign->Environments[Index].Environment.LoadSynchronous();
 	}
 }
@@ -212,10 +231,12 @@ void ARoadCrashGameMode::LoadEnvironment()
 void ARoadCrashGameMode::MakeRunBalance(ERunMode Mode)
 {
 	const void* Wanted[] = {GetMachine(), Mode == ERunMode::Level ? Level.Get() : nullptr};
-	if (RunBalance && Wanted[0] == BalanceMadeFor[0] && Wanted[1] == BalanceMadeFor[1])
+	const bool bJourney = Mode == ERunMode::Endless && Journey.IsOn();
+	if (RunBalance && Wanted[0] == BalanceMadeFor[0] && Wanted[1] == BalanceMadeFor[1] && bJourney == bBalanceForJourney)
 	{
 		return;
 	}
+	bBalanceForJourney = bJourney;
 	BalanceMadeFor[0] = Wanted[0];
 	BalanceMadeFor[1] = Wanted[1];
 	const URunBalance& Base = Balance ? *Balance : *GetDefault<URunBalance>();
@@ -224,6 +245,7 @@ void ARoadCrashGameMode::MakeRunBalance(ERunMode Mode)
 	{
 		Level->ApplyTo(*RunBalance);
 	}
+	RunBalance->StageMetres = bJourney ? static_cast<float>(Journey.StageLength / RoadCrash::CmPerMetre) : 0.f;
 }
 
 void ARoadCrashGameMode::SetUpRun(ERunMode Mode)
@@ -255,13 +277,75 @@ bool ARoadCrashGameMode::StartAnyLevel(FName Id)
 		return false;
 	}
 	Level = Found;
-	LoadEnvironment();
 	StartRun(ERunMode::Level);
 	return true;
 }
 
+bool ARoadCrashGameMode::StartEndless(int32 Where)
+{
+	const URoadCrashSettings* Settings = GetSettings();
+	if (!Campaign || !Settings)
+	{
+		return false;
+	}
+	const TArray<int32> Open = Settings->GetProgress().OpenEnvironments(*Campaign);
+	if (Where == JourneyPlace ? Open.Num() < 2 : !Open.Contains(Where))
+	{
+		return false;
+	}
+	JourneyStops = Open;
+	EndlessPlace = Where;
+	StartRun(ERunMode::Endless);
+	return true;
+}
+
+void ARoadCrashGameMode::StartAnyEndless(int32 Where)
+{
+	JourneyStops.Reset();
+	for (int32 Index = 0; Campaign && Index < Campaign->Environments.Num(); ++Index)
+	{
+		if (!Campaign->Environments[Index].Environment.IsNull()) { JourneyStops.Add(Index); }
+	}
+	EndlessPlace = Where;
+	StartRun(ERunMode::Endless);
+}
+
+void ARoadCrashGameMode::Travel()
+{
+	if (!Journey.IsOn() || !Campaign)
+	{
+		return;
+	}
+	const double Left = Journey.NextChange() - Run.GetDistance();
+	if (!NextEnvironment && Left < FJourney::LoadAhead)
+	{
+		const TSoftObjectPtr<UEnvironmentDefinition>& Wanted = Campaign->Environments[Journey.StopOf(Journey.Stage + 1)].Environment;
+		if (!Loading)
+		{
+			Loading = UAssetManager::GetStreamableManager().RequestAsyncLoad(Wanted.ToSoftObjectPath());
+		}
+		if (Loading && Left < FJourney::NeededAhead)
+		{
+			Loading->WaitUntilComplete();   // a very slow phone would rather stop for a moment than show no road
+		}
+		if (!Loading || Loading->HasLoadCompleted())
+		{
+			NextEnvironment = Wanted.LoadSynchronous();
+			Loading.Reset();
+		}
+	}
+	if (NextEnvironment && Left < FJourney::ChangeBefore)
+	{
+		Environment = NextEnvironment;
+		NextEnvironment = nullptr;
+		++Journey.Stage;
+		UE_LOG(LogRoadCrash, Log, TEXT("Stage %d: %s"), Journey.Stage, *Environment->GetName());
+	}
+}
+
 void ARoadCrashGameMode::StartRun(ERunMode Mode)
 {
+	LoadEnvironment(Mode);
 	SetUpRun(Mode);
 	EndlessRuns += Mode == ERunMode::Endless;
 	Run.Start();
@@ -275,7 +359,7 @@ void ARoadCrashGameMode::SubmitRun()
 	URoadCrashSettings* Settings = Campaign && (GetLevel() || Run.GetMode() == ERunMode::Endless) ? GetSettings() : nullptr;
 	if (Settings)
 	{
-		Rewards = Settings->SubmitRun(*Campaign, GetLevel(), GetSummary());
+		Rewards = Settings->SubmitRun(*Campaign, GetLevel(), GetSummary(), Journey.IsOn());
 	}
 }
 
@@ -312,6 +396,10 @@ void ARoadCrashGameMode::ResumeRun()
 void ARoadCrashGameMode::ReturnToMenu()
 {
 	LeaveRun();
+	Journey.Stops.Reset();   // the menu stands in the environment that was reached
+	Journey.Stage = 0;
+	NextEnvironment = nullptr;
+	Loading.Reset();
 	SetUpRun(Run.GetMode());
 	SendState();
 }
@@ -328,6 +416,7 @@ void ARoadCrashGameMode::Tick(float DeltaSeconds)
 	{
 		ApplyTestOptions();
 		Run.Advance(DeltaSeconds);
+		Travel();
 	}
 	SendEvents();
 	if (Run.GetState() != SentState)

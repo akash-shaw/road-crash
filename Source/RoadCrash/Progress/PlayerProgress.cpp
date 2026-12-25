@@ -45,12 +45,23 @@ bool FPlayerProgress::IsEnvironmentOpen(const UCampaign& Campaign, int32 Environ
 	{
 		return false;
 	}
-	if (Environment == 0)
+	// Played before means open for good, also if the order of environments changes in an update.
+	if (Environment == 0 || Campaign.Environments[Environment].Levels.ContainsByPredicate([this](const ULevelDefinition* Level) { return Level && GetLevel(Level->Id).IsFinished(); }))
 	{
 		return true;
 	}
 	const TArray<TObjectPtr<ULevelDefinition>>& Before = Campaign.Environments[Environment - 1].Levels;
 	return !Before.IsEmpty() && Before.Last() && GetLevel(Before.Last()->Id).IsFinished() && StarsIn(Campaign, Environment - 1) >= Campaign.StarsToGoOn;
+}
+
+TArray<int32> FPlayerProgress::OpenEnvironments(const UCampaign& Campaign) const
+{
+	TArray<int32> Open;
+	for (int32 Index = 0; Index < Campaign.Environments.Num(); ++Index)
+	{
+		if (IsEnvironmentOpen(Campaign, Index)) { Open.Add(Index); }
+	}
+	return Open;
 }
 
 bool FPlayerProgress::IsLevelOpen(const UCampaign& Campaign, FName Id) const

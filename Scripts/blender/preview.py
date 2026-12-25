@@ -1,4 +1,6 @@
-"""Whole roadside scenes from the camera of the game, to judge how the pieces sit together. Saves only pictures."""
+"""Whole roadside scenes from the camera of the game, to judge how the pieces sit together. Saves only pictures.
+
+environment("snow") places the sections of Scripts/unreal/layouts exactly as the game does."""
 import math
 import os
 import random
@@ -7,6 +9,7 @@ import bpy
 
 import build_kit
 import studio
+import terrain
 from road import ground_height
 
 
@@ -93,6 +96,51 @@ class Scene:
         studio.shoot(os.path.join(studio.PREV, name), w, h)
         for o in self.objs:
             bpy.data.objects.remove(o)
+
+
+SKIES = {"day": ((.50, .72, .95), 3.2, (1, .95, .86)), "night": ((.05, .09, .2), .5, (.5, .66, 1))}
+
+
+def environment(env, order=None, name=None, obstacles=(("Barrier", 30, -2.5), ("Van", 46, 2.5), ("Pipes", 62, -1.25))):
+    """Pictures of the sections of one environment, five in each picture."""
+    import importlib
+    import sys
+    sys.path.insert(0, os.path.join(studio.ROOT, "Scripts", "unreal"))
+    data = importlib.reload(importlib.import_module("layouts." + env))
+    build_kit.open_target(f"Environments/{data.NAME.replace(' ', '')}.blend")
+    wanted = {"Vehicles/Machines.blend": lambda n: n.startswith(("SM_Badger", "Badger_")), "Road/RoadKit.blend": lambda n: n.startswith(("SM_Obs", "SM_Star", "SM_Bottle", "SM_Road_Impact")),
+              "Environments/Countryside.blend": lambda n: n.startswith("SM_Env")}
+    for rel, want in wanted.items():
+        with bpy.data.libraries.load(os.path.join(studio.ROOT, "SourceArt", rel)) as (src, dst):
+            dst.objects = [n for n in src.objects if want(n)]
+        for o in dst.objects:
+            if o.name.startswith("Badger_"):
+                o["part"] = 1
+    haze()
+    height, made = terrain.HEIGHTS[data.ID], data.sections()
+    full = lambda n: n if n.startswith("SM_") else f"{data.PREFIX}_{n}"
+    lists = [order] if order else [list(made)[i:i + 5] for i in range(0, len(made), 5)]
+    for number, names in enumerate(lists):
+        s = Scene(number)
+        for i in range(7):
+            x0 = 30 * i - 12
+            r = "ABAAC"[i % 5]
+            s.put(f"{data.PREFIX}_Road" + ("" if r == "A" else "_" + r), x0, 0, z=0)
+            part = made[names[i % len(names)]]
+            s.put(f"{data.PREFIX}_Ground_{part.ground}", x0, 0, z=0)
+            for p in part.places:
+                x, y = p["at"][0], -p["at"][1]
+                s.put(full(p["mesh"]), x0 + x, y, -p["yaw"] + (s.rnd.uniform(0, 360) if p["any_yaw"] else 0), p["scale"], height(x, y) + p["lift"])
+        for i in range(9):
+            s.put(f"{data.PREFIX}_Damage_{s.rnd.choice('ABCD')}", -9 + i, 0, 180 * s.rnd.randrange(2), z=.002)
+        s.put(f"{data.PREFIX}_Hills", 0, 0, z=0)
+        for n, x, y in obstacles:
+            own = f"{data.PREFIX}_Obs_{n}"
+            s.put(own if own in bpy.data.meshes else f"SM_Obs_{n}", x, y, z=0)
+        for x in (14, 17, 20):
+            s.put("SM_Star", x, 2.5, z=1.1)
+        s.machine()
+        s.shoot(f"{data.ID}_scene_{name or number}.png", 432, 960)
 
 
 def farm_scene():

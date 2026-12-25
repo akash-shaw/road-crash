@@ -3,6 +3,8 @@
 #include "Engine/DataAsset.h"
 #include "WeatherDefinition.generated.h"
 
+class UStaticMesh;
+
 /**
  * One kind of weather and time of day: colours and light only. Every environment can use every weather. It never changes
  * a rule, the track or how far the player can see in dust.
@@ -71,4 +73,16 @@ public:
 	/** 0 is dry. Rain falls, and the road darkens and shines. */
 	UPROPERTY(EditAnywhere, Category = "Rain", meta = (ClampMin = 0, ClampMax = 1))
 	float Rain = 0.f;
+
+	/** Something else in the air: snowflakes, blowing sand, leaves. Its material moves it. It must leave the road easy to read. */
+	UPROPERTY(EditAnywhere, Category = "Air")
+	TObjectPtr<UStaticMesh> Particles;
+
+	/** How many, as a part of what AWeatherView allows on each preset. */
+	UPROPERTY(EditAnywhere, Category = "Air", meta = (ClampMin = 0, ClampMax = 1))
+	float ParticleAmount = 0.f;
+
+	/** Colours and light only, not what falls. */
+	void CopyLook(const UWeatherDefinition& Other) { MixLook(Other, Other, 1.f); }
+	void MixLook(const UWeatherDefinition& A, const UWeatherDefinition& B, float T);
 };

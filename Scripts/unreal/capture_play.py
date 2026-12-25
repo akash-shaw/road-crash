@@ -39,8 +39,12 @@ def open_screen(name):
     return f"RoadCrash.Open {name}"
 
 
-LEVELS = [step for i, at in enumerate((500, 700, 760, 700, 900), 1)
-          for step in moment(f"level{i}", f"Countryside{i} {at}", 4.0)]
+def levels(environment, *at):
+    """One picture from each level of an environment."""
+    return [step for i, metres in enumerate(at or (500, 700, 760, 700, 900), 1) for step in moment(f"level{i}", f"{environment}{i} {metres}", 4.0)]
+
+
+LEVELS = levels("Countryside")
 SCREENS = ["RoadCrash.Give Crowns 12", "RoadCrash.Do Menu", 1.5, "screen menu", 1.2,
            *[step for n in ("Play", "Endless", "Garage", "Settings", "Credits", "Leave") for step in ("RoadCrash.Do Menu", .3, open_screen(n), 1.3, f"screen {n.lower()}", 1.2)],
            "RoadCrash.Do Menu", "RoadCrash.Invulnerable 1", "RoadCrash.Autoplay 1", "RoadCrash.Start Countryside2 300", 1.2, "RoadCrash.Give WaterJet", "RoadCrash.Give Magnet",

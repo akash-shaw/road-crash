@@ -83,6 +83,10 @@ EDataValidationResult UEnvironmentDefinition::IsDataValid(FDataValidationContext
 			Context.AddError(FText::Format(LOCTEXT("OnRoad", "Section '{0}' puts something on the road."), FText::FromName(Section.Id)));
 		}
 	}
+	if (DamageMeshes.Contains(nullptr) || Rubble.Contains(nullptr) || (Rubble.Num() != 0 && Rubble.Num() != 4) || EndlessWeathers.Contains(nullptr))
+	{
+		Context.AddError(LOCTEXT("RoadLook", "A piece of the road or a weather is missing. Rubble needs none or four meshes."));
+	}
 	if (Resolve(EndlessRoadside).Num() != EndlessRoadside.Num() || EndlessRoadside.IsEmpty())
 	{
 		Context.AddError(LOCTEXT("Endless", "The order for endless mode is empty or names a section that does not exist."));

@@ -49,6 +49,9 @@ public:
 	int32 BestEndlessScore = 0;
 
 	UPROPERTY()
+	int32 BestJourneyScore = 0;
+
+	UPROPERTY()
 	FPlayerProgress Progress;
 
 	/** Brings a file of an older version up to date, without losing anything. FirstLevel is the level that version 0 had. */
@@ -81,14 +84,15 @@ public:
 	bool GetVibration() const { return Save->bVibration; }
 	void SetVibration(bool bEnabled);
 
-	int32 GetBestEndlessScore() const { return Save->BestEndlessScore; }
+	/** The road through one environment, or the journey through all of them. */
+	int32 GetBestEndlessScore(bool bJourney = false) const { return bJourney ? Save->BestJourneyScore : Save->BestEndlessScore; }
 
 	const FPlayerProgress& GetProgress() const { return Save->Progress; }
 	/** Whether the saved game could be read at the start. */
 	ESaveState GetSaveState() const { return SaveState; }
 
 	/** Records a run that has ended, and saves. Level is null in endless mode. */
-	FRunRewards SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run);
+	FRunRewards SubmitRun(const UCampaign& Campaign, const ULevelDefinition* Level, const FRunSummary& Run, bool bJourney = false);
 	bool Buy(const UMachineDefinition& Definition, int32 Skin);
 	bool Choose(const UMachineDefinition& Definition, int32 Skin);
 #if !UE_BUILD_SHIPPING

@@ -13,7 +13,11 @@
 #include "Player/DrillMachine.h"
 #include "Player/MachineDefinition.h"
 #include "Player/SwipeDetector.h"
+#include "Progress/Campaign.h"
+#include "Road/EnvironmentDefinition.h"
+#include "Road/Journey.h"
 #include "Road/RoadView.h"
+#include "Road/WeatherDefinition.h"
 #include "RoadCrash.h"
 #include "Run/RunBalance.h"
 #include "Run/RunSimulation.h"
@@ -481,7 +485,10 @@ bool FBoundedTest::RunTest(const FString&)
 {
 	// A machine that changes lanes faster gets rows closer together.
 	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
+	for (const bool bJourney : {false, true})
 	{
+		// The journey passes every environment three times in this time.
+		Machine.Value->StageMetres = bJourney ? static_cast<float>(FJourney().StageLength / RoadCrash::CmPerMetre) : 0.f;
 		FRunSimulation Run = StartedRun(*Machine.Value, ERunMode::Endless, 21);
 		int32 MostItems = 0;
 		int32 Most[static_cast<int32>(ETrackItem::Count)] = {};
@@ -504,7 +511,7 @@ bool FBoundedTest::RunTest(const FString&)
 		for (int32 Kind = 0; Kind < static_cast<int32>(ETrackItem::Count); ++Kind)
 		{
 			const int32 Room = ARoadView::MaxShown(static_cast<ETrackItem>(Kind));
-			const FString Text = FString::Printf(TEXT("%s: everything of kind %d on the visible road can be drawn (%d of %d)"), *Machine.Key, Kind, Most[Kind], Room);
+			const FString Text = FString::Printf(TEXT("%s%s: everything of kind %d on the visible road can be drawn (%d of %d)"), *Machine.Key, bJourney ? TEXT(", journey") : TEXT(""), Kind, Most[Kind], Room);
 			AddInfo(Text);
 			TestTrue(Text, Most[Kind] <= Room);
 		}
@@ -546,6 +553,114 @@ bool FSegmentTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Each new segment is filled once"), Refilled, Num + 999);
 	TestTrue(TEXT("A jump back or far ahead fills everything"), ARoadView::FirstToFill(-1, 500, Num) == -1 && ARoadView::FirstToFill(900, 500, Num) == 900);
+	return true;
+}
+
+RUN_TEST(FJourneyTest, "Road.JourneyChangesInTunnels")
+bool FJourneyTest::RunTest(const FString&)
+{
+	constexpr double Segment = 3000.0;
+	FJourney Journey;
+	TestFalse(TEXT("Nothing changes without a journey"), Journey.IsOn() || Journey.IsInTunnel(50, Segment) || Journey.StageAt(1.e9) != 0);
+	Journey.Stops = {0, 2, 5};
+	TestTrue(TEXT("A stage is a whole number of segments"), FMath::Fmod(Journey.StageLength, Segment) == 0.0);
+	TestTrue(TEXT("Loading starts before the new road is seen"), FJourney::LoadAhead > FJourney::NeededAhead + 10.0 * Shipped().MaxSpeed && FJourney::NeededAhead >= 8.0 * Segment);
+	int32 Changes = 0;
+	for (double Distance = 0.0; Distance < 20.0 * Journey.StageLength; Distance += 41.0)
+	{
+		if (Journey.NextChange() - Distance < FJourney::ChangeBefore)
+		{
+			++Journey.Stage;
+			++Changes;
+			const int64 Under = FMath::FloorToInt64(Distance / Segment);
+			TestTrue(TEXT("The machine and its camera are inside when everything changes"), Journey.IsInTunnel(Under, Segment) && Journey.IsInTunnel(FMath::FloorToInt64((Distance - 900.0) / Segment), Segment));
+			TestEqual(TEXT("In the order of the levels, and from the start again"), Journey.StopOf(Journey.Stage), Journey.Stops[Changes % 3]);
+		}
+	}
+	TestEqual(TEXT("One change for each stage"), Changes, 20);
+	for (int64 Index = 0; Index < 400; ++Index)
+	{
+		const int64 Place = Index % 50;
+		TestEqual(TEXT("Only the two segments at a change are tunnel"), Journey.IsInTunnel(Index, Segment), Index >= 49 && (Place == 49 || Place == 0));
+	}
+	return true;
+}
+
+RUN_TEST(FRestTest, "Track.NoObstacleInATunnel")
+bool FRestTest::RunTest(const FString&)
+{
+	for (const TPair<FString, URunBalance*>& Machine : AllBalances())
+	{
+		URunBalance& Balance = *Machine.Value;
+		Balance.StageMetres = static_cast<float>(FJourney().StageLength / RoadCrash::CmPerMetre);
+		for (int32 Seed = 1; Seed <= 60; ++Seed)
+		{
+			FTrackGenerator Track;
+			Track.Reset(Balance, ERunMode::Endless, Seed);
+			Track.GenerateTo(1800000.0);
+			FTrackRow Previous{0.0, 0.0, RoadCrash::CentreLane};
+			for (const FTrackRow& Row : Track.GetRows())
+			{
+				const double Stage = Balance.StageMetres * RoadCrash::CmPerMetre;
+				const double Change = FMath::Max(1.0, FMath::RoundToDouble(Row.Start / Stage)) * Stage;
+				if (Row.End > Change - Balance.RestMetres * RoadCrash::CmPerMetre && Row.Start < Change + Balance.RestMetres * RoadCrash::CmPerMetre)
+				{
+					AddError(FString::Printf(TEXT("%s, seed %d: a row at %.0f cm stands in a tunnel"), *Machine.Key, Seed, Row.Start));
+				}
+				const double Time = (Row.Start - Previous.End - 2.0 * Balance.MachineHalfLength) / Balance.SpeedAt(ERunMode::Endless, Row.Start);
+				if (Time < Balance.ReactionTime * 0.98 + FMath::Abs(Row.SafeLane - Previous.SafeLane) * Balance.LaneChangeTime)
+				{
+					AddError(FString::Printf(TEXT("%s, seed %d: only %.2f s before %.0f cm"), *Machine.Key, Seed, Time, Row.Start));
+				}
+				Previous = Row;
+			}
+			TestTrue(TEXT("The road goes on after the last tunnel"), Previous.Start > 1700000.0);
+		}
+	}
+	return true;
+}
+
+RUN_TEST(FEnvironmentsTest, "Road.EnvironmentsAreComplete")
+bool FEnvironmentsTest::RunTest(const FString&)
+{
+	const UCampaign* Campaign = ShippedMode().GetCampaign();
+	if (!TestNotNull(TEXT("Campaign"), Campaign)) { return false; }
+	TSet<const UStaticMesh*> Hills;
+	TSet<FLinearColor> Dust;
+	int32 Number = 0;
+	for (const FCampaignEnvironment& Entry : Campaign->Environments)
+	{
+		if (Entry.Levels.IsEmpty()) { continue; }
+		const FString Name = Entry.Id.ToString();
+		const UEnvironmentDefinition* Environment = Entry.Environment.LoadSynchronous();
+		if (!TestNotNull(Name, Environment)) { return false; }
+		TestTrue(Name + TEXT(" has roads, a backdrop, sections and heights"), Environment->Roads.Num() >= 3 && Environment->Hills && Environment->Sections.Num() >= 8 && !Environment->GroundHeights.IsEmpty());
+		TestEqual(Name + TEXT(" finds every section of endless mode"), Environment->Resolve(Environment->EndlessRoadside).Num(), Environment->EndlessRoadside.Num());
+		TestTrue(Name + TEXT(" has several kinds of weather"), Environment->EndlessWeathers.Num() >= 4 && !Environment->EndlessWeathers.Contains(nullptr));
+		TSet<const UWeatherDefinition*> Weathers;
+		for (const ULevelDefinition* Level : Entry.Levels)
+		{
+			TestEqual(Level->Id.ToString() + TEXT(" finds every section"), Environment->Resolve(Level->Roadside).Num(), Level->Roadside.Num());
+			Weathers.Add(Level->Weather);
+		}
+		TestTrue(Name + TEXT(" changes its light from level to level"), Weathers.Num() >= 4);
+		bool bKnown = false;
+		Hills.Add(Environment->Hills, &bKnown);
+		TestFalse(Name + TEXT(" has a horizon of its own"), bKnown);
+		if (Number++ > 0)
+		{
+			TestTrue(Name + TEXT(" breaks its road in its own way"), Environment->DamageMeshes.Num() == 4 && Environment->Rubble.Num() == 4);
+			TestTrue(Name + TEXT(" has obstacles of its own"), Environment->Items.Num() >= 3);
+		}
+		for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : Environment->Items)
+		{
+			if (!TestTrue(Name + TEXT(" only dresses obstacles"), IsObstacle(Pair.Key) && Pair.Value)) { return false; }
+			const FObstacleBalance& Rules = Shipped().GetObstacle(Pair.Key);
+			const FVector Half = Pair.Value->GetBoundingBox().GetExtent();
+			TestTrue(Pair.Value->GetName() + TEXT(" is about as wide as its collision"), FMath::Abs(Half.Y - Rules.HalfWidth) < 15.0);
+			TestTrue(Pair.Value->GetName() + TEXT(" is about as long as its collision"), FMath::Abs(Half.X - Rules.HalfLength) < 15.0);
+		}
+	}
 	return true;
 }
 
