@@ -119,7 +119,7 @@ def sheet(obs, name, views=None, size=250, cols=5):
     tiles = []
     allobs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     was = {o: o.hide_render for o in allobs}
-    tmp = os.path.join(PREV, "_tile.png")
+    tmp = os.path.join(PREV, f"_tile{os.getpid()}.png")
     for ob in obs:
         for o in allobs:
             o.hide_render = o != ob

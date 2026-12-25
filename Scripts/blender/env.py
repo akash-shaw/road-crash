@@ -194,7 +194,7 @@ def road_group(prefix, seeds=(11, 23, 37, 58), **theme):
         out += [road.road_damage(c, s, f"{prefix}_Damage_") for c, s in zip("ABCD", seeds)] + [road.rubble(c, s, f"{prefix}_Rubble_") for c, s in zip("ABCD", (1, 5, 8, 3))]
         road.use()
         return out
-    return make, [1450] * 3 + [480] * 4 + [40] * 4
+    return make, [1450] * 3 + [680] * 4 + [40] * 4
 
 
 def drift(k, x, y, long, wide, tall, color, seed=0, n=7, base=0.0):

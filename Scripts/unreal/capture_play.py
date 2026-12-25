@@ -3,8 +3,8 @@
   import sys; sys.path.insert(0, unreal.Paths.project_dir() + "Scripts/unreal")
   import capture_play as c; c.run("before", c.TOUR)
 
-A step is a number of seconds to wait, a console command, "shot <name>", "screen <name>", or a function that gets the world. A shot shows the scene
-without the screens, and a screen shows both, in Saved/Captures/<name>/. The file done.txt appears there at the end, with the error if there was one.
+A step is a number of seconds to wait, a console command, "shot <name>", "wide <name>", "screen <name>", or a function that gets the world. A shot shows the scene
+without the screens, a wide one is for the cards of the environments, and a screen shows both, in Saved/Captures/<name>/. The file done.txt appears there at the end, with the error if there was one.
 It plays with a saved game of its own, "Capture", so the player's own progress is never touched.
 Screens need a portrait window: give window=(450, 1000), and then start playing through MCP with EditorAppToolset.StartPIE and
 {"options": {"playMode": "PlayMode_InEditorFloating"}}, because Python can only play inside the editor's own viewport.
@@ -17,6 +17,7 @@ import unreal
 
 ROOT = os.path.normpath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 SIZE = "864x1920"
+WIDE = "1536x576"
 
 
 def moment(name, start, wait, *before):
@@ -131,6 +132,9 @@ class Player:
             if step.startswith("screen "):
                 path = os.path.join(self.folder, step[7:] + ".png").replace("\\", "/")
                 step = f'Shot showui nohdr filename="{path}"'
+            elif step.startswith("wide "):
+                path = os.path.join(self.folder, step[5:] + ".png").replace("\\", "/")
+                step = f'HighResShot {WIDE} filename="{path}"'
             elif step.startswith("shot "):
                 path = os.path.join(self.folder, step[5:] + ".png").replace("\\", "/")
                 step = f'HighResShot {SIZE} filename="{path}"'

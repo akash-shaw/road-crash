@@ -4,7 +4,7 @@
     import run_group; run_group.go("Badger")
 
 Or without a window:  blender --background --python run_group.py -- Badger
-Groups: Badger, Jackrabbit, Mammoth; road, obstacles, collectibles, pickups, fx; ground, scenery, landmarks.
+Groups: Badger, Jackrabbit, Mammoth; road, obstacles, collectibles, pickups, fx, powerups, workshop; ground, scenery, landmarks.
 Every group replaces only its own objects in the .blend it belongs to. "preview" renders whole roadside scenes and saves
 nothing else.
 """
@@ -18,9 +18,9 @@ sys.dont_write_bytecode = True
 # One module and one .blend for each environment after the countryside. Their groups start with this name.
 ENVIRONMENTS = {"snow": "Snow", "beach": "Beachside", "village": "Village", "city": "ModernCity", "desert": "Desert", "mountain": "Mountains"}
 MODULES = ("terrain", "kit", "palette", "pkit", "machines", "road", "props", "ground", "foliage", "farm", "buildings", "backdrop", "scenery",
-           "env", *ENVIRONMENTS, "studio", "build_kit", "build_machines", "preview")
+           "env", *ENVIRONMENTS, "workshop", "studio", "build_kit", "build_machines", "preview")
 # Where a group lies in its .blend, along Y
-ROWS = {"road": 0, "obstacles": 80, "collectibles": 90, "fx": 95, "pickups": 100,
+ROWS = {"road": 0, "obstacles": 80, "collectibles": 90, "fx": 95, "pickups": 100, "powerups": 110, "workshop": 130,
         "scenery": 0, "landmarks": 30, "ground": 400}
 
 
@@ -35,7 +35,7 @@ def go(group, **kw):
     if group in m["machines"].ROSTER:
         return m["build_machines"].run(group, **kw)
     run = m["build_kit"].run
-    for groups in (m["road"].GROUPS, m["props"].GROUPS):
+    for groups in (m["road"].GROUPS, m["props"].GROUPS, m["workshop"].GROUPS):
         if group in groups:
             return run(group, groups[group], "Road/RoadKit.blend", ROWS[group], **kw)
     for groups in (m["ground"].GROUPS, m["scenery"].GROUPS):

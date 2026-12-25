@@ -37,7 +37,7 @@ def on_road(k, rnd, style):
 
 
 ROAD = dict(asphalt="#BC8C62", line="#F3E3C4", edge="#D9BE98", gravel=EARTH[1], gravel_dry=EARTH[0], stones=("#C9A67C", "#E3CBA4"), wear=2.0,
-            bed=("#8A4B30", "#7B4029", "#6A3522", "#4B2618", "#2E1A14", "#D6A878", "#8E6B50"), bite=("#5E2F1E", "#A05F3E"), slab=("#D3A678", "#A67850"), clods=("#96543A", "#C08A5E"), pebbles=("#DDBE96", "#B08C66"),
+            bed=("#80523C", "#734734", "#623B2B", "#46291E", "#2C1B16", "#D6A878", "#8E6B50"), bite=("#5E2F1E", "#A05F3E"), slab=("#D3A678", "#A67850"), clods=("#96543A", "#C08A5E"), pebbles=("#DDBE96", "#B08C66"),
             rubble=dict(A=("#C99A6C", "#A87850", "#8A5C3C"), B=("#A86A46", "#C48A60", "#DDB483"), C=("#5E2F1E", "#8A4B30", "#B06C48"), D=("#E0C49C", "#C0986C", "#96684A")),
             gully=False, extra=on_road)
 YS = [4.4, 4.75, 5.2, 5.9, 7.0, 8.5, 10.5, 13, 14.5, 16, 20, 25, 27, 29, 36, 60]

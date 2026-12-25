@@ -1,5 +1,5 @@
 """Desert: sections, light and levels 26 to 30. The models are in Scripts/blender/desert.py."""
-from . import HIGH, MEDIUM, Section, mission
+from . import HIGH, MEDIUM, Section, mission, way
 
 ID, NAME, PREFIX, FOLDER = "Desert", "Desert", "SM_Desert", "/Game/Environments/Desert"
 GROUNDS = ["Sand", "Cracked", "Yard"]
@@ -8,7 +8,7 @@ SCENERY = ["Rocks", "Pillar", "Arch", "Mesa", "Cactus", "Cactus_Small", "Scrub",
 PLAIN = ("Scrub", "Fence", "Post", "Tent", "Tumbleweed")
 GROUND_LOOK = {"DetailTiling": .26, "DetailStrength": .26, "PatchTiling": .038, "PatchStrength": .40, "Specular": .10, "Roughness": .92}
 OBSTACLES = {"Van": ("Van", 48), "Pipes": ("Pipes", 51), "Barrier": ("Barrier", 52)}
-DUST, PUFF = (.62, .36, .22), (.84, .60, .40)
+DUST, PUFF = (.62, .36, .22), (.54, .34, .20)
 MATERIALS = {}
 
 
@@ -57,12 +57,12 @@ def sections():
 
 ENDLESS = ["Cacti", "Dunes", "Station", "Mesa", "Oasis", "Flats", "Pueblo", "Arch", "Ruins", "Cacti"]
 WEATHERS = {
-    "DesertNoon": dict(name="High noon", sky_top=(.02, .24, .62), horizon=(.76, .76, .70), clouds=(1, 1, 1), sun=(1, .93, .76), sun_intensity=3.3, sun_direction=(-56, -45), ambient=(1, .95, .90), ambient_intensity=.60),
-    "DesertMorning": dict(name="Rose morning", sky_top=(.08, .24, .56), horizon=(1.0, .62, .46), disc=(1.3, .90, .62), disc_size=.44, clouds=(1, .86, .78), sun=(1, .80, .58), sun_intensity=2.9, sun_direction=(-28, -65),
+    "DesertNoon": dict(name="High noon", sky_top=(.02, .24, .62), horizon=(.61, .61, .55), clouds=(1, 1, 1), sun=(1, .93, .76), sun_intensity=3.3, sun_direction=(-56, -45), ambient=(1, .95, .90), ambient_intensity=.60),
+    "DesertMorning": dict(name="Rose morning", sky_top=(.08, .24, .56), horizon=(.80, .41, .25), disc=(1.3, .90, .62), disc_size=.44, clouds=(1, .86, .78), sun=(1, .80, .58), sun_intensity=2.9, sun_direction=(-28, -65),
                           ambient=(.92, .88, 1), ambient_intensity=.54),
-    "Sandstorm": dict(name="Sand in the wind", sky_top=(.52, .32, .16), horizon=(.86, .58, .34), clouds=(.86, .64, .44), sun=(1, .84, .60), sun_intensity=1.9, sun_direction=(-48, -50), ambient=(1, .86, .70), ambient_intensity=.72,
+    "Sandstorm": dict(name="Sand in the wind", sky_top=(.52, .32, .16), horizon=(.69, .40, .16), clouds=(.86, .64, .44), sun=(1, .84, .60), sun_intensity=1.9, sun_direction=(-48, -50), ambient=(1, .86, .70), ambient_intensity=.72,
                       dust_brightness=.75, particles="Sand", particle_amount=1),
-    "DesertSunset": dict(name="Red mesas", sky_top=(.13, .07, .32), horizon=(1.0, .30, .12), disc=(1.9, .62, .24), disc_size=.70, clouds=(1.0, .42, .34), sun=(1, .48, .22), sun_intensity=3.1, sun_direction=(-19, -140),
+    "DesertSunset": dict(name="Red mesas", sky_top=(.13, .07, .32), horizon=(.80, .22, .06), disc=(1.9, .62, .24), disc_size=.70, clouds=(1.0, .42, .34), sun=(1, .48, .22), sun_intensity=3.1, sun_direction=(-19, -140),
                          ambient=(.80, .62, 1), ambient_intensity=.50, night=.5, lift=.12, dust_brightness=.80),
     "DesertNight": dict(name="Caravan night", sky_top=(.003, .008, .045), horizon=(.055, .065, .17), disc=(.98, .98, 1.0), disc_size=.50, stars=1.4, clouds=(.06, .07, .14), sun=(.54, .68, 1), sun_intensity=.62, sun_direction=(-48, -140),
                         ambient=(.42, .52, 1), ambient_intensity=.24, night=1, lift=.42, dust_brightness=.36),
@@ -71,17 +71,17 @@ ENDLESS_WEATHERS = ["DesertNoon", "DesertSunset", "Sandstorm", "DesertNight", "D
 LEVELS = [
     dict(id="Desert1", name="Dry Season", hint="Bottles are rare out here. Take every one.", seed=261, length_metres=2600, start_difficulty=.27, end_difficulty=.78, weather="DesertMorning",
          sections=[(.18, "Mixed", None), (.42, "Weave", None), (.54, "Breather", None), (.80, "Slalom", "Pothole"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
-         missions=[mission("Water", .30), mission("Stars", 105)], roadside=["Cacti", "Dunes", "Mesa", "Cacti", "Station", "Flats", "Oasis"]),
+         missions=[mission("Water", .30), mission("Stars", 105)], roadside=way(2600, "Station Cacti", "Cacti Cacti Dunes Cacti|Flats Mesa Flats Dunes Mesa|Cacti Ruins Cacti Flats", "Oasis Station")),
     dict(id="Desert2", name="Fallen Columns", hint="The old temple did not stay beside the road.", seed=272, length_metres=2750, start_difficulty=.33, end_difficulty=.82, weather="DesertNoon",
          sections=[(.16, "Mixed", None), (.40, "Crossing", "Pipes"), (.54, "Slalom", None), (.62, "Breather", None), (.86, "Crossing", "Pipes"), (1, "Weave", None)], seconds_between_power_ups=24, seconds_between_toolboxes=60,
-         missions=[mission("NoHits"), mission("Machine", machine="Mammoth")], roadside=["Ruins", "Arch", "Ruins", "Flats", "Mesa", "Ruins", "Pueblo"]),
+         missions=[mission("NoHits"), mission("Machine", machine="Mammoth")], roadside=way(2750, "Ruins Ruins", "Ruins Flats Ruins Arch|Dunes Mesa Pueblo Dunes Flats|Ruins Arch Ruins Ruins Mesa", "Pueblo Ruins")),
     dict(id="Desert3", name="Sand in the Wind", hint="Pale streaks are only wind. Grey clouds mean the drill is dry.", seed=283, length_metres=2950, start_difficulty=.39, end_difficulty=.89, weather="Sandstorm",
          sections=[(.16, "Weave", "Barrier"), (.36, "Corridor", None), (.50, "Weave", "Van"), (.58, "Breather", None), (.80, "Slalom", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
-         missions=[mission("Health", .75), mission("Stars", 120)], roadside=["Dunes", "Flats", "Station", "Dunes", "Arch", "Cacti", "Dunes"]),
+         missions=[mission("Health", .75), mission("Stars", 120)], roadside=way(2950, "Dunes Station", "Dunes Dunes Flats Dunes|Cacti Dunes Station Dunes Flats|Dunes Arch Dunes Dunes", "Station Oasis")),
     dict(id="Desert4", name="Red Mesas", hint="Fast road, long shadows.", seed=294, length_metres=3150, start_difficulty=.45, end_difficulty=.96, weather="DesertSunset",
          sections=[(.14, "Slalom", None), (.34, "Crossing", None), (.48, "Slalom", "Van"), (.56, "Breather", None), (.76, "Corridor", "Van"), (1, "Weave", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
-         missions=[mission("NoHits"), mission("Machine", machine="Jackrabbit")], roadside=["Mesa", "Arch", "Cacti", "Pueblo", "Mesa", "Flats", "Arch", "Station"]),
+         missions=[mission("NoHits"), mission("Machine", machine="Jackrabbit")], roadside=way(3150, "Mesa Arch", "Mesa Mesa Arch Flats Mesa|Pueblo Cacti Pueblo Pueblo Flats|Arch Mesa Arch Mesa Cacti", "Arch Pueblo")),
     dict(id="Desert5", name="Caravan Night", hint="The caravan rests at the oasis. You do not.", seed=305, length_metres=3400, start_difficulty=.52, end_difficulty=1, weather="DesertNight",
          sections=[(.12, "Mixed", None), (.28, "Weave", "Van"), (.44, "Crossing", "Pipes"), (.52, "Breather", None), (.68, "Corridor", "Barrier"), (.84, "Slalom", None), (1, "Crossing", None)],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 155)], roadside=["Oasis", "Dunes", "Pueblo", "Oasis", "Ruins", "Station", "Oasis", "Cacti"]),
+         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 155)], roadside=way(3400, "Oasis Pueblo", "Oasis Dunes Oasis Cacti|Pueblo Station Pueblo Flats Pueblo|Ruins Ruins Dunes Mesa Ruins|Dunes Oasis Dunes Arch", "Oasis Oasis")),
 ]

@@ -1,5 +1,5 @@
 """Village: sections, light and levels 16 to 20. The models are in Scripts/blender/village.py."""
-from . import HIGH, MEDIUM, Section, mission
+from . import HIGH, MEDIUM, Section, mission, way
 
 ID, NAME, PREFIX, FOLDER = "Village", "Village", "SM_Village", "/Game/Environments/Village"
 GROUNDS = ["Lane", "Yard", "Paddy"]
@@ -9,7 +9,7 @@ SCENERY = ["Banyan", "Tree", "Palmyra", "Banana", "Flowers", "Crop", "Pots", "Wa
 PLAIN = ("Wall", "Fence", "Crop", "Laundry", "Milestone")
 GROUND_LOOK = {"DetailTiling": .22, "DetailStrength": .55, "PatchTiling": .035, "PatchStrength": .55, "Specular": .12, "Roughness": .90}
 OBSTACLES = {"Van": ("Van", 38), "Pipes": ("Pipes", 41), "Barrier": ("Barrier", 42)}
-DUST, PUFF = (.66, .40, .22), (.70, .50, .34)
+DUST, PUFF = (.66, .40, .22), (.50, .33, .19)
 MATERIALS = {}
 
 
@@ -58,12 +58,12 @@ def sections():
 
 ENDLESS = ["Street", "Fields", "Banyan", "Paddies", "Bazaar", "Grove", "Well", "Tank", "Tower", "Paddies"]
 WEATHERS = {
-    "VillageMorning": dict(name="Golden fields", sky_top=(.05, .28, .68), horizon=(.98, .76, .42), disc=(1.3, .98, .60), disc_size=.4, clouds=(1, .95, .86), sun=(1, .86, .62), sun_intensity=2.9, sun_direction=(-30, -60),
+    "VillageMorning": dict(name="Golden fields", sky_top=(.05, .28, .68), horizon=(.78, .56, .21), disc=(1.3, .98, .60), disc_size=.4, clouds=(1, .95, .86), sun=(1, .86, .62), sun_intensity=2.9, sun_direction=(-30, -60),
                            ambient=(.94, .95, 1), ambient_intensity=.58),
-    "VillageNoon": dict(name="Bright noon", sky_top=(.02, .24, .70), horizon=(.50, .76, .90), clouds=(1, 1, 1), sun=(1, .95, .82), sun_intensity=3.1, sun_direction=(-52, -38), ambient=(.92, .97, 1), ambient_intensity=.62),
-    "Monsoon": dict(name="Monsoon", sky_top=(.10, .18, .28), horizon=(.34, .48, .50), clouds=(.36, .43, .48), sun=(.82, .95, 1), sun_intensity=1.35, sun_direction=(-62, -45), ambient=(.78, .94, 1), ambient_intensity=.80, night=.25, lift=.08,
+    "VillageNoon": dict(name="Bright noon", sky_top=(.02, .24, .70), horizon=(.31, .58, .72), clouds=(1, 1, 1), sun=(1, .95, .82), sun_intensity=3.1, sun_direction=(-52, -38), ambient=(.92, .97, 1), ambient_intensity=.62),
+    "Monsoon": dict(name="Monsoon", sky_top=(.10, .18, .28), horizon=(.27, .44, .46), clouds=(.36, .43, .48), sun=(.82, .95, 1), sun_intensity=1.35, sun_direction=(-62, -45), ambient=(.78, .94, 1), ambient_intensity=.80, night=.25, lift=.08,
                     dust_brightness=.7, rain=1),
-    "VillageDusk": dict(name="Cow-dust hour", sky_top=(.16, .12, .34), horizon=(1.0, .46, .14), disc=(1.7, .66, .22), disc_size=.56, clouds=(1.0, .56, .36), sun=(1, .56, .26), sun_intensity=2.9, sun_direction=(-20, -132),
+    "VillageDusk": dict(name="Cow-dust hour", sky_top=(.16, .12, .34), horizon=(.80, .34, .08), disc=(1.7, .66, .22), disc_size=.56, clouds=(1.0, .56, .36), sun=(1, .56, .26), sun_intensity=2.9, sun_direction=(-20, -132),
                         ambient=(.84, .70, .92), ambient_intensity=.52, night=.6, lift=.12, dust_brightness=.84),
     "VillageNight": dict(name="Festival night", sky_top=(.010, .010, .050), horizon=(.10, .060, .16), disc=(1.1, .98, .80), disc_size=.36, stars=1, clouds=(.09, .08, .16), sun=(.62, .66, 1), sun_intensity=.52, sun_direction=(-50, -140),
                          ambient=(.52, .50, 1), ambient_intensity=.25, night=1, lift=.44, dust_brightness=.36),
@@ -72,17 +72,17 @@ ENDLESS_WEATHERS = ["VillageNoon", "VillageDusk", "Monsoon", "VillageNight", "Vi
 LEVELS = [
     dict(id="Village1", name="Red Earth", hint="The asphalt ends here. The lanes are the same.", seed=161, length_metres=2200, start_difficulty=.21, end_difficulty=.68, weather="VillageMorning",
          sections=[(.20, "Mixed", None), (.44, "Weave", None), (.56, "Breather", None), (.80, "Slalom", "Barrier"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
-         missions=[mission("NoHits"), mission("Water", .35)], roadside=["Fields", "Street", "Paddies", "Banyan", "Fields", "Well", "Grove"]),
+         missions=[mission("NoHits"), mission("Water", .35)], roadside=way(2200, "Street Banyan", "Fields Fields Grove Fields|Paddies Well Paddies Banyan Fields|Grove Fields Tower Fields", "Well Street")),
     dict(id="Village2", name="Market Morning", hint="Hay trailers line up on their way to the market.", seed=172, length_metres=2350, start_difficulty=.27, end_difficulty=.74, weather="VillageNoon",
          sections=[(.16, "Mixed", None), (.38, "Corridor", "Van"), (.58, "Crossing", None), (.68, "Breather", None), (.88, "Weave", "Van"), (1, "Mixed", "Van")], seconds_between_power_ups=24, seconds_between_toolboxes=60,
-         missions=[mission("Stars", 95), mission("Machine", machine="Mammoth")], roadside=["Bazaar", "Street", "Bazaar", "Well", "Tower", "Street", "Banyan"]),
+         missions=[mission("Stars", 95), mission("Machine", machine="Mammoth")], roadside=way(2350, "Bazaar Bazaar", "Street Bazaar Street Well|Fields Banyan Street Grove Fields|Bazaar Street Bazaar Tower Bazaar", "Tank Bazaar")),
     dict(id="Village3", name="Monsoon Lane", hint="Rain on the paddies. Potholes hide between the puddles.", seed=183, length_metres=2550, start_difficulty=.33, end_difficulty=.83, weather="Monsoon",
          sections=[(.18, "Slalom", "Pothole"), (.38, "Weave", "Pothole"), (.48, "Breather", None), (.70, "Crossing", "Pipes"), (.86, "Slalom", "Pothole"), (1, "Mixed", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
-         missions=[mission("NoHits"), mission("Health", .75)], roadside=["Paddies", "Grove", "Tank", "Paddies", "Fields", "Paddies", "Well"]),
+         missions=[mission("NoHits"), mission("Health", .75)], roadside=way(2550, "Tank Paddies", "Paddies Paddies Grove Paddies|Tank Paddies Fields Paddies Well|Grove Grove Paddies Banyan Paddies", "Banyan Tank")),
     dict(id="Village4", name="Cow-dust Hour", hint="Everyone is on the way home, and so is the bamboo.", seed=194, length_metres=2750, start_difficulty=.41, end_difficulty=.92, weather="VillageDusk",
          sections=[(.16, "Crossing", None), (.36, "Slalom", None), (.52, "Crossing", "Pipes"), (.60, "Breather", None), (.80, "Corridor", "Barrier"), (1, "Weave", None)], seconds_between_power_ups=23, seconds_between_toolboxes=60,
-         missions=[mission("Stars", 118), mission("Machine", machine="Jackrabbit")], roadside=["Banyan", "Fields", "Tower", "Tank", "Street", "Fields", "Bazaar", "Grove"]),
+         missions=[mission("Stars", 118), mission("Machine", machine="Jackrabbit")], roadside=way(2750, "Banyan Fields", "Fields Banyan Fields Grove|Well Street Fields Tower Street|Grove Tank Banyan Fields Grove", "Tower Banyan")),
     dict(id="Village5", name="Festival Night", hint="Windows glow and the road fills up. Stay calm.", seed=205, length_metres=3000, start_difficulty=.48, end_difficulty=1, weather="VillageNight",
          sections=[(.14, "Mixed", None), (.30, "Corridor", "Van"), (.44, "Slalom", None), (.52, "Breather", None), (.68, "Weave", "Barrier"), (.84, "Crossing", "Pipes"), (1, "Corridor", None)],
-         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 135)], roadside=["Street", "Bazaar", "Well", "Bazaar", "Tower", "Street", "Banyan", "Tank"]),
+         seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 135)], roadside=way(3000, "Street Bazaar", "Bazaar Street Bazaar Well Bazaar|Grove Paddies Grove Tank|Street Tower Street Bazaar|Banyan Bazaar Bazaar Street", "Tank Bazaar")),
 ]

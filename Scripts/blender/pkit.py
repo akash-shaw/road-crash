@@ -155,13 +155,16 @@ def material(row):
     """Preview of the game's material in Blender."""
     name = f"M_Palette_{row}"
     m = bpy.data.materials.get(name)
-    if m:
+    if m and m.get("rows") == palette.HEIGHT:
         return m
+    if m:                       # made when the palette had another height
+        bpy.data.materials.remove(m)
     palette.write(palette.PATH)
     img = bpy.data.images.get("T_Palette.png") or bpy.data.images.load(palette.PATH)
     img.reload()
     m = bpy.data.materials.new(name)
     m.use_nodes = True
+    m["rows"] = palette.HEIGHT
     nt = m.node_tree
     p = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     add, link = nt.nodes.new, nt.links.new

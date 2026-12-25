@@ -39,7 +39,9 @@ MESHES = {   # mesh name: (folder, material)
     "SM_Finish_Arch": ("/Game/Road", "MI_Prop"),
     **{f"SM_Obs_{n}": ("/Game/Obstacles", "MI_" + n) for n in ("Pothole", "Barrier", "Pipes", "Van")},
     **{f"SM_{n}": ("/Game/Collectibles", "MI_" + n) for n in ("Star", "Bottle", "Crown", "Toolbox")},
-    **{f"SM_FX_{n}": ("/Game/VFX", "MI_Prop") for n in ("Rubble_A", "Rubble_B", "Rubble_C", "Rubble_D", "Smoke", "Drop")},
+    **{f"SM_FX_{n}": ("/Game/VFX", "MI_Prop") for n in ("Rubble_A", "Rubble_B", "Rubble_C", "Rubble_D", "Drop")},
+    "SM_FX_Guard": ("/Game/VFX", "MI_Pickup_Bumper"), "SM_FX_Jet": ("/Game/VFX", "MI_Pickup_Jet"),
+    "SM_Garage_Room": ("/Game/Environments/Garage", "MI_Tunnel"), "SM_Garage_Turntable": ("/Game/Environments/Garage", "MI_Prop"),
     "SM_FX_Spark": ("/Game/VFX", "MI_Spark"),
     **{f"SM_Pickup_{n}": ("/Game/Collectibles", "MI_Pickup_" + n) for n in ("Jet", "Bumper", "Magnet")},
     **{f"SM_Ground_{n}": ("/Game/Environments/Countryside", "MI_Ground") for n in countryside.GROUNDS},
@@ -47,7 +49,7 @@ MESHES = {   # mesh name: (folder, material)
     "SM_Env_Windmill_Blades": ("/Game/Environments/Countryside", "MI_Blades"),
     "SM_Env_Hills": ("/Game/Environments/Countryside", "MI_Prop"),
     **{f"SM_Env_Cloud{n}": ("/Game/Environments/Countryside", "MI_Cloud") for n in ("", "_B", "_C")},
-    "SM_Road_Tunnel": ("/Game/Road", "MI_Prop"),
+    "SM_Road_Tunnel": ("/Game/Road", "MI_Tunnel"),
 }
 PALETTE = {  # instances of M_Palette: (folder, row in Scripts/blender/palette.py)
     "MI_Badger": ("/Game/Vehicles/Badger", 0), "MI_Badger_Polar": ("/Game/Vehicles/Badger", 1), "MI_Badger_NightShift": ("/Game/Vehicles/Badger", 2),
@@ -59,6 +61,13 @@ PALETTE = {  # instances of M_Palette: (folder, row in Scripts/blender/palette.p
     "MI_Van": ("/Game/Obstacles", 10), "MI_Barrier": ("/Game/Obstacles", 13), "MI_Pothole": ("/Game/Obstacles", 13), "MI_Pipes": ("/Game/Obstacles", 14),
     "MI_Star": ("/Game/Collectibles", 18), "MI_Bottle": ("/Game/Collectibles", 19), "MI_Crown": ("/Game/Collectibles", 20), "MI_Toolbox": ("/Game/Collectibles", 21),
     "MI_Pickup_Jet": ("/Game/Collectibles", 22), "MI_Pickup_Bumper": ("/Game/Collectibles", 23), "MI_Pickup_Magnet": ("/Game/Collectibles", 24),
+}
+PATTERN = {   # what is painted on the main colour of a skin: (colour, cm for one repeat, how much it glows). Pictures: SourceArt/Materials/Patterns
+    "MI_Badger": ("#FF9A1C", 52, 0), "MI_Badger_Polar": ("#A9CDF2", 60, 0), "MI_Badger_NightShift": ("#E9B13B", 46, .25),
+    "MI_Jackrabbit": ("#6FEBD6", 46, 0), "MI_Jackrabbit_Bubblegum": ("#FFD9E6", 40, 0), "MI_Jackrabbit_Lemonade": ("#FFFBD0", 46, 0),
+    "MI_Mammoth": ("#7F6DE6", 74, 0), "MI_Mammoth_Jungle": ("#8CCB55", 78, 0), "MI_Mammoth_Glacier": ("#63B4E6", 84, .10),
+    "MI_Camel": ("#FFB07A", 62, 0), "MI_Camel_Oasis": ("#F3E6B4", 50, 0), "MI_Camel_Caravan": ("#FFB93E", 46, 0),
+    "MI_Rhino": ("#5F94F7", 72, 0), "MI_Rhino_Volcano": ("#FF6420", 74, 1.6), "MI_Rhino_Savanna": ("#C48A60", 58, 0),
 }
 DRIFTING = {   # what the air can carry: (way in cm that one piece travels, times in a second, swaying in cm)
     "Snow": ((-1500, 0, -620), .34, 45), "Sand": ((-2600, 900, -60), .80, 0), "Leaf": ((-1500, 260, -420), .36, 60),
@@ -205,12 +214,36 @@ def palette():
     save(texture)
 
 
+def patterns():
+    """The patterns of the skins."""
+    names = [f"T_Pattern_{n[3:]}" for n in PATTERN]
+    import_files([os.path.join(ROOT, "SourceArt", "Materials", "Patterns", n + ".png") for n in names], "/Game/Vehicles/Patterns")
+    for n in names:
+        picture = load("/Game/Vehicles/Patterns/" + n)
+        picture.set_editor_property("srgb", False)
+        picture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        save(picture)
+
+
+def painted(name, parent, row):
+    """An instance of M_Palette: one row of the palette, and for a skin its pattern."""
+    if name not in PATTERN:
+        return instance(name, parent, {"Row": row})
+    color, size, shine = PATTERN[name]
+    skin = instance(name, parent, {"Row": row, "PatternSize": size, "PatternGlow": shine}, {"Pattern": True})
+    mel.set_material_instance_texture_parameter_value(skin, "PatternMask", load(f"/Game/Vehicles/Patterns/T_Pattern_{name[3:]}"))
+    mel.set_material_instance_vector_parameter_value(skin, "PatternColor", linear(color))
+    save(skin)
+    return skin
+
+
 def textures():
-    import_files([os.path.join(ROOT, "SourceArt", "Materials", "T_Surface_Masks.png")], "/Game/Materials")
-    masks = load("/Game/Materials/T_Surface_Masks")
-    masks.set_editor_property("srgb", False)
-    masks.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
-    save(masks)
+    for n in ("T_Surface_Masks", "T_Puffs"):
+        import_files([os.path.join(ROOT, "SourceArt", "Materials", n + ".png")], "/Game/Materials")
+        masks = load("/Game/Materials/" + n)
+        masks.set_editor_property("srgb", False)
+        masks.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        save(masks)
     names = [f[5:-4] for f in sorted(os.listdir(os.path.join(ROOT, "SourceArt", "UI"))) if f.startswith("T_UI_")]
     import_files([os.path.join(ROOT, "SourceArt", "UI", f"T_UI_{n}.png") for n in names], "/Game/UI")
     for n in names:
@@ -219,8 +252,21 @@ def textures():
         icon.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
         icon.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
         icon.set_editor_property("never_stream", True)
-        icon.set_editor_property("address_x", unreal.TextureAddress.TA_WRAP if n == "Stripes" else unreal.TextureAddress.TA_CLAMP)
+        icon.set_editor_property("address_x", unreal.TextureAddress.TA_WRAP if n in ("Stripes", "Backdrop", "RoadStrip") else unreal.TextureAddress.TA_CLAMP)
         save(icon)
+    import_files([os.path.join(ROOT, "SourceArt", "UI", f"T_Card_{n}.png") for n in cards()], "/Game/UI/Cards")
+    for n in cards():                                      # photographs, compressed like any other picture
+        card = load(f"/Game/UI/Cards/T_Card_{n}")
+        card.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        card.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+        card.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+        card.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+        save(card)
+
+
+def cards():
+    """The environments, and the endless journey, that have a picture for the screens."""
+    return [f[7:-4] for f in sorted(os.listdir(os.path.join(ROOT, "SourceArt", "UI"))) if f.startswith("T_Card_")]
 
 
 def fonts():
@@ -338,7 +384,8 @@ def master():
     flash = g.node("ScalarParameter", parameter_name="Flash", default_value=0, use_custom_primitive_data=True, primitive_data_index=0)
     glow = g.plus(g.times(base, g.plus(g.scalar("Glow", 0), g.times(g.weather("Lift"), g.scalar("Lifted", 0)))), flash)
     # Windows and lamps are painted with alpha 0. They burn at night.
-    lit = g.times(g.node("OneMinus", {"": (vertex, "A")}), g.weather("Night"))
+    lamps = g.node("OneMinus", {"": (vertex, "A")})
+    lit = g.switch("AlwaysLit", lamps, g.times(lamps, g.weather("Night")))
     glow = g.plus(glow, g.times(lit, g.color("LampColor", (2.2, 1.15, .36))))
     g.out(base, "BASE_COLOR")
     g.out(glow, "EMISSIVE_COLOR")
@@ -386,6 +433,20 @@ def palette_master():
     paint, surface = look(0), look(.5)
     shaded = g.node("Multiply", {"A": g.node("Multiply", {"A": paint, "B": g.node("VertexColor")}), "B": g.number(1.11)})     # the meshes keep 10% in reserve for light edges
     base = g.node("Power", {"Base": g.node("Saturate", {"": shaded})}, const_exponent=2.2)
+    # The pattern of a skin is laid on from the side that a face looks to, and only on its main paint, the first slot.
+    at = g.node("VertexInterpolator", {"VS": g.node("PreSkinnedPosition")})
+    faces = g.node("VertexInterpolator", {"VS": g.node("PreSkinnedNormal")})
+    blanket = g.node("Custom", code="float3 n = abs(Faces); return (n.x > max(n.y, n.z) ? float2(At.y, -At.z) : n.z > n.y ? At.xy : float2(At.x, -At.z)) / Size;", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    blanket.set_editor_property("inputs", [fill(unreal.CustomInput(), input_name="At"), fill(unreal.CustomInput(), input_name="Faces"), fill(unreal.CustomInput(), input_name="Size")])
+    for source, pin in ((at, "At"), (faces, "Faces"), (g.scalar("PatternSize", 50), "Size")):
+        if not mel.connect_material_expressions(source, "", blanket, pin):
+            raise RuntimeError("Cannot connect the pattern")
+    spot = g.node("TextureSampleParameter2D", {"UVs": blanket}, parameter_name="PatternMask", texture=load("/Game/Vehicles/Patterns/T_Pattern_Badger"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    here = g.times((spot, "R"), g.node("Step", {"Y": u, "X": g.number(1 / 32)}))
+    shade = g.node("ComponentMask", {"": g.node("VertexColor")}, r=True, g=False, b=False, a=False)
+    second = g.times(g.color("PatternColor", (1, 1, 1)), g.times(shade, shade))
+    plain = base
+    base = g.switch("Pattern", g.node("LinearInterpolate", {"A": base, "B": second, "Alpha": here}), plain)
     # A soft light along the outline lifts the object off the road. Low goes without it.
     fresnel = g.node("Fresnel", exponent=3.5, base_reflect_fraction=0)
     rim = g.node("Multiply", {"A": g.node("Multiply", {"A": fresnel, "B": g.scalar("Rim", .22)}), "B": g.color("RimColor", (.62, .82, 1.0))})
@@ -396,6 +457,7 @@ def palette_master():
     glow = g.node("Multiply", {"A": g.node("Multiply", {"A": base, "B": (surface, "B")}), "B": g.scalar("GlowStrength", 1)})
     g.out(base, "BASE_COLOR")
     # In the dark, everything on the road keeps some light of its own, and lamps burn brighter.
+    glow = g.switch("Pattern", g.plus(glow, g.times(second, g.times(here, g.scalar("PatternGlow", 0)))), glow)
     glow = g.plus(g.times(glow, g.node("Add", {"A": g.weather("Night")}, const_b=1)), g.times(base, g.weather("Lift")))
     g.out(g.plus(g.plus(glow, rim), hit), "EMISSIVE_COLOR")
     g.out((surface, "R"), "ROUGHNESS")
@@ -425,7 +487,7 @@ def sky():
     # Height above the horizon, seen from the middle of the dome
     ray = g.node("Normalize", {"VectorInput": g.node("Subtract", {"A": g.node("WorldPosition"), "B": g.node("CameraPositionWS")})})
     up = g.node("Saturate", {"": g.node("ComponentMask", {"": ray}, r=False, g=False, b=True, a=False)})
-    height = g.node("Power", {"Base": up}, const_exponent=.62)
+    height = g.node("Power", {"Base": up}, const_exponent=.46)
     clear = g.node("LinearInterpolate", {"A": g.color("Horizon", SKY_HORIZON), "B": g.color("Top", SKY_TOP), "Alpha": height})
     # The sun or the moon above the road, with a glow around it
     # Measured with more weight on the height, because the wide view stretches things near the top of the screen.
@@ -433,6 +495,7 @@ def sky():
     size = g.scalar("DiscSize", 0)
     disc = g.node("SmoothStep", {"Min": g.node("Multiply", {"A": size}, const_b=.110), "Max": g.node("Multiply", {"A": size}, const_b=.098), "Value": away})
     halo = g.node("Multiply", {"A": g.node("Power", {"Base": g.node("Saturate", {"": g.node("OneMinus", {"": g.node("Divide", {"A": away}, const_b=.75)})})}, const_exponent=4)}, const_b=.32)
+    halo = g.times(halo, g.node("OneMinus", {"": g.node("Multiply", {"A": g.weather("Night")}, const_b=.62)}))      # a moon must not wash out the night
     sky_light = g.plus(clear, g.times(g.color("Disc", (0, 0, 0)), g.plus(disc, halo)))
     # One star in some of the cells of a grid over the sky
     code = """float2 p = Ray.yz / max(Ray.x, 0.05) * 34.0; float2 c = floor(p); float2 f = frac(p) - 0.5;
@@ -514,18 +577,42 @@ def dust():
     g.material.set_editor_property("used_with_instanced_static_meshes", True)
     g.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     g.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    uv = g.node("TextureCoordinate")
     axis = g.node("Transform", {"": g.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 1, 0))}, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
                   transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     left = g.node("VertexInterpolator", {"VS": g.node("Distance", {"A": axis, "B": g.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))})})
-    place = g.node("Add", {"A": g.node("Multiply", {"A": uv}, const_b=.16), "B": g.node("VertexInterpolator", {"VS": g.node("PerInstanceRandom")})})
-    cloud = (g.node("TextureSample", {"UVs": place}, texture=load("/Game/Materials/T_Surface_Masks"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS), "B")
-    away = g.node("Multiply", {"A": g.node("Distance", {"A": uv, "B": g.node("Constant2Vector", r=.5, g=.5)})}, const_b=2)
-    ragged = g.node("Add", {"A": away, "B": g.node("Multiply", {"A": g.node("Subtract", {"A": cloud}, const_b=.5)}, const_b=.9)})
-    soft = g.times(g.node("SmoothStep", {"Min": g.number(1), "Max": g.number(.1), "Value": ragged}), g.node("SmoothStep", {"Min": g.number(1), "Max": g.number(.7), "Value": away}))
-    g.out(g.times(g.color("DustColor", (.62, .43, .25)), g.weather("Dust")), "EMISSIVE_COLOR")
-    g.out(g.node("Multiply", {"A": g.times(soft, left)}, const_b=.75), "OPACITY")
+    # Every puff takes one of the four clouds in the texture. The sprite's V goes up, the picture's goes down.
+    cell = g.node("Custom", code="float c = floor(frac(Own * 7.13) * 3.999); return (float2(UV.x, 1 - UV.y) + float2(fmod(c, 2), floor(c * 0.5))) * 0.5;", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    cell.set_editor_property("inputs", [fill(unreal.CustomInput(), input_name="UV"), fill(unreal.CustomInput(), input_name="Own")])
+    for source, pin in ((g.node("TextureCoordinate"), "UV"), (g.node("PerInstanceRandom"), "Own")):
+        if not mel.connect_material_expressions(source, "", cell, pin):
+            raise RuntimeError("Cannot connect the puffs")
+    puff = g.node("TextureSample", {"UVs": g.node("VertexInterpolator", {"VS": cell})}, texture=load("/Game/Materials/T_Puffs"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    # It wears away from its thin parts, as real dust does, and does not only fade.
+    worn = g.node("Multiply", {"A": g.node("OneMinus", {"": left})}, const_b=.80)
+    shape = g.node("SmoothStep", {"Min": worn, "Max": g.node("Add", {"A": worn}, const_b=.42), "Value": (puff, "G")})
+    light = g.node("LinearInterpolate", {"Alpha": (puff, "R")}, const_a=.34, const_b=.80)
+    g.out(g.times(g.times(g.color("DustColor", (.62, .43, .25)), light), g.weather("Dust")), "EMISSIVE_COLOR")
+    g.out(g.times(g.times(shape, g.node("Saturate", {"": g.node("Multiply", {"A": left}, const_b=2.2)})), g.scalar("Thickness", .70)), "OPACITY")
     return g.finish()
+
+
+def glare():
+    """The daylight at the end of a tunnel. It opens from the middle, and is a plain sheet of light at full strength."""
+    g = Graph("/Game/Materials/M_Glare")
+    g.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    g.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    away = g.node("Multiply", {"A": g.node("Distance", {"A": g.node("TextureCoordinate"), "B": g.node("Constant2Vector", r=.35, g=.5)})}, const_b=1.5)
+    g.out(g.color("Color", (.8, .9, 1)), "EMISSIVE_COLOR")
+    g.out(g.node("Saturate", {"": g.node("Subtract", {"A": g.node("Multiply", {"A": g.scalar("Glare", 0)}, const_b=2.4), "B": away})}), "OPACITY")
+    return g.finish()
+
+
+def smoke_paint():
+    """Dark smoke of a broken machine, as bright as the dust of the weather, so that it does not shine at night."""
+    paint = instance("MI_Smoke", load("/Game/Materials/M_Dust"), {"Thickness": .72})
+    mel.set_material_instance_vector_parameter_value(paint, "DustColor", unreal.LinearColor(.17, .16, .18, 1))
+    save(paint)
+    return paint
 
 
 def headlights():
@@ -567,7 +654,7 @@ def screen_dust():
 
 def env_materials(*names):
     """Only the materials of the environments after the countryside, or of some of them. Leaves the others alone."""
-    parent, painted = load("/Game/Materials/M_Stylized"), load("/Game/Materials/M_Palette")
+    parent, palette_paint = load("/Game/Materials/M_Stylized"), load("/Game/Materials/M_Palette")
     if any("M_Sea" in e.MATERIALS.values() for e in NEW) and not library.does_asset_exist("/Game/Materials/M_Sea"):
         sea()
     for env in NEW:
@@ -577,7 +664,7 @@ def env_materials(*names):
         grass = look.pop("Grass", False)
         instance(f"MI_{env.ID}_Ground", parent, look, {"SurfaceDetail": True, "Grass": grass})
         for item, (_, row) in env.OBSTACLES.items():
-            instance(f"MI_{env.ID}_{item}", painted, {"Row": row})
+            instance(f"MI_{env.ID}_{item}", palette_paint, {"Row": row})
     for name in DRIFTING:
         if f"SM_FX_{name}" in MESHES and not library.does_asset_exist(f"/Game/Materials/M_FX_{name}"):
             drifting(name, *DRIFTING[name])
@@ -588,6 +675,7 @@ def materials():
     parent = master()
     detail = {"SurfaceDetail": True}
     instance("MI_Prop", parent)
+    instance("MI_Tunnel", parent, switches={"AlwaysLit": True})
     instance("MI_Broken", parent, {"Lifted": .5}, {"Bend": True})
     instance("MI_Foliage", parent, {"Specular": .12}, {"Leaves": True})
     instance("MI_Blades", parent, switches={"Spin": True})
@@ -597,11 +685,13 @@ def materials():
     instance("MI_Ground", parent, {"DetailTiling": .22, "DetailStrength": 1.1, "PatchTiling": .037, "PatchStrength": .8, "Specular": .1}, {**detail, "Grass": True})
     blob = shadow()
     sky()
-    painted = palette_master()
+    patterns()
+    palette_paint = palette_master()
     for name, (_, row) in PALETTE.items():
-        instance(name, painted, {"Row": row})
+        painted(name, palette_paint, row)
     env_materials()
-    for name, shape, material in (("SM_FX_Shadow", "Plane", blob), ("SM_FX_Headlights", "Plane", headlights()), ("SM_FX_Rain", "Cube", rain()), ("SM_FX_Dust", "Plane", dust())):
+    for name, shape, material in (("SM_FX_Shadow", "Plane", blob), ("SM_FX_Headlights", "Plane", headlights()), ("SM_FX_Rain", "Cube", rain()), ("SM_FX_Dust", "Plane", dust()),
+                                  ("SM_FX_SmokePuff", "Plane", smoke_paint()), ("SM_FX_Glare", "Plane", glare())):
         if not library.does_asset_exist(f"/Game/VFX/{name}"):
             library.duplicate_asset(f"/Engine/BasicShapes/{shape}", f"/Game/VFX/{name}")
         simple = load(f"/Game/VFX/{name}")
@@ -610,16 +700,28 @@ def materials():
         save(simple)
 
 
-SOUNDS = ("Drill_Loop", "Crumble_Loop", "Star", "Water", "Crash", "LowHealth", "LowWater", "Failed", "Completed", "PowerUp", "Repair", "Click", "Unlock")
+LOOPS = ("Drill_", "Air_", "Music_", "Crumble_Loop")
+MUSIC = {"Countryside": "OpenRoad", "Beachside": "OpenRoad", "Village": "OpenRoad", "Snow": "HighGround", "Mountains": "HighGround", "ModernCity": "CityWorks", "Desert": "RedDust"}
+WEATHER_SOUND = {"Air_Rain": ("Rain", "BeachShower", "Monsoon", "CityRain"), "Air_Night": ("Night", "BeachNight", "VillageNight", "DesertNight"),
+                 "Air_Storm": ("Snowfall", "SnowNight", "Sandstorm", "MountainStorm")}
+THUNDER = ("Monsoon", "MountainStorm")
 
 
-def sounds():
-    import_files([os.path.join(ROOT, "SourceArt", "Audio", f"SW_{n}.wav") for n in SOUNDS], "/Game/Audio")
-    for n in SOUNDS:
-        wave = load(f"/Game/Audio/SW_{n}")
-        wave.set_editor_property("looping", n.endswith("Loop"))
-        # Short sounds stay in memory, so the first one played does not cause a hitch.
-        wave.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.RETAIN_ON_LOAD)
+def sound(name):
+    return load("/Game/Audio/SW_" + name)
+
+
+def sounds(*names):
+    """Every file in SourceArt/Audio. With names: only those that begin so."""
+    files = [f for f in sorted(os.listdir(os.path.join(ROOT, "SourceArt", "Audio"))) if f.endswith(".wav") and (not names or f[3:-4].startswith(names))]
+    import_files([os.path.join(ROOT, "SourceArt", "Audio", f) for f in files], "/Game/Audio")
+    for f in files:
+        wave, name = load("/Game/Audio/" + f[:-4]), f[3:-4]
+        wave.set_editor_property("looping", name.startswith(LOOPS))
+        # Short sounds stay in memory, so the first one played does not cause a hitch. Long ones are read while they play.
+        long_one = name.startswith(("Air_", "Music_"))
+        wave.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.LOAD_ON_DEMAND if long_one else unreal.SoundWaveLoadingBehavior.RETAIN_ON_LOAD)
+        wave.set_editor_property("compression_quality", 30 if name.startswith("Air_") else 40)
         save(wave)
 
 
@@ -668,7 +770,7 @@ def skins():
     """Paint for machines and skins that have none yet."""
     for name, (folder, row) in PALETTE.items():
         if folder.startswith("/Game/Vehicles") and not library.does_asset_exist(f"{folder}/{name}"):
-            instance(name, load("/Game/Materials/M_Palette"), {"Row": row})
+            painted(name, load("/Game/Materials/M_Palette"), row)
 
 
 def machines():
@@ -702,13 +804,15 @@ def machines():
         for key in ("wheel_radius", "drill_tip", "track_width", "turns_per_second", "strokes_per_second", "stroke", "liveliness"):
             asset.set_editor_property(key, fresh.get_editor_property(key))
         values = {k: unreal.Vector(*v) if k == "drill_tip" else v for k, v in spec.items() if k not in ("stats", "skins")}
-        for key, value in dict(id=name, name=title_of(name), parts=parts, skins=skins, stats=stats, belt=belt, **values).items():
+        for key, value in dict(id=name, name=title_of(name), work_sound=sound("Drill_" + name), parts=parts, skins=skins, stats=stats, belt=belt, **values).items():
             asset.set_editor_property(key, value)
         save(asset)
         made.append(asset)
 
     pawn = blueprint("BP_DrillMachine", "/Game/Vehicles/Drill", unreal.DrillMachine)
     unreal.get_default_object(pawn.generated_class()).get_editor_property("impact").set_editor_property("static_mesh", mesh("SM_Road_Impact"))
+    for part, n in dict(workshop="SM_Garage_Room", turntable="SM_Garage_Turntable", guard="SM_FX_Guard", jet="SM_FX_Jet", magnet="SM_Pickup_Magnet").items():
+        unreal.get_default_object(pawn.generated_class()).get_editor_property(part).set_editor_property("static_mesh", mesh(n))
     # A plane of 1 m on the road, stretched to where the headlights shine
     fill(unreal.get_default_object(pawn.generated_class()).get_editor_property("headlights"), static_mesh=load("/Game/VFX/SM_FX_Headlights"),
          relative_location=unreal.Vector(760, 0, 3), relative_scale3d=unreal.Vector(12, 6.4, 1))
@@ -731,13 +835,14 @@ def title_of(name):
 def bits(cdo):
     """Meshes and limits of everything that flies. The limits come from the C++ class."""
     fresh = unreal.get_default_object(unreal.RunFeedback)
-    for key, n in dict(rubble_a="Rubble_A", rubble_b="Rubble_B", rubble_c="Rubble_C", slab="Rubble_D", smoke="Smoke", drop="Drop", spark="Spark").items():
+    for key, n in dict(rubble_a="Rubble_A", rubble_b="Rubble_B", rubble_c="Rubble_C", slab="Rubble_D", drop="Drop", spark="Spark").items():
         kind = fresh.get_editor_property(key).copy()
         kind.set_editor_property("mesh", mesh("SM_FX_" + n))
         cdo.set_editor_property(key, kind)
-    kind = fresh.get_editor_property("dust").copy()
-    kind.set_editor_property("mesh", load("/Game/VFX/SM_FX_Dust"))
-    cdo.set_editor_property("dust", kind)
+    for key, n in dict(dust="Dust", smoke="SmokePuff").items():
+        kind = fresh.get_editor_property(key).copy()
+        kind.set_editor_property("mesh", load("/Game/VFX/SM_FX_" + n))
+        cdo.set_editor_property(key, kind)
 
 
 WEATHER_KEYS = ("sky_top", "horizon", "disc", "disc_size", "stars", "clouds", "sun", "sun_intensity", "sun_direction", "ambient", "ambient_intensity", "night", "lift", "dust_brightness", "rain",
@@ -758,7 +863,8 @@ def environment(*names):
             for key in WEATHER_KEYS:
                 asset.set_editor_property(key, fresh.get_editor_property(key))
             values = {k: unreal.Rotator(0, *v) if k == "sun_direction" else mesh("SM_FX_" + v) if k == "particles" else unreal.LinearColor(*v, 1) if isinstance(v, tuple) else v for k, v in spec.items()}
-            save(fill(asset, id=name, **values))
+            heard = [n for n, where in WEATHER_SOUND.items() if name in where]
+            save(fill(asset, id=name, sound=sound(heard[0]) if heard else None, strike=sound("Thunder") if name in THUNDER else None, **values))
     for env in chosen:
         full = lambda n: n if n.startswith("SM_") else f"{env.PREFIX}_{n}"
         ground = "SM_Ground_" if env is countryside else env.PREFIX + "_Ground_"
@@ -779,7 +885,7 @@ def environment(*names):
             more = dict(damage_meshes=[mesh(f"{env.PREFIX}_Damage_{n}") for n in "ABCD"], rubble=[mesh(f"{env.PREFIX}_Rubble_{n}") for n in "ABCD"],
                         items={items[k]: mesh(f"{env.PREFIX}_Obs_{n}") for k, (n, _) in env.OBSTACLES.items()}, dust_color=unreal.LinearColor(*env.DUST, 1), puff_color=unreal.LinearColor(*env.PUFF, 1))
         save(fill(data(unreal.EnvironmentDefinition, f"{env.FOLDER}/DA_{env.ID}"), meshes=grounds + [mesh(full(n)) for n in env.SCENERY],
-                  roads=[mesh(("SM_Road_Segment" if env is countryside else env.PREFIX + "_Road") + n) for n in ("", "_B", "_C")], hills=mesh(env.PREFIX + "_Hills"), sections=made,
+                  roads=[mesh(("SM_Road_Segment" if env is countryside else env.PREFIX + "_Road") + n) for n in ("", "_B", "_C")], hills=mesh(env.PREFIX + "_Hills"), sections=made, air=sound("Air_" + env.ID), music=sound("Music_" + MUSIC[env.ID]),
                   endless_roadside=env.ENDLESS, ground_heights=ground_heights(env.ID), ground_step=125, endless_weathers=[weather(n) for n in env.ENDLESS_WEATHERS], **more))
 
 
@@ -805,12 +911,21 @@ def campaign():
 
 
 def screen_style():
-    names = [f[5:-4] for f in sorted(os.listdir(os.path.join(ROOT, "SourceArt", "UI"))) if f.startswith("T_UI_") and f[5:-4] not in ("Logo", "Stripes")]
+    names = [f[5:-4] for f in sorted(os.listdir(os.path.join(ROOT, "SourceArt", "UI"))) if f.startswith("T_UI_") and f[5:-4] not in ("Logo", "Stripes", "Backdrop", "RoadStrip")]
     style = data(unreal.ScreenStyle, "/Game/UI/DA_ScreenStyle")
     save(fill(style, title_font=load("/Game/UI/Fonts/Bungee_Regular_Font"), text_font=load("/Game/UI/Fonts/BarlowCondensed_Bold_Font"), icons={n: load("/Game/UI/T_UI_" + n) for n in names},
               logo=load("/Game/UI/T_UI_Logo"), stripes=load("/Game/UI/T_UI_Stripes"), dust_material=load("/Game/UI/M_UI_Dust"),
-              click_sound=load("/Game/Audio/SW_Click"), unlock_sound=load("/Game/Audio/SW_Unlock")))
+              backdrop=load("/Game/UI/T_UI_Backdrop"), road_strip=load("/Game/UI/T_UI_RoadStrip"), postcards={n: load(f"/Game/UI/Cards/T_Card_{n}") for n in cards()},
+              **{key + "_sound": sound(n) for key, n in dict(click="Click", back="Back", stamp="Stamp", tick="Tick", crown="Crown", new_best="NewBest", unlock="Unlock").items()}))
     return style
+
+
+def workshop_light():
+    """The light of the garage: a warm lamp from the front and the left, and cool shade."""
+    asset = data(unreal.WeatherDefinition, "/Game/Environments/Weather/DA_Weather_Workshop")
+    save(fill(asset, id="Workshop", name="Workshop", horizon=unreal.LinearColor(.02, .035, .06, 1), sky_top=unreal.LinearColor(.02, .035, .06, 1), sun=unreal.LinearColor(1, .90, .74, 1), sun_intensity=3.4,
+              sun_direction=unreal.Rotator(0, -48, 148), ambient=unreal.LinearColor(.72, .84, 1, 1), ambient_intensity=.75, clouds=unreal.LinearColor(.1, .1, .1, 1)))
+    return asset
 
 
 def road_blueprint():
@@ -822,7 +937,7 @@ def road_blueprint():
                           item.VAN: mesh("SM_Obs_Van"), item.STAR: mesh("SM_Star"), item.WATER: mesh("SM_Bottle"), item.WATER_JET: mesh("SM_Pickup_Jet"),
                           item.BUMPER: mesh("SM_Pickup_Bumper"), item.MAGNET: mesh("SM_Pickup_Magnet"), item.TOOLBOX: mesh("SM_Toolbox")},
              item_variants={item.VAN: 3},
-             finish_mesh=mesh("SM_Finish_Arch"), tunnel_mesh=mesh("SM_Road_Tunnel"), shadow_mesh=load("/Game/VFX/SM_FX_Shadow"))
+             finish_mesh=mesh("SM_Finish_Arch"), tunnel_mesh=mesh("SM_Road_Tunnel"), shadow_mesh=load("/Game/VFX/SM_FX_Shadow"), glare_mesh=load("/Game/VFX/SM_FX_Glare"))
     finish(road)
 
 
@@ -835,15 +950,17 @@ def blueprints():
     weather = blueprint("BP_Weather", "/Game/Environments", unreal.WeatherView)
     clouds = [((21000, -9000, 6500), 5), ((22500, 5500, 7800), 6), ((16000, 14000, 6000), 5), ((14000, -17000, 7500), 6), ((24000, -1500, 9800), 4.5)]
     cdo = defaults(weather, parameters=load("/Game/Materials/MPC_Weather"), sky_mesh=load("/Engine/BasicShapes/Sphere"), sky_material=load("/Game/Materials/M_Sky"),
-                   cloud_meshes=[mesh("SM_Env_Cloud" + n) for n in ("", "_B", "_C")], rain_mesh=load("/Game/VFX/SM_FX_Rain"),
+                   cloud_meshes=[mesh("SM_Env_Cloud" + n) for n in ("", "_B", "_C")], rain_mesh=load("/Game/VFX/SM_FX_Rain"), workshop_light=workshop_light(),
                    clouds=[unreal.Transform(unreal.Vector(*at), unreal.Rotator(0, 0, 0), unreal.Vector(s, s, s)) for at, s in clouds])
     cdo.get_editor_property("ambient").set_editor_property("cubemap", load("/Engine/MapTemplates/Sky/DaylightAmbientCubemap"))
     finish(weather)
 
     feedback = blueprint("BP_RunFeedback", "/Game/VFX", unreal.RunFeedback)
-    cdo = defaults(feedback, **{key: load(f"/Game/Audio/SW_{n}") for key, n in dict(
-        drill_loop="Drill_Loop", crumble_loop="Crumble_Loop", star_sound="Star", water_sound="Water", crash_sound="Crash",
-        low_health_sound="LowHealth", low_water_sound="LowWater", failed_sound="Failed", completed_sound="Completed", power_up_sound="PowerUp", repair_sound="Repair").items()})
+    item = unreal.TrackItem
+    cdo = defaults(feedback, hit_sounds={item.POTHOLE: sound("Hit_Pothole"), item.BARRIER: sound("Hit_Barrier"), item.PIPES: sound("Hit_Pipes"), item.VAN: sound("Hit_Van")}, **{key: sound(n) for key, n in dict(
+        crumble_loop="Crumble_Loop", star_sound="Star", water_sound="Water", smash_sound="Smash", bumper_sound="Bumper", power_up_end_sound="PowerUpEnd", start_sound="Start", lane_sound="Lane",
+        tunnel_sound="Tunnel", finale_sound="Finale", low_health_sound="LowHealth", low_water_sound="LowWater", failed_sound="Failed", completed_sound="Completed", power_up_sound="PowerUp", repair_sound="Repair").items()})
+    cdo.get_editor_property("soundscape").set_editor_property("menu_music", sound("Music_Workshop"))
     bits(cdo)
     fog = cdo.get_editor_property("fog")
     fog.set_editor_property("fog_height_falloff", .001)
@@ -912,7 +1029,7 @@ def game_map():
 
 
 def run(*steps):
-    known = {"palette": palette, "meshes": meshes, "textures": textures, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "road_blueprint": road_blueprint, "palette_master": palette_master, "machines": machines, "skins": skins, "sounds": sounds, "blueprints": blueprints, "map": game_map}
+    known = {"palette": palette, "meshes": meshes, "textures": textures, "screen_style": screen_style, "fonts": fonts, "environment": environment, "campaign": campaign, "screen_dust": screen_dust, "materials": materials, "env_materials": env_materials, "sea": sea, "road_blueprint": road_blueprint, "palette_master": palette_master, "patterns": patterns, "machines": machines, "skins": skins, "sounds": sounds, "blueprints": blueprints, "map": game_map}
     for step in steps:
         name, _, choice = step.partition(":")      # "meshes:SM_Obs,SM_Star" builds only those
         known[name](*filter(None, choice.split(",")))

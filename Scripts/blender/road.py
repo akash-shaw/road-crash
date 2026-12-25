@@ -203,14 +203,19 @@ def lump(k, at, r, h, color, rnd, n=5):
 
 
 def road_damage(letter, seed, name="SM_Road_Damage_"):
-    """1 m of broken road, 1.3 m with the overlap: uneven earth with the bites of the drill across it, a broken edge in
-    layers, and slabs of asphalt of different sizes. The overlapping ends are the same on every piece, also turned round."""
+    """1 m of broken road, 1.3 m with the overlap: two furrows with a crumbling ridge between them, an edge that is bitten
+    out here and juts in there, its layers, and slabs of asphalt of different sizes. The overlapping ends are the same on
+    every piece, also turned round."""
     k = Kit(name + letter)
     rnd = random.Random(seed)
     xs = [-.65, -.35, -.21, -.07, .07, .21, .35, .65]
     half = list(BED)
     ys = [-y for y in reversed(half)] + half[1:]
     m = len(half) - 1
+    # How far the edge is broken away (more) or still stands (less), in metres, for each side
+    bay = {1: {"A": .13, "B": -.15, "C": .05, "D": -.04}[letter], -1: {"A": -.07, "B": .06, "C": -.17, "D": .14}[letter]}
+    centre = {t: rnd.uniform(-.10, .10) for t in (1, -1)}
+    broken = lambda x, t: bay[t] * max(0, 1 - ((x - centre[t]) / .36) ** 2)
     bm = bmesh.new()
     tag = bm.verts.layers.int.new("i")
     rows, shades = [], []
@@ -223,8 +228,9 @@ def road_damage(letter, seed, name="SM_Road_Damage_"):
             dy = 0
             if middle and q:
                 dy = rnd.uniform(-.055, .055) if q in (3, 4) else rnd.uniform(-.05, .05) if q == 5 else rnd.uniform(-.04, .04) if q < 3 else 0
+                dy += broken(x, 1 if y > 0 else -1) * (y / abs(y)) * {2: .5, 6: .8}.get(q, 1 if q > 2 else 0)
             v = bm.verts.new((x + (rnd.uniform(-.03, .03) if middle and q < 5 else 0), y + dy, .026 - .006 * i / 7 + (rnd.uniform(-.004, .004) if middle else 0)))
-            c = rgb(T["bed"][q])
+            c = rgb(T["bed"][q]) * {0: 1.16, 1: 1.0, 2: .84}.get(q, 1)
             if middle and q < 4:
                 c = c * (1 + rnd.uniform(-.10, .10) + sum(t * max(0, 1 - math.hypot(x - px, y - py) / r) for px, py, r, t in patch))
             elif middle:
@@ -239,11 +245,10 @@ def road_damage(letter, seed, name="SM_Road_Damage_"):
     look = {tuple(round(q, 5) for q in v.co): shades[v[tag]] for v in bm.verts}
     k.add(bm, lambda co, nn, f: look[tuple(round(q, 5) for q in co)], outward=False, ao=False)
 
-    side = rnd.choice((1, -1))
-    for i in range(4):          # bites of the drill: short dark gouges, each with a lip of pushed-up earth
-        side = -side
-        x0, y0 = -.42 + .27 * i + rnd.uniform(-.07, .07), side * rnd.uniform(.05, .30)
-        wide, bow, yaw = rnd.uniform(.07, .19), rnd.uniform(.0, .045), rnd.uniform(-.45, .45)
+    for i in range(6):          # bites of the two drills: short dark gouges, each with a lip of pushed-up earth
+        side = 1 if i % 2 else -1
+        x0, y0 = -.40 + .15 * i + rnd.uniform(-.06, .06), side * rnd.uniform(.26, .40)
+        wide, bow, yaw = rnd.uniform(.08, .17), rnd.uniform(.02, .07), rnd.uniform(-.40, .40)
         deep = rnd.uniform(.03, .055)
         bm = bmesh.new()
         strip = []
@@ -269,7 +274,7 @@ def road_damage(letter, seed, name="SM_Road_Damage_"):
             a, b, g = x, x + w, .013
             x = b
             size = smoothstep(.12, .45, w)
-            deep = rnd.uniform(.61, .70) + .05 * (1 - size) + push[c]
+            deep = rnd.uniform(.61, .70) + .05 * (1 - size) + push[c] + broken((a + b) / 2, s)
             out = deep + .19 + .27 * size + rnd.uniform(-.03, .05)
             mid = a + w * rnd.uniform(.35, .65)
             pts = [(a + g + rnd.uniform(0, .02), s * (deep + rnd.uniform(0, .07))), (mid, s * (deep + rnd.uniform(-.11, .02) * (.4 + size))), (b - g - rnd.uniform(0, .02), s * (deep + rnd.uniform(0, .07))),
@@ -283,9 +288,12 @@ def road_damage(letter, seed, name="SM_Road_Damage_"):
             y0, y1, y2 = .88, rnd.uniform(1.08, 1.16), rnd.uniform(1.22, 1.42)
             ribbon(k, [(x, s * y0), (x + rnd.uniform(-.10, .10), s * y1), (x + rnd.uniform(-.24, .24), s * y2)], .038, "#3A3F4D", .006, ends=.15)
         # a broken piece in the trench and one on the road
-        for x, y, r, h in ((rnd.uniform(-.4, .4), rnd.uniform(.40, .54), rnd.uniform(.07, .125), .10), (rnd.uniform(-.4, .4), rnd.uniform(1.02, 1.24), rnd.uniform(.03, .055), .045)):
+        for x, y, r, h in ((rnd.uniform(-.4, 0), rnd.uniform(.34, .54), rnd.uniform(.09, .165), .12), (rnd.uniform(.1, .45), rnd.uniform(.16, .50), rnd.uniform(.04, .08), .08), (rnd.uniform(-.4, .4), rnd.uniform(1.02, 1.24), rnd.uniform(.03, .055), .045)):
             pts = [(x + r * rnd.uniform(.8, 1.2) * math.cos(TAU * i / 4 + .5), s * y + r * rnd.uniform(.7, 1.1) * math.sin(TAU * i / 4 + .5)) for i in range(4)]
             plate(k, pts, h, h * .55, .05, rnd.uniform(.95, 1.15), (1, 0, 0, 1))
+    for x in (-.34, .02, .36):                                  # what is left standing between the drills
+        r = rnd.uniform(.08, .14)
+        lump(k, (x + rnd.uniform(-.09, .09), rnd.uniform(-.09, .09)), r, r * .6, mix(*T["clods"], rnd.uniform(0, .5)), rnd, 6)
     spots = [(-.52, .30), (.50, -.28), (-.12, -.46), (.20, .12), (.05, .50), (-.30, -.08), (.34, .42)]
     for i, (x, y) in enumerate(spots):                          # clods of earth and a few stones
         big = i < 3
@@ -363,6 +371,30 @@ def finish_arch():
     for sx in (1, -1):
         pillow(k, star_outline(.80, .44, 3), [(.02, 1.0), (.10, .84), (.15, .45)], GOLD, "#FFE98A",
                xf((sx * thick / 2, 0, low(0) + h / 2 + .06), (0, 0, 0 if sx > 0 else 180)))
+    # The way to it is dressed up too: pennants on both sides, and balloons at the posts
+    colors = (YELLOW, TEAL, ORANGE, CREAM)
+    for s in (1, -1):
+        for i in range(4):
+            x = -5.5 - 6.5 * i
+            k.tube([(x, s * 5.75, -1.2), (x, s * 5.75, 3.1)], .055, 6, CREAM)
+            k.revolve([(0, 3.05), (.11, 3.12), (.11, 3.22), (0, 3.30)], 8, "z", (x, s * 5.75, 0), GOLD)
+            x1 = x + (6.5 if i else 5.3)
+            y1, z1 = (5.75, 3.05) if i else (4.85, 4.6)
+            line = [(x + (x1 - x) * t, s * (5.75 + (y1 - 5.75) * t), 3.05 + (z1 - 3.05) * t - 1.8 * t * (1 - t)) for t in (0, .2, .4, .6, .8, 1)]
+            k.tube(line, .014, 3, CREAM, ao=False)
+            for j in range(5):
+                (xa, ya, za), (xb, yb, zb) = line[j], line[j + 1]
+                xm, ym, zm = (xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2
+                bm = bmesh.new()
+                f = bm.faces.new([bm.verts.new(p) for p in ((xm - .30, ym, zm + .02), (xm + .02, ym - s * .30, zm + .02), (xm - .10, ym - s * .10, zm - .62))])
+                f.normal_update()
+                if f.normal.x > 0:              # towards the player
+                    f.normal_flip()
+                k.add(bm, colors[(i + j) % 4], outward=False, ao=False)
+        for i, (dy, z, r) in enumerate(((.05, 7.75, .42), (-.55, 7.35, .36), (.60, 7.30, .38), (.10, 8.45, .34))):
+            y = s * (4.85 + dy)
+            k.revolve([(0, -r * 1.12), (r * .55, -r * .78), (r * .94, -r * .15), (r * .92, r * .40), (r * .52, r * .86), (0, r)], 10, "z", (0, y, z), (ORANGE, TEAL, YELLOW, CREAM)[i])
+            k.tube([(0, y, z - r), (0, s * 4.85, 6.85)], .012, 3, CREAM, ao=False)
     return k.finish(ao=.4, ao_dist=.8, top=.05, grade=.12)
 
 
@@ -501,14 +533,6 @@ def rubble(letter, seed, name="SM_FX_Rubble_"):
     return k.finish(ground=False, cull=False, ao=0, top=.10, grade=.10)
 
 
-def smoke():
-    """A dark cloud of several balls, for a broken machine."""
-    k = Kit("SM_FX_Smoke")
-    for i, (r, at) in enumerate(((.17, (0, 0, .02)), (.125, (.13, .05, -.03)), (.115, (-.12, .07, -.02)), (.11, (.01, -.13, -.03)), (.10, (.03, .06, .12)))):
-        k.blob(r, at, lambda co, nn, f: mix("#2B2D36", "#6A6E7C", smoothstep(-.7, .8, co.z)), sub=1 if i == 0 else 0, noise=.04, seed=i)
-    return k.finish(ground=False, cull=True, ao=0, top=0, grade=0, sharp=180)
-
-
 def drop():
     k = Kit("SM_FX_Drop")
     k.revolve([(0, -.045), (.030, -.030), (.042, -.002), (.026, .034), (0, .075)], 6, "z", (0, 0, -.015),
@@ -525,6 +549,6 @@ def spark():
 
 GROUPS = {
     "road": (lambda: [road_segment(), road_segment("SM_Road_Segment_B", "B"), road_segment("SM_Road_Segment_C", "C")] + [road_damage(c, s) for c, s in zip("ABCD", (11, 23, 37, 58))] + [road_impact(), finish_arch(), tunnel()],
-             [1100, 1100, 1100, 480, 480, 480, 480, 220, 1200, 1800]),
-    "fx": (lambda: [rubble("A", 1), rubble("B", 5), rubble("C", 8), rubble("D", 3)] + [smoke(), drop(), spark()], [40, 40, 40, 40, 180, 40, 40]),
+             [1100, 1100, 1100, 680, 680, 680, 680, 220, 2600, 1800]),
+    "fx": (lambda: [rubble("A", 1), rubble("B", 5), rubble("C", 8), rubble("D", 3)] + [drop(), spark()], [40, 40, 40, 40, 40, 40]),
 }

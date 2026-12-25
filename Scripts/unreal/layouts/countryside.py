@@ -3,7 +3,7 @@
 Places are in metres: along the 30 m section, and sideways from the middle of the road, right is positive. The road ends at
 4.4, its ditch at 6.4, and fields lie between 9.6 and 27.5. Buildings look towards the player and must not be turned.
 """
-from . import HIGH, MEDIUM, Section, mission
+from . import HIGH, MEDIUM, Section, mission, way
 
 ID, NAME, PREFIX, FOLDER = "Countryside", "Countryside", "SM_Env", "/Game/Environments/Countryside"
 GROUNDS = ["Segment", "Wheat", "Plough", "Green", "Yard"]
@@ -103,14 +103,14 @@ ENDLESS = ["Meadow", "Pasture", "WheatField", "Farmyard", "Orchard", "Pines", "P
 # Colours are linear.
 WEATHERS = {
     "Clear": dict(name="Clear"),
-    "Cloudy": dict(name="Cloudy", sky_top=(.16, .30, .50), horizon=(.52, .66, .76), clouds=(.80, .85, .92), sun=(1, .96, .90), sun_intensity=2.0, sun_direction=(-58, -40),
+    "Cloudy": dict(name="Cloudy", sky_top=(.16, .30, .50), horizon=(.36, .51, .61), clouds=(.80, .85, .92), sun=(1, .96, .90), sun_intensity=2.0, sun_direction=(-58, -40),
                    ambient=(.90, .96, 1), ambient_intensity=.95),
-    "Rain": dict(name="Light rain", sky_top=(.10, .16, .25), horizon=(.33, .42, .50), clouds=(.42, .48, .56), sun=(.85, .92, 1), sun_intensity=1.35, sun_direction=(-62, -40),
+    "Rain": dict(name="Light rain", sky_top=(.10, .16, .25), horizon=(.26, .37, .46), clouds=(.42, .48, .56), sun=(.85, .92, 1), sun_intensity=1.35, sun_direction=(-62, -40),
                  ambient=(.82, .92, 1), ambient_intensity=.95, lift=.10, dust_brightness=.75, rain=1),
-    "Sunset": dict(name="Sunset", sky_top=(.13, .14, .42), horizon=(.98, .40, .16), disc=(1.5, .75, .28), disc_size=.55, clouds=(1.0, .55, .42), sun=(1, .60, .32), sun_intensity=3.3,
+    "Sunset": dict(name="Sunset", sky_top=(.13, .14, .42), horizon=(.80, .31, .10), disc=(1.5, .75, .28), disc_size=.55, clouds=(1.0, .55, .42), sun=(1, .60, .32), sun_intensity=3.3,
                    sun_direction=(-24, -125), ambient=(.86, .70, .95), ambient_intensity=.62, night=.35, lift=.08, dust_brightness=.9),
-    "Night": dict(name="Night", sky_top=(.004, .010, .045), horizon=(.030, .060, .16), disc=(.85, .95, 1.1), disc_size=.38, stars=1, clouds=(.055, .08, .16), sun=(.50, .66, 1), sun_intensity=.75,
-                  sun_direction=(-48, -140), ambient=(.42, .56, 1), ambient_intensity=.34, night=1, lift=.42, dust_brightness=.34),
+    "Night": dict(name="Night", sky_top=(.004, .010, .045), horizon=(.030, .060, .16), disc=(.85, .95, 1.1), disc_size=.38, stars=1, clouds=(.055, .08, .16), sun=(.50, .66, 1), sun_intensity=.62,
+                  sun_direction=(-48, -140), ambient=(.40, .55, 1), ambient_intensity=.26, night=1, lift=.42, dust_brightness=.34),
 }
 ENDLESS_WEATHERS = ["Clear", "Cloudy", "Sunset", "Night", "Rain"]
 
@@ -119,21 +119,21 @@ ENDLESS_WEATHERS = ["Clear", "Cloudy", "Sunset", "Night", "Rain"]
 LEVELS = [
     dict(id="Countryside1", name="First Shift", hint="A clear morning and an open road.", seed=7, length_metres=1500, start_difficulty=0, end_difficulty=.5, weather="Clear",
          sections=[], missions=[mission("NoHits"), mission("Water", .4)],
-         roadside=["Meadow", "Pasture", "Meadow", "Farmyard", "WheatField", "Orchard", "Pasture", "Windmill"]),
+         roadside=way(1500, "Farmyard Meadow", "Meadow Pasture Meadow Orchard|WheatField Pasture WheatField Meadow Pond|Sunflowers Orchard Pasture Farmyard", "Windmill Village")),
     dict(id="Countryside2", name="Orchard Lane", hint="Swing from side to side between the barriers.", seed=12, length_metres=1700, start_difficulty=.10, end_difficulty=.60, weather="Cloudy",
          sections=[(.25, "Mixed", None), (.50, "Slalom", "Barrier"), (.72, "Mixed", None), (1, "Slalom", "Pothole")], seconds_between_power_ups=26, seconds_between_toolboxes=0,
          missions=[mission("NoHits"), mission("Stars", 70)],
-         roadside=["Orchard", "Orchard", "Meadow", "Pond", "Orchard", "Village", "Pasture", "Sunflowers"]),
+         roadside=way(1700, "Orchard Orchard", "Orchard Pasture Orchard Orchard Pond|Village Meadow Orchard Farmyard Orchard|Sunflowers Orchard Pasture Sunflowers Orchard", "Church Orchard")),
     dict(id="Countryside3", name="Rainy Harvest", hint="Parked vans leave one narrow way through.", seed=23, length_metres=1900, start_difficulty=.20, end_difficulty=.70, weather="Rain",
          sections=[(.22, "Mixed", None), (.45, "Corridor", "Van"), (.65, "Mixed", "Pothole"), (.88, "Corridor", "Van"), (1, "Mixed", None)], seconds_between_power_ups=25, seconds_between_toolboxes=60,
          missions=[mission("Water", .35), mission("Machine", machine="Jackrabbit")],
-         roadside=["WheatField", "Sunflowers", "WaterTower", "WheatField", "Farmyard", "Pines", "Windmill", "Sunflowers"]),
+         roadside=way(1900, "WaterTower WheatField", "WheatField WheatField Sunflowers Pines|Pond Pines Farmyard Pines Meadow|WheatField Windmill WheatField Sunflowers", "WaterTower Farmyard")),
     dict(id="Countryside4", name="Golden Hour", hint="Long pipes block the road. Cross it in time.", seed=34, length_metres=2100, start_difficulty=.30, end_difficulty=.85, weather="Sunset",
          sections=[(.20, "Mixed", None), (.42, "Crossing", "Pipes"), (.60, "Slalom", None), (.82, "Crossing", "Pipes"), (1, "Mixed", None)], seconds_between_power_ups=24, seconds_between_toolboxes=60,
          missions=[mission("NoHits"), mission("Machine", machine="Mammoth")],
-         roadside=["Windmill", "Pasture", "Pond", "Meadow", "WheatField", "Church", "Village", "Orchard"]),
+         roadside=way(2100, "Windmill Pasture", "Pasture Meadow Windmill Pasture Pond|WheatField WheatField Church WheatField Orchard|Windmill Sunflowers WheatField Windmill Pasture", "Church Village")),
     dict(id="Countryside5", name="Night Shift", hint="Everything you have learned, in the dark.", seed=45, length_metres=2400, start_difficulty=.40, end_difficulty=1, weather="Night",
          sections=[(.18, "Mixed", None), (.36, "Corridor", "Barrier"), (.52, "Crossing", None), (.70, "Slalom", "Van"), (.85, "Mixed", None), (1, "Corridor", "Pipes")],
          seconds_between_power_ups=22, seconds_between_toolboxes=60, missions=[mission("NoHits"), mission("Stars", 110)],
-         roadside=["Village", "Church", "Village", "Farmyard", "Pines", "Pond", "Windmill", "Pines"]),
+         roadside=way(2400, "Village Church", "Village Village Farmyard Orchard|Pines Pines Pond Pines WaterTower|Farmyard Pines Windmill Pines Meadow|Village Church Village Farmyard", "Windmill Church")),
 ]

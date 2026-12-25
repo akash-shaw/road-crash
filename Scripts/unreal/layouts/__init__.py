@@ -41,3 +41,17 @@ class Section:
 
 def mission(objective, amount=0, machine="", crowns=1):
     return dict(objective=objective, amount=amount, machine=machine, crowns=crowns)
+
+
+def way(metres, opening, acts, finish):
+    """The roadside of a whole level, one section for every 30 m: a place to start from, several acts with a character of
+    their own, and a place to arrive at. Names are parted by spaces, acts by a bar."""
+    opening, finish, acts = opening.split(), finish.split(), [a.split() for a in acts.split("|")]
+    line = -(-metres // 30)                             # the section with the finish line
+    middle = line - len(opening) - 1
+    out = list(opening)
+    for i, act in enumerate(acts):
+        until = len(opening) + middle * (i + 1) // len(acts)
+        while len(out) < until:
+            out.append(act[len(out) % len(act)])
+    return out + [finish[i % len(finish)] for i in range(10)]       # what can be seen behind the line too

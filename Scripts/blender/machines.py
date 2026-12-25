@@ -193,27 +193,28 @@ def badger_body():
     return k.finish(ao=.55, ao_dist=.45, top=.06, grade=.12, sharp=38)
 
 
-def auger(name, row, r=.30, top=1.86):
-    """Spiral drill with a pointed tip, cutting teeth and its motor on top."""
+def auger(name, row, r=.30, top=1.86, horn=False, blades=("light", "paint2")):
+    """Spiral drill with a pointed tip, cutting teeth and its motor on top. horn: it grows wider all the way up."""
+    reach = (lambda t: r * (.36 + .64 * smoothstep(-.10, 1.05, t))) if horn else (lambda t: r * (.34 + .66 * smoothstep(-.03, .27, t)))
     k = PaletteKit(name, row)
     k.revolve([(0, 0), (.05, .09), (.105, .28), (.105, 1.50)], 12, "z", bands=["steel", "steel", "iron"])
     turns, z0, z1, per = 2.5, .14, 1.36, 16
-    for start, c in ((0, "light"), (.5, "paint2")):
+    for start, c in zip((0, .5), blades):
         rings = []
         n = int(turns * per)
         for i in range(n + 1):
             t = i / n
             a = TAU * (start + turns * t)
             z = z0 + (z1 - z0) * t
-            q = r * (.34 + .66 * smoothstep(-.03, .27, t))
+            q = reach(t)
             th = .03 + .045 * smoothstep(0, .2, t)
             rings.append([(d * math.cos(a), d * math.sin(a), z + w) for d, w in
                           ((.09, -th * 1.6), (q - .02, -th), (q + .012, -th * .5), (q + .012, th * .5), (q - .02, th), (.09, th * 1.6))])
-        k.loft(rings, lambda co, nn, f, c=c: ("steel" if math.hypot(co.x, co.y) > r + .002 and abs(nn.z) < .5 else c))
+        k.loft(rings, lambda co, nn, f, c=c: ("steel" if math.hypot(co.x, co.y) > reach((co.z - z0) / (z1 - z0)) * .97 + .002 and abs(nn.z) < .5 else c))
         for i in range(3):                                      # hard metal teeth on the lowest turn
             t = .02 + .09 * i
             a = TAU * (start + turns * t)
-            q = r * (.34 + .66 * smoothstep(-.03, .27, t))
+            q = reach(t)
             k.box((.07, .05, .09), (0, 0, 0), "accent", bevel=.015, m=xf((q * math.cos(a), q * math.sin(a), z0 + (z1 - z0) * t - .03), (0, 0, math.degrees(a))))
     b = top - 1.44
     k.revolve([(.11, 1.42), (.15, 1.43), (.15, 1.46), (.20, 1.48), (.215, 1.51), (.215, 1.44 + b * .55), (.20, 1.44 + b * .60), (.17, 1.44 + b * .62), (.17, 1.44 + b * .74),
@@ -568,7 +569,7 @@ def rhino_body():
 
 
 def rhino():
-    return [rhino_body(), wheel("SM_Rhino_Wheel", 60, .45, .36, 8, ("paint1", "accent"), 5), auger("SM_Rhino_Auger", 60, .56, 1.90), water("SM_Rhino_Water", 60, .25, .42)]
+    return [rhino_body(), wheel("SM_Rhino_Wheel", 60, .45, .36, 8, ("paint1", "accent"), 5), auger("SM_Rhino_Auger", 60, .60, 1.90, True, ("light", "paint1")), water("SM_Rhino_Water", 60, .25, .42)]
 
 
 # ---- list ----------------------------------------------------------------
