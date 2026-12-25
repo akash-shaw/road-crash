@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 $Folder = if ($env:ROADCRASH_SIGNING) { $env:ROADCRASH_SIGNING } else { Join-Path $env:USERPROFILE 'RoadCrash-Signing' }
 $Key = Join-Path $Folder 'release.keystore'
 if (Test-Path $Key) { "There is a key already: $Key"; exit 0 }
-. "$PSScriptRoot\Set-BuildEnv.ps1" | Out-Null
+& "$PSScriptRoot\Set-BuildEnv.ps1" | Out-Null   # not with a dot: its variables would replace the ones here
 $Backup = Join-Path $Folder 'Backup'
 New-Item -ItemType Directory -Force $Backup | Out-Null
 & icacls $Folder /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
