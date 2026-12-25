@@ -46,6 +46,7 @@ void AWeatherView::BeginPlay()
 	}
 	AddTickPrerequisiteActor(GameMode.Get());
 	GameMode->OnRunStateChanged.AddUObject(this, &AWeatherView::OnRunStateChanged);
+	GameMode->OnLightning.AddWeakLambda(this, [this] { LightningLeft = LightningSeconds; });
 
 	auto SetUp = [this](UStaticMeshComponent* Component, UStaticMesh* Mesh)
 	{
@@ -84,9 +85,14 @@ void AWeatherView::BeginPlay()
 	Change(0.f);
 }
 
+const UWeatherDefinition* AWeatherView::Wanted() const
+{
+	return GameMode->IsShowcase() && WorkshopLight ? WorkshopLight.Get() : GameMode->GetWeather();
+}
+
 void AWeatherView::OnRunStateChanged(ERunState State)
 {
-	if (GameMode->GetWeather() != Shown)
+	if (Wanted() != Shown)
 	{
 		Change(0.f);
 	}
@@ -96,7 +102,7 @@ void AWeatherView::Change(float Seconds)
 {
 	const UWeatherDefinition* Default = GetDefault<UWeatherDefinition>();
 	From->CopyLook(Way < 1.f ? *Mixed : Shown ? *Shown : *Default);
-	Shown = GameMode->GetWeather();
+	Shown = Wanted();
 	Way = Seconds > 0.f ? 0.f : 1.f;
 	WaySeconds = Seconds;
 	if (Seconds <= 0.f) { Show(Shown ? *Shown : *Default); }
@@ -107,9 +113,10 @@ void AWeatherView::Show(const UWeatherDefinition& Weather)
 {
 	Sun->SetWorldRotation(Weather.SunDirection);
 	Sun->SetLightColor(Weather.Sun);
-	Sun->SetIntensity(Weather.SunIntensity);
+	SunIntensity = Weather.SunIntensity;
 	Ambient->SetLightColor(Weather.Ambient);
-	Ambient->SetIntensity(Weather.AmbientIntensity);
+	AmbientIntensity = Weather.AmbientIntensity;
+	ShowTunnel(true);
 	if (Sky)
 	{
 		Sky->SetVectorParameterValue(TEXT("Top"), Weather.SkyTop);
@@ -127,6 +134,19 @@ void AWeatherView::Show(const UWeatherDefinition& Weather)
 		Values->SetScalarParameterValue(TEXT("Rain"), Weather.Rain);
 		Values->SetVectorParameterValue(TEXT("Clouds"), Weather.Clouds);
 	}
+}
+
+void AWeatherView::ShowTunnel(bool bForce)
+{
+	const float Inside = GameMode->GetRun().GetState() == ERunState::Menu ? 0.f : GameMode->GetJourney().Inside(GameMode->GetRun().GetDistance());
+	if (!bForce && FMath::IsNearlyEqual(Inside, ShownInside, 0.01f))
+	{
+		return;
+	}
+	ShownInside = Inside;
+	Sun->SetIntensity(SunIntensity * (1.f - static_cast<float>(TunnelShade.X) * Inside));
+	Ambient->SetIntensity(AmbientIntensity * (1.f - static_cast<float>(TunnelShade.Y) * Inside));
+	if (Rain) { Rain->SetVisibility(Inside < 0.5f && Rain->GetInstanceCount() > 0); }
 }
 
 void AWeatherView::ShowRain()
@@ -157,14 +177,30 @@ void AWeatherView::ShowRain()
 	Rain->SetVisibility(Count > 0);
 }
 
+void AWeatherView::ShowLightning(float DeltaSeconds)
+{
+	LightningLeft = FMath::Max(0.f, LightningLeft - DeltaSeconds);
+	// One weak flash, then the strong one that fades. Never faster, because quick flicker is unpleasant and can be harmful.
+	const float Age = 1.f - LightningLeft / LightningSeconds;
+	const float Bright = LightningLeft <= 0.f || ShownInside > 0.5f ? 0.f : Age < 0.25f ? 0.45f * (1.f - Age / 0.25f) : 1.f - (Age - 0.25f) / 0.75f;
+	Ambient->SetIntensity(AmbientIntensity * (1.f - static_cast<float>(TunnelShade.Y) * ShownInside) * (1.f + LightningStrength * Bright));
+	if (Sky)
+	{
+		const UWeatherDefinition& Weather = Shown ? *Shown : *GetDefault<UWeatherDefinition>();
+		Sky->SetVectorParameterValue(TEXT("Top"), Weather.SkyTop * (1.f + 2.f * LightningStrength * Bright));
+		Sky->SetVectorParameterValue(TEXT("Horizon"), Weather.Horizon * (1.f + 0.6f * LightningStrength * Bright));
+	}
+}
+
 void AWeatherView::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const FRunSimulation& Run = GameMode->GetRun();
 	Backdrop->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
-	if (GameMode->GetWeather() != Shown)
+	if (Wanted() != Shown)
 	{
-		Change(ChangeSeconds);
+		// During a run only the tunnel of a journey changes the weather.
+		Change(GameMode->GetRun().GetState() == ERunState::Running ? ChangeSeconds : 0.f);
 	}
 	if (Way < 1.f)
 	{
@@ -172,6 +208,8 @@ void AWeatherView::Tick(float DeltaSeconds)
 		Mixed->MixLook(*From, Shown ? *Shown : *GetDefault<UWeatherDefinition>(), Way);
 		Show(*Mixed);
 	}
+	ShowTunnel(false);
+	if (LightningLeft > 0.f) { ShowLightning(DeltaSeconds); }
 	if (const UEnvironmentDefinition* Environment = GameMode->GetEnvironment(); Sky && Environment && Environment != ShownEnvironment)
 	{
 		ShownEnvironment = Environment;

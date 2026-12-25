@@ -7,10 +7,12 @@
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/MachineDefinition.h"
 #include "Progress/Campaign.h"
 #include "Road/EnvironmentDefinition.h"
 #include "Road/Journey.h"
+#include "Road/WeatherDefinition.h"
 #include "Run/RunBalance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RoadView)
@@ -70,6 +72,7 @@ void ARoadView::BeginPlay()
 	for (UStaticMesh* Mesh : DamageMeshes)
 	{
 		DamageInstances.Add(AddInstances(Mesh, PiecesOfEachDamageMesh, false, 2));
+		OtherDamage.Add(AddInstances(Mesh, PiecesOfEachDamageMesh, false, 2));
 	}
 	for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : ItemMeshes)
 	{
@@ -99,6 +102,14 @@ void ARoadView::BeginPlay()
 	};
 	Finish = FinishMesh ? AddMesh(FinishMesh, true) : nullptr;
 	Tunnel = TunnelMesh ? AddMesh(TunnelMesh, false) : nullptr;
+	if (GlareMesh)
+	{
+		Glare = AddMesh(GlareMesh, false);
+		Glare->SetVisibility(false);
+		Glare->SetRelativeScale3D(FVector(0.01 * GlareSize.Y, 0.01 * GlareSize.X, 1.0));
+		Glare->SetRelativeRotation(FRotator(90.0, 0.0, 0.0));
+		GlarePaint = Glare->CreateDynamicMaterialInstance(0);
+	}
 	Hills = AddMesh(nullptr, false);
 	Used.SetNum(NumSegments);
 	if (URoadCrashSettings* Settings = GetGameInstance()->GetSubsystem<URoadCrashSettings>())
@@ -148,9 +159,20 @@ void ARoadView::ResetForRun()
 	PrepareRoadside();
 	NextDamage = 0;
 	Scratch.Init(HiddenAt(GameMode->GetRun().GetDistance()), PiecesOfEachDamageMesh);
-	for (UInstancedStaticMeshComponent* Component : DamageInstances)
+	for (const TArray<TObjectPtr<UInstancedStaticMeshComponent>>* Both : {&DamageInstances, &OtherDamage})
 	{
-		Component->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
+		for (UInstancedStaticMeshComponent* Component : *Both)
+		{
+			Component->BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
+		}
+	}
+	bOtherDamage = false;
+	if (GameMode->GetJourney().IsOn() && NextItems.IsEmpty())
+	{
+		for (const TPair<ETrackItem, TObjectPtr<UStaticMesh>>& Pair : ItemMeshes)
+		{
+			if (IsObstacle(Pair.Key)) { NextItems.Add(Pair.Key, AddInstances(Pair.Value, MaxShown(Pair.Key), false, ItemVariants.Contains(Pair.Key) ? 1 : 0)); }
+		}
 	}
 	const FRunSimulation& Run = GameMode->GetRun();
 	StartDamage(FVector2D(Run.GetDistance() + DrillAhead, Run.GetOffset()));
@@ -165,6 +187,7 @@ void ARoadView::ResetForRun()
 void ARoadView::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (IsHidden() != GameMode->IsShowcase()) { SetActorHiddenInGame(!IsHidden()); }
 	const FRunSimulation& Run = GameMode->GetRun();
 	Hills->SetRelativeLocation(FVector(Run.GetDistance(), 0.0, 0.0));
 	Travel();
@@ -289,6 +312,19 @@ void ARoadView::Travel()
 		const double Change = GameMode->GetJourney().NearestChange(GameMode->GetRun().GetDistance());
 		Tunnel->SetVisibility(GameMode->GetJourney().IsOn());
 		Tunnel->SetRelativeLocation(FVector(Change, 0.0, 0.0));
+		const float Bright = GameMode->GetJourney().Glare(GameMode->GetRun().GetDistance());
+		if (Glare && GlarePaint)
+		{
+			Glare->SetVisibility(Bright > 0.f && GameMode->GetJourney().IsOn());
+			Glare->SetRelativeLocation(FVector(Change + FJourney::HalfTunnel - 120.0, 0.0, 0.5 * GlareSize.Y));
+			if (Bright != ShownGlare)
+			{
+				ShownGlare = Bright;
+				GlarePaint->SetScalarParameterValue(TEXT("Glare"), Bright);
+				const UWeatherDefinition* Weather = GameMode->GetWeather();
+				if (Weather) { GlarePaint->SetVectorParameterValue(TEXT("Color"), Weather->Horizon * 1.35f + FLinearColor(0.06f, 0.06f, 0.06f)); }
+			}
+		}
 	}
 	const UEnvironmentDefinition* Now = GameMode->GetEnvironment();
 	const UEnvironmentDefinition* Next = GameMode->GetNextEnvironment();
@@ -301,7 +337,11 @@ void ARoadView::Travel()
 			return;
 		}
 		Current = 1 - Current;
+		bOtherDamage = !bOtherDamage;      // pieces laid from now on look like the new road
+		Scratch.Init(HiddenAt(GameMode->GetRun().GetDistance()), PiecesOfEachDamageMesh);
+		for (UInstancedStaticMeshComponent* Component : Damage()) { Component->BatchUpdateInstancesTransforms(0, Scratch, false, false, true); }
 		ShowLook();
+		ShownRevision = MAX_uint32;        // obstacles that were beyond the change are drawn as the others from now on
 		Other = &Sets[1 - Current];
 	}
 	if (Next && (!Other->Environment || Other->Environment == Next))
@@ -329,16 +369,55 @@ void ARoadView::ShowLook()
 	Hills->SetStaticMesh(Environment->Hills);
 	for (int32 Kind = 0; Kind < DamageInstances.Num(); ++Kind)
 	{
-		DamageInstances[Kind]->SetStaticMesh(Environment->DamageMeshes.IsEmpty() ? DamageMeshes[Kind] : Environment->DamageMeshes[Kind % Environment->DamageMeshes.Num()]);
+		Damage()[Kind]->SetStaticMesh(Environment->DamageMeshes.IsEmpty() ? DamageMeshes[Kind] : Environment->DamageMeshes[Kind % Environment->DamageMeshes.Num()]);
 	}
 	for (const TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>* Group : {&NearItems, &FarItems})
 	{
 		for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : *Group)
 		{
-			const TObjectPtr<UStaticMesh>* Own = Environment->Items.Find(Pair.Key);
-			Pair.Value->SetStaticMesh(Own ? *Own : ItemMeshes[Pair.Key]);
+			Pair.Value->SetStaticMesh(MeshOf(Pair.Key, Environment));
 			if (Group == &FarItems) { Pair.Value->SetForcedLodModel(Pair.Value->GetStaticMesh()->GetNumLODs()); }
 		}
+	}
+}
+
+UStaticMesh* ARoadView::MeshOf(ETrackItem Item, const UEnvironmentDefinition* Environment) const
+{
+	const TObjectPtr<UStaticMesh>* Own = Environment ? Environment->Items.Find(Item) : nullptr;
+	return Own ? *Own : ItemMeshes[Item];
+}
+
+bool ARoadView::IsBeyond(const FTrackItem& Item) const
+{
+	return Item.Distance >= BeyondFrom && IsObstacle(Item.Type) && NextItems.Contains(Item.Type);
+}
+
+void ARoadView::ShowNextItems()
+{
+	const FRunSimulation& Run = GameMode->GetRun();
+	const double End = RoadEnd(Run.GetDistance(), SegmentLength, NumSegments);
+	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : NextItems)
+	{
+		UInstancedStaticMeshComponent& Component = *Pair.Value;
+		const bool bAny = BeyondFrom < End;
+		if (!bAny && !Component.IsVisible()) { continue; }
+		Component.SetVisibility(bAny);
+		if (!bAny) { continue; }
+		UStaticMesh* Mesh = MeshOf(Pair.Key, Sets[1 - Current].Environment);
+		if (Component.GetStaticMesh() != Mesh)
+		{
+			Component.SetStaticMesh(Mesh);
+			Component.SetForcedLodModel(Mesh->GetNumLODs());
+		}
+		Scratch.Reset();
+		for (const FTrackItem& Item : Run.GetTrack().GetItems())
+		{
+			if (Item.Type != Pair.Key || Item.Distance >= End || !IsBeyond(Item) || Scratch.Num() == Component.GetInstanceCount()) { continue; }
+			if (const int32* Variants = ItemVariants.Find(Pair.Key)) { Component.SetCustomDataValue(Scratch.Num(), 0, static_cast<float>(GetTypeHash(Item.Id * 7919) % FMath::Max(1, *Variants)), false); }
+			Scratch.Add(FTransform(FVector(Item.Distance, Item.Offset, 0.0)));
+		}
+		while (Scratch.Num() < Component.GetInstanceCount()) { Scratch.Add(HiddenAt(Run.GetDistance())); }
+		Component.BatchUpdateInstancesTransforms(0, Scratch, false, false, true);
 	}
 }
 
@@ -475,7 +554,7 @@ void ARoadView::PlaceDamage(const FVector2D& Position, double Slope, double Curv
 	const double Height = 0.35 * (NextDamage % 3);
 	const UMachineDefinition* Machine = GameMode->GetMachine();
 	const FVector Size(1.0, Machine ? Machine->TrackWidth : 1.0, 1.0);
-	UInstancedStaticMeshComponent& Component = *DamageInstances[Kind];
+	UInstancedStaticMeshComponent& Component = *Damage()[Kind];
 	Component.UpdateInstanceTransform(Place, FTransform(FRotator(0.0, bTurned ? 180.0 : 0.0, 0.0), FVector(Position.X, Position.Y, Height), Size), false, false, true);
 	// The material bends the piece along the path: sideways = slope * x + curve * x², with x from the middle of the piece.
 	const float Bend[] = {static_cast<float>(bTurned ? -Slope : Slope), static_cast<float>(Curve)};
@@ -496,6 +575,13 @@ void ARoadView::ShowItems(bool bChanged)
 	ShownRevision = Run.GetTrack().GetRevision();
 	const double Time = GetWorld()->GetTimeSeconds();
 	const double End = RoadEnd(Run.GetDistance(), SegmentLength, NumSegments);
+	if (bChanged)
+	{
+		const FScenerySet& Other = Sets[1 - Current];
+		const FJourney& Journey = GameMode->GetJourney();
+		BeyondFrom = Journey.IsOn() && Other.Environment && Other.Environment == GameMode->GetNextEnvironment() ? Journey.NextChange() : TNumericLimits<double>::Max();
+		ShowNextItems();
+	}
 
 	for (const TPair<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : NearItems)
 	{
@@ -510,7 +596,7 @@ void ARoadView::ShowItems(bool bChanged)
 		Scratch.Reset();
 		for (const FTrackItem& Item : Items)
 		{
-			if (Item.Type != Pair.Key || Item.Distance >= End || Scratch.Num() == Count)
+			if (Item.Type != Pair.Key || Item.Distance >= End || Scratch.Num() == Count || IsBeyond(Item))
 			{
 				continue;
 			}
@@ -582,7 +668,7 @@ void ARoadView::ShowVariants(ETrackItem Item) const
 	int32 Index = 0;
 	for (const FTrackItem& Shown : Run.GetTrack().GetItems())
 	{
-		if (Shown.Type != Item || Shown.Distance >= End || Index >= MaxShown(Item))
+		if (Shown.Type != Item || Shown.Distance >= End || Index >= MaxShown(Item) || IsBeyond(Shown))
 		{
 			continue;
 		}

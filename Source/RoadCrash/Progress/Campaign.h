@@ -196,6 +196,9 @@ public:
 	const ULevelDefinition* FindLevel(FName Id) const;
 	/** Index of the environment that holds this level, or INDEX_NONE. */
 	int32 EnvironmentOf(FName Level) const;
+	/** Its number, counted from 1 through all environments. 0: not in the campaign. */
+	int32 NumberOf(FName Level) const;
+	int32 NumLevels() const;
 	/** The level after this one, also across environments, or null after the last one that exists. */
 	const ULevelDefinition* LevelAfter(FName Id) const;
 	/** The very first level. */

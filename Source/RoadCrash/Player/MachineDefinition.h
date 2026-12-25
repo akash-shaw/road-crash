@@ -5,6 +5,7 @@
 
 class UMaterialInterface;
 class URunBalance;
+class USoundBase;
 class UStaticMesh;
 
 /** How a machine plays, as factors of the numbers in the balance asset. 1 everywhere is the balance itself. */
@@ -191,6 +192,10 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Drilling", meta = (Units = "cm", ClampMin = 0))
 	float Stroke = 5.f;
+
+	/** Engine and tools at work. A loop. */
+	UPROPERTY(EditAnywhere, Category = "Drilling")
+	TObjectPtr<USoundBase> WorkSound;
 
 	/** How strongly the body answers to lane changes, hits and bumps. Below 1 is heavy and calm. */
 	UPROPERTY(EditAnywhere, Category = "Motion", meta = (ClampMin = 0, ClampMax = 2))

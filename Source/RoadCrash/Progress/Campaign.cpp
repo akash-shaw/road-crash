@@ -64,6 +64,27 @@ int32 UCampaign::EnvironmentOf(FName Id) const
 	});
 }
 
+int32 UCampaign::NumberOf(FName Level) const
+{
+	int32 Number = 0;
+	for (const FCampaignEnvironment& Environment : Environments)
+	{
+		for (const ULevelDefinition* Other : Environment.Levels)
+		{
+			++Number;
+			if (Other && Other->Id == Level) { return Number; }
+		}
+	}
+	return 0;
+}
+
+int32 UCampaign::NumLevels() const
+{
+	int32 Number = 0;
+	for (const FCampaignEnvironment& Environment : Environments) { Number += Environment.Levels.Num(); }
+	return Number;
+}
+
 const ULevelDefinition* UCampaign::LevelAfter(FName Id) const
 {
 	bool bFound = false;

@@ -15,6 +15,7 @@ class URoadCrashSettings;
 class URunScreens;
 class UScreenStyle;
 class UScrollBox;
+class USoundBase;
 class UTextBlock;
 class UVerticalBox;
 class UWidget;
@@ -36,6 +37,8 @@ public:
 	virtual void OnHidden() {}
 	/** Nothing of the road can be seen, so it need not be drawn. */
 	virtual bool CoversWorld() const { return false; }
+	/** Seconds before it appears, because there is something to see first. */
+	virtual float Wait() const { return 0.f; }
 
 	TWeakObjectPtr<URunScreens> Screens;
 
@@ -47,6 +50,10 @@ protected:
 	ARoadCrashGameMode& Game() const;
 	URoadCrashSettings& Settings() const;
 	const UCampaign* Campaign() const;
+
+	void Play(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f);
+	/** How large something is this long after it has landed: big at first, a little too small, then right. */
+	static float Landing(float Seconds, float From = 2.f);
 
 	/** Crowns the player has, for the corner of a screen. */
 	UWidget* BuildPurse(const FScreenBuilder& B, bool bStars);
@@ -69,21 +76,29 @@ class ROADCRASH_API UMenuScreen : public UGameScreen
 
 public:
 	virtual void Refresh() override;
+	virtual void OnShown() override;
 
 protected:
 	virtual UWidget* Build(const FScreenBuilder& B) override;
+	virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
 
 private:
 	/** The level that the large button starts: the first one that is open and not finished, or the last one. */
 	const ULevelDefinition* NextLevel() const;
 
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelsText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> GarageText;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> CampaignBar;
+	UPROPERTY(Transient) TObjectPtr<UImage> LogoImage;
+	UPROPERTY(Transient) TObjectPtr<UImage> PlayImage;
+	float Clock = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NoticeText;
 	UPROPERTY(Transient) TObjectPtr<UWidget> NoticePlate;
 };
 
-/** Levels of every environment, and endless mode. */
+/** The campaign as a road map with a postcard of every environment, and the roads of endless mode. */
 UCLASS()
 class ROADCRASH_API UPlayScreen : public UGameScreen
 {
@@ -104,13 +119,21 @@ private:
 	void ShowTab(bool bInEndless);
 	void Select(FName Level);
 	void SelectRoad(int32 Where);
+	UWidget* BuildEnvironment(const FScreenBuilder& B, int32 Index, int32 FirstNumber);
 	UWidget* BuildLevel(const FScreenBuilder& B, const ULevelDefinition& Level, int32 Number);
+	UWidget* BuildRoad(const FScreenBuilder& B, int32 Where, FName Card, const FText& Name, FVector2D Size);
+	UWidget* BuildLevelsPage(const FScreenBuilder& B);
+	UWidget* BuildEndlessPage(const FScreenBuilder& B);
+	void RefreshLevels(const UCampaign& All);
+	void RefreshEndless(const UCampaign& All);
+	bool IsRoadOpen(int32 Where) const;
 
 	/** What changes on the plate of one level. */
 	struct FPlate
 	{
 		FName Level;
 		UGameButton* Button = nullptr;
+		UTextBlock* Number = nullptr;
 		UImage* Stars[3] = {};
 		UWidget* StarRow = nullptr;
 		UImage* Lock = nullptr;
@@ -118,12 +141,15 @@ private:
 	TArray<FPlate> Plates;
 	FName Selected;
 
-	/** The line above the levels of one environment. */
+	/** The postcard above the levels of one environment. */
 	struct FHead
 	{
 		int32 Environment = 0;
-		UTextBlock* Name = nullptr;
-		UTextBlock* State = nullptr;
+		UImage* Card = nullptr;
+		UTextBlock* Stars = nullptr;
+		UWidget* StarPlate = nullptr;
+		UWidget* LockRow = nullptr;
+		UTextBlock* LockText = nullptr;
 	};
 	TArray<FHead> Heads;
 
@@ -132,12 +158,11 @@ private:
 	{
 		int32 Where = 0;
 		UGameButton* Button = nullptr;
-		UTextBlock* Name = nullptr;
+		UImage* Card = nullptr;
 		UImage* Lock = nullptr;
 	};
 	TArray<FRoad> Roads;
 	int32 SelectedRoad = 0;
-	bool IsRoadOpen(int32 Where) const;
 	bool bEndless = false;
 
 	UPROPERTY(Transient) TObjectPtr<UGameButton> LevelsTab;
@@ -145,8 +170,11 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWidget> LevelsPage;
 	UPROPERTY(Transient) TObjectPtr<UWidget> EndlessPage;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> DetailTitle;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DetailFacts;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> DetailHint;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> DetailBest;
+	UPROPERTY(Transient) TObjectPtr<UWidget> GoalRow;
+	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> GoalStars;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> GoalTexts;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> DetailMissions;
 	UPROPERTY(Transient) TObjectPtr<UGameButton> PlayButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PlayText;
@@ -155,9 +183,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessHint;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessBest;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> EndlessNext;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> EndlessBar;
 };
 
-/** Browsing, unlocking and choosing machines and skins. The machine itself is the one that stands on the road. */
+/** Browsing, unlocking and choosing machines and skins, in the workshop that ADrillMachine shows around the machine. */
 UCLASS()
 class ROADCRASH_API UGarageScreen : public UGameScreen
 {
@@ -170,25 +199,41 @@ public:
 
 protected:
 	virtual UWidget* Build(const FScreenBuilder& B) override;
+	virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
 
 private:
 	void Browse(int32 Direction);
 	void PickSkin(int32 Index);
 	void Act();
 	const UMachineDefinition* Machine() const;
+	UWidget* BuildCard(const FScreenBuilder& B);
+	UWidget* BuildSkin(const FScreenBuilder& B, int32 Number);
 
 	int32 Index = 0;
 	int32 Skin = 0;
+	/** Seconds since something was unlocked. */
+	float SinceUnlock = 100.f;
+
+	/** What changes on the plate of one skin. */
+	struct FSkinPlate
+	{
+		UGameButton* Button = nullptr;
+		UBorder* Paint = nullptr;
+		UBorder* SecondPaint = nullptr;
+		UTextBlock* Name = nullptr;
+		UTextBlock* State = nullptr;
+		UImage* Crown = nullptr;
+	};
+	TArray<FSkinPlate> Skins;
 
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NameText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MottoText;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> SkinText;
-	UPROPERTY(Transient) TObjectPtr<UImage> LockImage;
+	UPROPERTY(Transient) TObjectPtr<UWidget> LockPlate;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> LockText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> UnlockedText;
+	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> Dots;
 	UPROPERTY(Transient) TArray<TObjectPtr<UProgressBar>> Bars;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> Values;
-	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> SkinButtons;
-	UPROPERTY(Transient) TArray<TObjectPtr<UBorder>> SkinPaints;
-	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> SkinMarks;
 	UPROPERTY(Transient) TObjectPtr<UGameButton> ActButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ActText;
 	UPROPERTY(Transient) TObjectPtr<UImage> ActIcon;
@@ -208,6 +253,7 @@ protected:
 private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> QualityButtons;
 	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> VolumeButtons;
+	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> MusicButtons;
 	UPROPERTY(Transient) TArray<TObjectPtr<UGameButton>> VibrationButtons;
 };
 
@@ -236,6 +282,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> Missions;
 };
 
+/** The end of a run. Stars land one after the other, the score counts up, and then come the rewards. */
 UCLASS()
 class ROADCRASH_API UResultScreen : public UGameScreen
 {
@@ -243,11 +290,27 @@ class ROADCRASH_API UResultScreen : public UGameScreen
 
 public:
 	virtual void Refresh() override;
+	virtual void OnShown() override;
+	virtual float Wait() const override { return ResultWait; }
 
 protected:
 	virtual UWidget* Build(const FScreenBuilder& B) override;
+	virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
 
 private:
+	void FillRewards();
+	/** Postcard and text of what this run has opened, or what is still missing. */
+	void FillNews();
+	/** Shows everything as it is at this time after the screen appeared. bSound: moments since the last call are heard. */
+	void ShowAt(float Time, bool bSound);
+
+	static constexpr float ResultWait = 1.f;
+	float Clock = 0.f;
+	float ShownClock = 0.f;
+	bool bDone[3] = {};
+	bool bEnvironmentOpened = false;
+	bool bFinale = false;
+
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ScoreText;
@@ -256,7 +319,15 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWidget> GoalRow;
 	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> GoalStars;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> GoalTexts;
+	UPROPERTY(Transient) TObjectPtr<UWidget> WayRow;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> WayBar;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> WayText;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> Rewards;
+	UPROPERTY(Transient) TArray<TObjectPtr<UWidget>> RewardRows;
+	UPROPERTY(Transient) TObjectPtr<UWidget> NewsBox;
+	UPROPERTY(Transient) TObjectPtr<UImage> NewsCard;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> NewsTitle;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> NewsText;
 	UPROPERTY(Transient) TObjectPtr<UWidget> NextRow;
 	UPROPERTY(Transient) TObjectPtr<UGameButton> AgainButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> AgainText;

@@ -21,7 +21,7 @@ class ROADCRASH_API URoadCrashSave : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 2;
+	static constexpr int32 CurrentVersion = 3;
 
 	/** 0 in files from before it existed: the accepted first version, with one level and endless mode. */
 	UPROPERTY()
@@ -38,6 +38,10 @@ public:
 	/** 0 is off, 3 is full volume. */
 	UPROPERTY()
 	int32 VolumeStep = 3;
+
+	/** The same for music. Since version 3. */
+	UPROPERTY()
+	int32 MusicStep = 3;
 
 	UPROPERTY()
 	bool bVibration = true;
@@ -78,8 +82,12 @@ public:
 
 	int32 GetVolumeStep() const { return Save->VolumeStep; }
 	void SetVolumeStep(int32 Step);
-	/** 0 to 1, as a loudness factor for every sound the game plays. */
+	/** 0 to 1, as a loudness factor for every sound except music. */
 	float GetVolume() const;
+
+	int32 GetMusicStep() const { return Save->MusicStep; }
+	void SetMusicStep(int32 Step);
+	float GetMusicVolume() const;
 
 	bool GetVibration() const { return Save->bVibration; }
 	void SetVibration(bool bEnabled);

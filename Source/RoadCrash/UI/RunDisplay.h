@@ -34,6 +34,10 @@ protected:
 private:
 	void BeginRun();
 	void ShowMessage(const FText& Text, const FLinearColor& Color, float Seconds);
+	/** A road sign with the name of the level or the environment. */
+	void ShowSign(const FText& Small, const FText& Large);
+	/** Welcomes the player when a journey has reached another environment. */
+	void ShowPlace();
 	void ShowNumbers(bool bForce);
 	void ShowPowerUps(bool bForce);
 	void ShowMissions(bool bForce);
@@ -60,6 +64,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StarText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> DistanceText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MessageText;
+	UPROPERTY(Transient) TObjectPtr<UWidget> Sign;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SignSmall;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SignLarge;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ToolboxChip;
 	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> MissionMarks;
 
@@ -75,6 +82,13 @@ private:
 	float StarPulse = 0.f;
 	float WaterPulse = 0.f;
 	float HealthPulse = 0.f;
+	float CrownPulse[2] = {};
 	float MessageLeft = 0.f;
+	float MessageAge = 0.f;
+	/** Seconds since the sign came down. */
+	float SignAge = 100.f;
+	const void* ShownPlace = nullptr;
+	/** The best score before this run. 0 once it has been beaten, or if there was none. */
+	int32 BestToBeat = 0;
 	float Clock = 0.f;
 };

@@ -85,6 +85,10 @@ private:
 
 	TArray<EScreen> Stack;
 	float CurtainLeft = 0.f;
+	/** The workshop was shown at the last change, so that a curtain hides the way in and out. */
+	bool bInGarage = false;
+	/** Seconds until the screen in front appears. */
+	float Waiting = 0.f;
 	/** 0 when a screen has just opened, 1 when it has arrived. */
 	float Arrival = 1.f;
 	int32 ShownRun = -1;

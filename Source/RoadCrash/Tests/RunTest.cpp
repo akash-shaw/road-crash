@@ -581,8 +581,21 @@ bool FJourneyTest::RunTest(const FString&)
 	for (int64 Index = 0; Index < 400; ++Index)
 	{
 		const int64 Place = Index % 50;
+		TestTrue(TEXT("It is dark only in the tunnel"), Journey.IsInTunnel(Index, Segment) ? Journey.Inside((Index + 0.5) * Segment) == 1.f : Journey.Inside((Index + 0.5) * Segment) == 0.f);
 		TestEqual(TEXT("Only the two segments at a change are tunnel"), Journey.IsInTunnel(Index, Segment), Index >= 49 && (Place == 49 || Place == 0));
 	}
+	return true;
+}
+
+RUN_TEST(FGlareTest, "Road.GlareHidesTheChange")
+bool FGlareTest::RunTest(const FString&)
+{
+	FJourney Journey;
+	TestEqual(TEXT("Nothing without a journey"), Journey.Glare(1000.0) + Journey.Inside(1000.0), 0.f);
+	Journey.Stops = {0, 1};
+	const double Change = Journey.NextChange();
+	TestEqual(TEXT("Full when everything changes"), Journey.Glare(Change - FJourney::ChangeBefore), 1.f);
+	TestEqual(TEXT("Gone before the way out"), Journey.Glare(Change + 0.5 * FJourney::HalfTunnel), 0.f);
 	return true;
 }
 

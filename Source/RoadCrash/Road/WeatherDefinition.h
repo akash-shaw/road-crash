@@ -3,6 +3,7 @@
 #include "Engine/DataAsset.h"
 #include "WeatherDefinition.generated.h"
 
+class USoundBase;
 class UStaticMesh;
 
 /**
@@ -82,7 +83,15 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Air", meta = (ClampMin = 0, ClampMax = 1))
 	float ParticleAmount = 0.f;
 
-	/** Colours and light only, not what falls. */
+	/** Heard on top of the environment: rain, crickets, a storm. A loop. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> Sound;
+
+	/** Heard now and then: thunder. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> Strike;
+
+	/** Colours and light only, not what falls or is heard. */
 	void CopyLook(const UWeatherDefinition& Other) { MixLook(Other, Other, 1.f); }
 	void MixLook(const UWeatherDefinition& A, const UWeatherDefinition& B, float T);
 };

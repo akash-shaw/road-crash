@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Feedback/RunSoundscape.h"
 #include "Game/RoadCrashGameMode.h"
 #include "Game/RoadCrashSettings.h"
 #include "Kismet/GameplayStatics.h"
@@ -270,6 +271,7 @@ bool FSaveRoundTripTest::RunTest(const FString&)
 	Save->Version = URoadCrashSave::CurrentVersion;
 	Save->Quality = 2;
 	Save->VolumeStep = 1;
+	Save->MusicStep = 2;
 	Save->bVibration = false;
 	Save->BestEndlessScore = 777;
 	Save->BestJourneyScore = 888;
@@ -285,7 +287,7 @@ bool FSaveRoundTripTest::RunTest(const FString&)
 	const URoadCrashSave* Read = SaveStore::Load(Slot.Name, State);
 	if (!TestNotNull(TEXT("Read back"), Read)) { return false; }
 	TestTrue(TEXT("Whole"), State == ESaveState::Good);
-	TestTrue(TEXT("Options"), Read->Quality == 2 && Read->VolumeStep == 1 && !Read->bVibration && Read->BestEndlessScore == 777 && Read->BestJourneyScore == 888);
+	TestTrue(TEXT("Options"), Read->Quality == 2 && Read->VolumeStep == 1 && Read->MusicStep == 2 && !Read->bVibration && Read->BestEndlessScore == 777 && Read->BestJourneyScore == 888);
 	TestTrue(TEXT("Levels and missions"), Read->Progress.GetLevel(TEXT("A1")).Stars() == 3 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 1090 && Read->Progress.IsMissionDone(TEXT("A1.Clean")));
 	TestTrue(TEXT("Crowns, machine and skin"), Read->Progress.GetCrowns() == Crowns && Read->Progress.Machine == Small.Paid->Id && Read->Progress.ChosenSkin(*Small.Paid) == 1);
 	FPlayerProgress Later = Read->Progress;
@@ -362,9 +364,22 @@ bool FSaveUpgradeTest::RunTest(const FString&)
 	Read->Upgrade(TEXT("A1"));
 	TestEqual(TEXT("Version"), Read->Version, URoadCrashSave::CurrentVersion);
 	TestTrue(TEXT("Options and best scores stay"), Read->Quality == 0 && Read->VolumeStep == 2 && Read->BestEndlessScore == 9000 && Read->BestJourneyScore == 0 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
+	TestEqual(TEXT("The music is as loud as the sound was"), Read->MusicStep, 2);
 	Read->Progress.Rewards.Add(TEXT("Gift"), 5);
+	Read->MusicStep = 0;
 	Read->Upgrade(TEXT("A1"));
-	TestTrue(TEXT("Upgrading again changes nothing"), Read->Progress.GetCrowns() == 5 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
+	TestTrue(TEXT("Upgrading again changes nothing"), Read->MusicStep == 0 && Read->Progress.GetCrowns() == 5 && Read->Progress.GetLevel(TEXT("A1")).BestScore == 2500);
+	return true;
+}
+
+PROGRESS_TEST(FMusicPartTest, "Sound.MusicGoesOnAtAPart")
+bool FMusicPartTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("From the start at first"), URunSoundscape::NextPart(0.f, 64.f), 0.f);
+	TestEqual(TEXT("The next part after a short run"), URunSoundscape::NextPart(20.f, 64.f), 32.f, 0.1f);
+	TestTrue(TEXT("From the start again after the last part"), URunSoundscape::NextPart(63.f, 64.f) < 1.f);
+	TestTrue(TEXT("Never beyond the end"), URunSoundscape::NextPart(1000.f, 64.f) < 64.f);
+	TestEqual(TEXT("Without a length"), URunSoundscape::NextPart(5.f, 0.f), 0.f);
 	return true;
 }
 

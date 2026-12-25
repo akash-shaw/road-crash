@@ -95,9 +95,10 @@ void UGameButton::OnButtonClicked()
 	const UWorld* World = GetWorld();
 	const UGameInstance* Game = World ? World->GetGameInstance() : nullptr;
 	const URoadCrashSettings* Settings = Game ? Game->GetSubsystem<URoadCrashSettings>() : nullptr;
-	if (LookStyle->ClickSound && Settings && Settings->GetVolume() > 0.f)
+	USoundBase* Sound = OwnSound ? OwnSound.Get() : LookStyle->ClickSound.Get();
+	if (Sound && Settings && Settings->GetVolume() > 0.f)
 	{
-		UGameplayStatics::PlaySound2D(this, LookStyle->ClickSound, 0.6f * Settings->GetVolume());
+		UGameplayStatics::PlaySound2D(this, Sound, 0.6f * Settings->GetVolume());
 	}
 	// A copy, because the action may rebuild the screen that owns this button.
 	const TFunction<void()> Run = Action;
@@ -144,6 +145,33 @@ UImage* FScreenBuilder::Icon(FName Name, float Size, const FLinearColor& Tint) c
 	return Image;
 }
 
+UImage* FScreenBuilder::Photo(UTexture2D* Texture, FVector2D Size, float Corner) const
+{
+	UImage* Image = Tree.ConstructWidget<UImage>();
+	FSlateBrush Brush = FSlateRoundedBoxBrush(FLinearColor::White, Corners(Corner), Style.Ink, 6.f, FVector2f(Size));
+	Brush.SetResourceObject(Texture);
+	Image->SetBrush(Brush);
+	Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+	return Image;
+}
+
+UImage* FScreenBuilder::Tiled(UTexture2D* Texture, FVector2D Tile, bool bBoth) const
+{
+	UImage* Image = Picture(Texture, Tile);
+	FSlateBrush Brush = Image->GetBrush();
+	Brush.Tiling = bBoth ? ESlateBrushTileType::Both : ESlateBrushTileType::Horizontal;
+	Image->SetBrush(Brush);
+	return Image;
+}
+
+UWidget* FScreenBuilder::Backdrop() const
+{
+	UOverlay* Both = Layers();
+	Add(Both, Plate(nullptr, Style.Asphalt, FMargin(0.f), 0.f));
+	if (Style.Backdrop) { Add(Both, Tiled(Style.Backdrop, FVector2D(512.0), true)); }
+	return Both;
+}
+
 UProgressBar* FScreenBuilder::Bar(const FLinearColor& Color) const
 {
 	UProgressBar* Result = Tree.ConstructWidget<UProgressBar>();
@@ -175,13 +203,13 @@ UBorder* FScreenBuilder::Plate(UWidget* Child, const FLinearColor& Color, const 
 	return Border;
 }
 
-UGameButton* FScreenBuilder::Button(UWidget* Content, const FLinearColor& Color, TFunction<void()> Action) const
+UGameButton* FScreenBuilder::Button(UWidget* Content, const FLinearColor& Color, TFunction<void()> Action, float Frame) const
 {
 	UGameButton* Result = Tree.ConstructWidget<UGameButton>();
 	UBorder* Face = Tree.ConstructWidget<UBorder>();
-	Face->SetPadding(FMargin(20.f, 4.f));
-	Face->SetHorizontalAlignment(HAlign_Center);
-	Face->SetVerticalAlignment(VAlign_Center);
+	Face->SetPadding(Frame >= 0.f ? FMargin(Frame) : FMargin(20.f, 4.f));
+	Face->SetHorizontalAlignment(Frame >= 0.f ? HAlign_Fill : HAlign_Center);
+	Face->SetVerticalAlignment(Frame >= 0.f ? VAlign_Fill : VAlign_Center);
 	Face->SetVisibility(ESlateVisibility::HitTestInvisible);
 	Face->AddChild(Content);
 	UButtonSlot* Inside = Cast<UButtonSlot>(Result->AddChild(Face));
@@ -217,14 +245,7 @@ UGameButton* FScreenBuilder::Button(FName IconName, const FText& Label, int32 Si
 
 UWidget* FScreenBuilder::StripeBand(float Height) const
 {
-	UImage* Image = Tree.ConstructWidget<UImage>();
-	FSlateBrush Brush;
-	Brush.SetResourceObject(Style.Stripes);
-	Brush.SetImageSize(FVector2f(Height * 2.f, Height));
-	Brush.Tiling = ESlateBrushTileType::Horizontal;
-	Image->SetBrush(Brush);
-	Image->SetVisibility(ESlateVisibility::HitTestInvisible);
-	return Sized(Image, 0.f, Height);
+	return Sized(Tiled(Style.Stripes, FVector2D(Height * 2.f, Height), false), 0.f, Height);
 }
 
 UVerticalBox* FScreenBuilder::Column() const

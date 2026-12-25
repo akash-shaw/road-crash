@@ -10,6 +10,7 @@ class UAudioComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class URoadCrashSettings;
+class URunSoundscape;
 class USoundBase;
 class UStaticMesh;
 enum class EHaptic : uint8;
@@ -82,6 +83,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dust")
 	TObjectPtr<UExponentialHeightFogComponent> Fog;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<URunSoundscape> Soundscape;
+
 	// Bits
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits")
@@ -108,6 +112,16 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits")
 	FBitKind Spark;
+
+	/** After a finish, and after the last level of the campaign. */
+	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (Units = "s", ClampMin = 0))
+	float FireworkSeconds = 1.6f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (Units = "s", ClampMin = 0))
+	float FinaleSeconds = 9.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (Units = "s", ClampMin = 0.05))
+	float SecondsBetweenFireworks = 0.42f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bits", meta = (ClampMin = 0))
 	float RubblePerStrike = 3.4f;
@@ -136,9 +150,6 @@ protected:
 	// Sound
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
-	TObjectPtr<USoundBase> DrillLoop;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	TObjectPtr<USoundBase> CrumbleLoop;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
@@ -148,12 +159,37 @@ protected:
 	TObjectPtr<USoundBase> WaterSound;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
-	TObjectPtr<USoundBase> CrashSound;
+	TMap<ETrackItem, TObjectPtr<USoundBase>> HitSounds;
+
+	/** An obstacle breaks without damage. */
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> SmashSound;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> BumperSound;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> PowerUpEndSound;
+
+	/** The engine catches at the start of a run. */
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> StartSound;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> LaneSound;
+
+	/** For the change of environment on a journey. */
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> TunnelSound;
+
+	/** For the last level of the campaign, instead of CompletedSound. */
+	UPROPERTY(EditDefaultsOnly, Category = "Sound")
+	TObjectPtr<USoundBase> FinaleSound;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	TObjectPtr<USoundBase> PowerUpSound;
 
-	/** The toolbox repairs the machine, or the bumper saves it. */
+	/** The toolbox repairs the machine. */
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	TObjectPtr<USoundBase> RepairSound;
 
@@ -170,10 +206,10 @@ protected:
 	TObjectPtr<USoundBase> CompletedSound;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
-	float DrillVolume = 0.42f;
+	float DrillVolume = 0.6f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
-	float CrumbleVolume = 0.38f;
+	float CrumbleVolume = 0.5f;
 
 private:
 	struct FBit
@@ -203,7 +239,9 @@ private:
 	void FollowMachine();
 	void OnDrillStrike(const FVector& Tip);
 	void ThrowFromDrills(float DeltaSeconds);
+	void OnHop(const FVector& Top);
 	void Smoulder(float DeltaSeconds);
+	void LightFireworks(float DeltaSeconds);
 	void MoveBits(float DeltaSeconds);
 	void ShowAir(float DeltaSeconds);
 	/** Bits and dust in the colours of the environment around the machine. */
@@ -225,6 +263,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> CrumbleAudio;
 
+	int32 StartedRun = -1;
+	/** Follows the speed, with a dip while changing lanes. */
+	float DrillPitch = 0.8f;
+
 	FBitPool Pools[static_cast<int32>(EBit::Count)];
 	TArray<FTransform> Scratch;
 	/** For looks only, so it never disturbs the track's own random numbers. */
@@ -232,9 +274,13 @@ private:
 	float RubbleDue = 0.f;
 	float DustDue = 0.f;
 	float DropsDue = 0.f;
+	float JetDue = 0.f;
 	float SmokeDue = 0.f;
 	/** Seconds of smoke still to come after breaking down. */
 	float SmokeLeft = 0.f;
+	/** Seconds of fireworks still to come after a finish, and until the next one. */
+	float FireworksLeft = 0.f;
+	float FireworkDue = 0.f;
 	float Density = 1.f;
 	float ShownDust = -1.f;
 	/** The clear air follows the sky into the next environment of a journey. */

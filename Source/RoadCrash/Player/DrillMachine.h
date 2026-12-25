@@ -35,7 +35,11 @@ public:
 	const UMachineDefinition* GetMachine() const { return Machine; }
 
 	/** In the garage: the camera comes closer and the machine turns slowly. Only in the menu. */
-	void SetShowcase(bool bOn) { bShowcase = bOn; }
+	void SetShowcase(bool bOn);
+	/** Drops onto its springs, when another machine comes into view in the garage. */
+	void Land();
+	/** Hops for joy. */
+	void Celebrate();
 
 	/** Part of the way from the menu view to the run view. It goes on during a pause, or a pause right after the start would freeze the camera on its way. */
 	static float NextCameraBlend(float Blend, ERunState State, float DeltaSeconds, float BlendTime);
@@ -44,6 +48,8 @@ public:
 	TArray<UStaticMeshComponent*> GetPieces() const;
 
 	FOnDrillStrike OnDrillStrike;
+	/** Sent with every hop of joy, with the place above the machine. */
+	FOnDrillStrike OnHop;
 
 protected:
 	/** On the road under the machine. Wheels and tracks hang below it. */
@@ -61,6 +67,28 @@ protected:
 	/** Light of the headlights on the road. A flat glowing shape, because a real lamp would cost every pixel it reaches. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Machine")
 	TObjectPtr<UStaticMeshComponent> Headlights;
+
+	/** The room around the machine in the garage. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Garage")
+	TObjectPtr<UStaticMeshComponent> Workshop;
+
+	/** Turns with the machine. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Garage")
+	TObjectPtr<UStaticMeshComponent> Turntable;
+
+	// Power-ups at work, so that the player sees them where the eyes are
+
+	/** Shields that circle around the machine while a bumper is on board. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Power-ups")
+	TObjectPtr<UStaticMeshComponent> Guard;
+
+	/** Hovers over the roof. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Power-ups")
+	TObjectPtr<UStaticMeshComponent> Magnet;
+
+	/** Arcs of water in front of the drills. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Power-ups")
+	TObjectPtr<UStaticMeshComponent> Jet;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> Camera;
@@ -136,6 +164,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 0))
 	float Vibration = 0.8f;
 
+	/** In the garage the tools run for a moment, this many seconds apart. */
+	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "s", ClampMin = 1))
+	float SecondsBetweenShows = 6.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "s", ClampMin = 0))
+	float ShowSeconds = 1.5f;
+
 	/** The drills are lifted by this much while they do not work. */
 	UPROPERTY(EditDefaultsOnly, Category = "Motion", meta = (Units = "cm", ClampMin = 0))
 	float LiftedDrills = 16.f;
@@ -158,6 +193,8 @@ private:
 	void MoveBelt();
 	void ShowFlash();
 	void MoveCamera(float DeltaSeconds);
+	void MovePowerUps(float DeltaSeconds);
+	bool IsInGarage() const;
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 
@@ -193,6 +230,12 @@ private:
 	/** 0 is the menu view, 1 the view during a run. */
 	float CameraBlend = 0.f;
 	bool bShowcase = false;
+	/** Seconds in the garage. */
+	double GarageClock = 0.0;
+	/** Top of the machine above the road, in cm. */
+	double Roof = 200.0;
+	/** Sizes of guard, magnet and jet, which grow and shrink softly. */
+	float PowerUpSizes[3] = {};
 	/** 0 is the menu view, 1 the garage view. */
 	float GarageBlend = 0.f;
 	double GarageTurn = 0.0;

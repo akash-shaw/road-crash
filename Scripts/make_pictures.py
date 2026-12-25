@@ -1,167 +1,17 @@
-"""Creates the prototype's original sounds and icons. Needs NumPy and Pillow.
+"""Draws the icons, the logo and the shared surface texture. Needs NumPy and Pillow.
 
-  python Scripts/make_audio_and_icons.py
+  python Scripts/make_pictures.py
 
-Writes SourceArt/Audio/*.wav, SourceArt/UI/*.png and SourceArt/Materials/*.png. Everything is computed here, so there is
-nothing to license. Import the files again in Unreal after changing them.
+Writes SourceArt/UI/*.png and SourceArt/Materials/*.png. Everything is computed here, so there is nothing to license
+except the fonts. Import the files again in Unreal after changing them. Sounds are made by Scripts/audio/.
 """
 import math
-import wave
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-RATE = 32000
-random = np.random.default_rng(7)
-
-
-def seconds(length):
-    return np.arange(int(length * RATE)) / RATE
-
-
-def noise(length):
-    return random.uniform(-1, 1, int(length * RATE))
-
-
-def band(signal, low, high):
-    """Keeps the frequencies between low and high. It treats the sound as a loop, so looped sounds stay seamless."""
-    spectrum = np.fft.rfft(signal)
-    f = np.fft.rfftfreq(len(signal), 1 / RATE)
-    gain = 1 / np.sqrt(1 + (low / np.maximum(f, 1e-6)) ** 6) / np.sqrt(1 + (f / high) ** 6)
-    return np.fft.irfft(spectrum * gain, len(signal))
-
-
-def tone(t, frequency, decay, harmonics=(1, .35, .12)):
-    return sum(a * np.sin(2 * np.pi * frequency * (i + 1) * t) for i, a in enumerate(harmonics)) * np.exp(-t * decay)
-
-
-def place(target, sound, at):
-    start = int(at * RATE)
-    end = min(len(target), start + len(sound))
-    target[start:end] += sound[:end - start]
-
-
-def save(name, signal, peak):
-    signal = signal / np.max(np.abs(signal)) * peak
-    path = ROOT / "SourceArt" / "Audio" / f"{name}.wav"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as f:
-        f.setnchannels(1)
-        f.setsampwidth(2)
-        f.setframerate(RATE)
-        f.writeframes((signal * 32767).astype("<i2").tobytes())
-
-
-def fade_edges(signal, length=.004):
-    n = int(length * RATE)
-    signal[:n] *= np.linspace(0, 1, n)
-    signal[-n:] *= np.linspace(1, 0, n)
-    return signal
-
-
-def drill_loop():
-    """A soft diesel hum under a quick, uneven hammering. Every part repeats a whole number of times in the loop."""
-    length = 4.0
-    t = seconds(length)
-    wobble = .12 * np.sin(2 * np.pi * .5 * t) + .07 * np.sin(2 * np.pi * 1.25 * t)
-    hum = sum(a * np.sin(2 * np.pi * f * t + wobble * i) for i, (f, a) in enumerate(((55, 1), (82.5, .5), (110, .55), (165, .25)), 1))
-    out = .38 * hum
-    hits = 40   # ten a second
-    for i in range(hits):
-        n = int(.075 * RATE)
-        k = np.arange(n) / RATE
-        level = random.uniform(.65, 1)
-        pitch = random.uniform(.94, 1.06)
-        hit = np.sin(2 * np.pi * (120 * pitch * k + 1.1 * np.exp(-k * 60))) * np.exp(-k * 48)
-        hit += .32 * random.uniform(-1, 1, n) * np.exp(-k * 110)
-        start = int(i * length / hits * RATE)
-        out[(start + np.arange(n)) % len(out)] += level * hit
-    return band(out, 45, 2600)
-
-
-def crumble_loop():
-    """Gravel and cracking asphalt: many tiny grains over a low rumble."""
-    length = 5.0
-    out = .30 * band(noise(length), 60, 420)
-    for _ in range(620):
-        n = int(random.uniform(.006, .035) * RATE)
-        k = np.arange(n) / RATE
-        f = random.uniform(350, 2100)
-        grain = np.sin(2 * np.pi * f * k) * .5 + random.uniform(-1, 1, n) * .7
-        start = random.integers(len(out))
-        out[(start + np.arange(n)) % len(out)] += random.uniform(.05, .5) ** 1.5 * grain * np.exp(-k * random.uniform(90, 260))
-    return band(out, 60, 3800)
-
-
-def star():
-    t = seconds(.45)
-    out = tone(t, 1046.5, 11)
-    place(out, .8 * tone(seconds(.38), 1568, 11), .055)
-    return fade_edges(out)
-
-
-def water():
-    out = np.zeros(int(.75 * RATE))
-    for i, (at, f) in enumerate(((0, 330), (.09, 430), (.18, 560), (.27, 740))):
-        k = seconds(.16)
-        sweep = f * k + .5 * f * 1.6 * k ** 2 / .16
-        place(out, np.sin(2 * np.pi * sweep) * np.exp(-k * 20) * (1 - np.exp(-k * 300)), at)
-    splash = band(noise(.75), 900, 5200) * np.exp(-seconds(.75) * 7) * (1 - np.exp(-seconds(.75) * 40))
-    return fade_edges(out + 1.1 * splash)
-
-
-def crash():
-    t = seconds(.8)
-    out = 1.2 * np.sin(2 * np.pi * (62 * t + 1.6 * (1 - np.exp(-t * 26)))) * np.exp(-t * 9)
-    out += 2.2 * band(noise(.8), 200, 3000) * np.exp(-t * 13)
-    for f, d in ((417, 10), (703, 13), (1129, 17)):
-        out += .22 * np.sin(2 * np.pi * f * t) * np.exp(-t * d)
-    for _ in range(16):
-        place(out, random.uniform(.1, .3) * tone(seconds(.05), random.uniform(500, 1800), 70), random.uniform(.12, .6))
-    return fade_edges(np.tanh(out * 1.3))
-
-
-def melody(notes, length, decay=6, harmonics=(1, .4, .2, .08)):
-    out = np.zeros(int(length * RATE))
-    for at, f, level in notes:
-        k = seconds(min(1.1, length - at))
-        place(out, level * tone(k, f, decay, harmonics) * (1 - np.exp(-k * 400)), at)
-    return fade_edges(out)
-
-
-def repair():
-    """Three turns of a ratchet, then a bright confirmation."""
-    out = np.zeros(int(1.2 * RATE))
-    for turn in range(3):
-        for i in range(5):
-            k = seconds(.03)
-            place(out, (random.uniform(-1, 1, len(k)) * .5 + np.sin(2 * np.pi * (1500 + 90 * i) * k)) * np.exp(-k * 160), turn * .17 + i * .024)
-    place(out, 1.2 * melody([(0, 659.3, 1), (.09, 987.8, 1)], .6, 7), .55)
-    return fade_edges(out)
-
-
-def click():
-    k = seconds(.07)
-    return fade_edges(np.sin(2 * np.pi * (240 * k + 1.5 * (1 - np.exp(-k * 90)))) * np.exp(-k * 70) + .25 * band(noise(.07), 800, 4000) * np.exp(-k * 150), .002)
-
-
-def sounds():
-    save("SW_Drill_Loop", drill_loop(), .72)
-    save("SW_Crumble_Loop", crumble_loop(), .72)
-    save("SW_Star", star(), .6)
-    save("SW_Water", water(), .7)
-    save("SW_Crash", crash(), .9)
-    save("SW_LowHealth", melody([(0, 392, 1), (.16, 311.1, 1), (.42, 392, .8), (.58, 311.1, .8)], .95, 9), .6)
-    save("SW_LowWater", melody([(0, 659.3, 1), (.15, 523.3, 1), (.30, 440, 1)], .8, 9, (1, .2, .05)), .55)
-    save("SW_Failed", melody([(0, 392, 1), (.2, 349.2, 1), (.4, 311.1, 1), (.65, 196, 1.2), (.65, 246.9, .7)], 1.7, 4.5), .7)
-    save("SW_Completed", melody([(0, 523.3, 1), (.13, 659.3, 1), (.26, 784, 1), (.42, 1046.5, 1.2), (.42, 659.3, .7), (.42, 784, .7),
-                                 (.68, 1046.5, .6), (.80, 1318.5, .9)], 1.9, 4), .75)
-    save("SW_PowerUp", melody([(0, 523.3, .8), (.06, 784, .9), (.12, 1046.5, 1), (.18, 1568, .8)], .8, 8, (1, .3, .12)), .65)
-    save("SW_Repair", repair(), .75)
-    save("SW_Click", click(), .5)
-    save("SW_Unlock", melody([(0, 392, .8), (.1, 523.3, .8), (.2, 659.3, .9), (.32, 1046.5, 1.2), (.32, 784, .7), (.32, 1318.5, .5)], 1.5, 4), .7)
 
 
 def star_points(cx, cy, outer, inner, turn=-90):
@@ -296,6 +146,8 @@ def icons():
         shape((.17, .75), (.4, .42), (.56, .62), (.66, .5), (.83, .75))(d, s), d.ellipse((s * .62, s * .3, s * .75, s * .43), fill=255)
     icon("T_UI_Picture", picture, PAPER)
     icon("T_UI_Sound", lambda d, s: (shape((.08, .36), (.26, .36), (.5, .14), (.5, .86), (.26, .64), (.08, .64))(d, s), ring(d, s, .5, .5, .22, .09, -50, 50), ring(d, s, .5, .5, .42, .09, -50, 50)), PAPER)
+    icon("T_UI_Music", lambda d, s: (line(d, s, [(.38, .74), (.38, .2), (.8, .12), (.8, .64)], .09), shape((.38, .16), (.8, .08), (.8, .28), (.38, .36))(d, s),
+                                     d.ellipse((s * .14, s * .62, s * .43, s * .86), fill=255), d.ellipse((s * .56, s * .52, s * .85, s * .76), fill=255)), PAPER)
     icon("T_UI_Vibration", lambda d, s: (box(d, s, .32, .12, .68, .88, .07), box(d, s, .4, .2, .6, .7, .01, 0), line(d, s, [(.18, .34), (.18, .66)], .08), line(d, s, [(.82, .34), (.82, .66)], .08),
                                          line(d, s, [(.05, .42), (.05, .58)], .07), line(d, s, [(.95, .42), (.95, .58)], .07)), PAPER)
 
@@ -310,32 +162,247 @@ def branding():
         draw.polygon([(x, size), (x + size // 2, size), (x + size, 0), (x + size // 2, 0)], fill=ink)
     stripes.resize((128, 64), Image.LANCZOS).save(folder / "T_UI_Stripes.png")
 
-    # Two lines of lettering on a road sign that the drill has split
-    wide, high = 2048, 1024
-    logo = Image.new("RGBA", (wide, high), (24, 29, 42, 0))
+    tiles(folder)
+    logo(folder)
+
+
+def sunburst(wide, high, middle, rays=18, inner=(255, 206, 74), outer=(255, 158, 28)):
+    """Warm rays from a point, the ground of the icon and of the splash screen."""
+    y, x = np.mgrid[0:high, 0:wide].astype(float)
+    dx, dy = x - middle[0], y - middle[1]
+    far = np.clip(np.hypot(dx, dy) / np.hypot(wide, high) * 1.7, 0, 1)[..., None]
+    ray = np.clip(np.sin(np.arctan2(dy, dx) * rays) * np.hypot(dx, dy) / 6 + .5, 0, 1)[..., None]
+    out = np.array(inner) * (1 - far) + np.array(outer) * far
+    return Image.fromarray(np.clip(out * (1 + .055 * ray), 0, 255).astype("uint8")).convert("RGBA")
+
+
+def outlined(picture, width, color=(24, 29, 42, 255)):
+    """A picture with a dark line round it, as on the logo."""
+    solid = picture.getchannel("A").point(lambda v: 255 if v > 96 else 0)
+    line = np.asarray(solid.filter(ImageFilter.GaussianBlur(width)), float)
+    edge = Image.fromarray(np.clip((line - 14) * 9, 0, 255).astype("uint8"))
+    out = Image.new("RGBA", picture.size, color)
+    out.putalpha(edge)
+    out.alpha_composite(picture)
+    return out
+
+
+def machine(name, high, line=5):
+    """A machine from SourceArt/Branding, cut out and scaled. Scripts/blender/branding.py renders them."""
+    picture = Image.open(ROOT / "SourceArt" / "Branding" / f"Machine_{name}.png").convert("RGBA")
+    left, top, right, low = picture.getbbox()
+    picture = picture.crop((left, top, right, low))
+    picture = picture.resize((round(picture.width * high / picture.height), high), Image.LANCZOS)
+    framed = Image.new("RGBA", (picture.width + 8 * line, high + 8 * line))
+    framed.paste(picture, (4 * line, 4 * line))
+    return outlined(framed, line)
+
+
+def android():
+    """App icon with its layers, and the splash screen, where Unreal's Android build looks for them."""
+    out = ROOT / "Build" / "Android" / "res"
+    art = ROOT / "SourceArt" / "Branding"
+    size = 1024                                          # stands for 108 dp. Launchers cut away up to a third
+    ground = sunburst(size, size, (size / 2, size * .52))
+    draw = ImageDraw.Draw(ground)
+    draw.polygon([(-10, 1034), (-10, 800), (190, 770), (420, 806), (640, 772), (860, 802), (1034, 776), (1034, 1034)], fill=(74, 84, 108, 255))
+    draw.line([(-10, 800), (190, 770), (420, 806), (640, 772), (860, 802), (1034, 776)], fill=(24, 29, 42, 255), width=16, joint="curve")
+    for crack in ([(330, 795), (300, 850), (340, 890), (310, 960), (330, 1030)], [(690, 780), (730, 840), (700, 900), (750, 1030)], [(340, 890), (420, 930)], [(700, 900), (620, 940)]):
+        draw.line(crack, fill=(38, 44, 62, 255), width=13, joint="curve")
+    front = Image.new("RGBA", (size, size))
+    badger = machine("Icon", 560, 6)
+    front.alpha_composite(badger, ((size - badger.width) // 2, (size - badger.height) // 2 - 8))
+    # Themed icons on Android 13 use only the shape: the dark parts of the picture stay open.
+    grey = np.asarray(front.convert("L"), float)
+    solid = np.asarray(front.getchannel("A"), float)
+    alone = np.zeros((size, size, 4), "uint8")
+    alone[..., :3] = 255
+    alone[..., 3] = (solid / 255 * np.clip((grey - 62) * 4, 0, 255)).astype("uint8")
+    alone = Image.fromarray(alone)
+    whole = ground.copy()
+    whole.alpha_composite(front)
+    whole.convert("RGB").save(art / "Icon_Full.png")
+    cut = 172                                            # the middle 72 of 108 dp
+    square = whole.crop((cut, cut, size - cut, size - cut))
+    square.resize((512, 512), Image.LANCZOS).convert("RGB").save(art / "Icon_Store_512.png")
+    mask = Image.new("L", square.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, square.width - 1, square.height - 1), square.width // 5, fill=255)
+    square.putalpha(mask)
+    for folder, pixels in (("drawable", 192), ("drawable-ldpi", 36), ("drawable-mdpi", 48), ("drawable-hdpi", 72), ("drawable-xhdpi", 96)):
+        (out / folder).mkdir(parents=True, exist_ok=True)
+        square.resize((pixels, pixels), Image.LANCZOS).save(out / folder / "icon.png")
+    (out / "drawable-nodpi").mkdir(parents=True, exist_ok=True)
+    for name, layer in (("ground", ground.convert("RGB")), ("machine", front), ("shape", alone)):
+        layer.resize((432, 432), Image.LANCZOS).save(out / "drawable-nodpi" / f"icon_{name}.png", optimize=True)
+    (out / "drawable-anydpi-v26").mkdir(parents=True, exist_ok=True)
+    (out / "drawable-anydpi-v26" / "icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+	<background android:drawable="@drawable/icon_ground"/>
+	<foreground android:drawable="@drawable/icon_machine"/>
+	<monochrome android:drawable="@drawable/icon_shape"/>
+</adaptive-icon>
+""", encoding="utf-8", newline="\n")
+
+    wide, high = 1080, 2400                              # the middle stays visible on every portrait phone
+    splash = sunburst(wide, high, (wide / 2, high * .55), 22)
+    draw = ImageDraw.Draw(splash)
+    draw.polygon([(-10, high + 10), (-10, 1660), (210, 1630), (430, 1672), (690, 1628), (900, 1664), (wide + 10, 1640), (wide + 10, high + 10)], fill=(74, 84, 108, 255))
+    draw.line([(-10, 1660), (210, 1630), (430, 1672), (690, 1628), (900, 1664), (wide + 10, 1640)], fill=(24, 29, 42, 255), width=14, joint="curve")
+    for crack in ([(280, 1650), (240, 1760), (310, 1850), (250, 2010), (290, 2200)], [(310, 1850), (430, 1930)], [(790, 1650), (850, 1790), (790, 1900), (880, 2080)], [(790, 1900), (670, 1980), (640, 2130)]):
+        draw.line(crack, fill=(38, 44, 62, 255), width=12, joint="curve")
+    logo_ = Image.open(art / "Logo.png").convert("RGBA")
+    logo_ = logo_.crop(logo_.getbbox())
+    logo_ = logo_.resize((860, round(logo_.height * 860 / logo_.width)), Image.LANCZOS)
+    splash.alpha_composite(logo_, ((wide - 860) // 2, 620))
+    badger = machine("Badger", 640, 6)
+    splash.alpha_composite(badger, ((wide - badger.width) // 2, 1100))
+    splash.convert("RGB").save(art / "Splash.png")
+    splash.convert("RGB").resize((720, 1600), Image.LANCZOS).quantize(255, dither=Image.Dither.FLOYDSTEINBERG).save(out / "drawable" / "splashscreen_portrait.png", optimize=True)
+    (out / "drawable" / "splashscreen_p.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+	<item><color android:color="#FFA92E"/></item>
+	<item><bitmap android:gravity="fill" android:src="@drawable/splashscreen_portrait"/></item>
+</layer-list>
+""", encoding="utf-8", newline="\n")
+
+
+def tiles(folder):
+    """The ground of full screens, and the piece of road between the levels on the map."""
+    size = 512
+    grain = .55 * tiling_noise(size, 9, 11) + .45 * tiling_noise(size, 60, 12)
+    alpha = np.clip((grain - .5) * 90, 0, 34)
+    out = np.zeros((size, size, 4), "uint8")
+    out[..., :3], out[..., 3] = (12, 15, 24), alpha
+    image = Image.fromarray(out)
+    draw = ImageDraw.Draw(image)
+    pick = np.random.default_rng(21)
+    for _ in range(150):                         # stones in the asphalt
+        x, y, r = pick.integers(8, size - 8), pick.integers(8, size - 8), pick.uniform(1, 2.6)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=(150, 162, 190, int(pick.uniform(14, 46))))
+    image.save(folder / "T_UI_Backdrop.png")
+
+    wide, high = 256, 128
+    strip = Image.new("RGBA", (wide * 2, high * 2), (24, 29, 42, 255))
+    draw = ImageDraw.Draw(strip)
+    draw.rectangle((0, 16, wide * 2, high * 2 - 17), fill=(72, 81, 105, 255))
+    for y in (34, high * 2 - 46):
+        draw.rectangle((0, y, wide * 2, y + 11), fill=(222, 214, 196, 255))
+    draw.rounded_rectangle((120, high - 9, 392, high + 9), 5, fill=(255, 192, 46, 255))
+    strip.resize((wide, high), Image.LANCZOS).save(folder / "T_UI_RoadStrip.png")
+
+
+def logo(folder):
+    """The wordmark: two rows of lettering like cut asphalt, split by the drill. ROAD stands firm, CRASH has been hit.
+
+    Drawn four times larger. Every letter is a plate with a dark side, a lit upper edge and its own tilt."""
+    ink = (24, 29, 42)
+    wide, high = 4096, 2048
     font = lambda n: ImageFont.truetype(str(folder / "Fonts" / "Bungee-Regular.ttf"), n)
-    lines = (("ROAD", 400, 300, (255, 244, 220, 255)), ("CRASH", 440, 690, yellow))
-    text = Image.new("L", (wide, high), 0)
-    for word, points, y, _ in lines:
-        ImageDraw.Draw(text).text((wide / 2, y), word, font=font(points), fill=255, anchor="mm")
-    outline = text.filter(ImageFilter.MaxFilter(45)).filter(ImageFilter.GaussianBlur(6)).point(lambda v: 255 if v > 110 else 0)
-    for drop in range(0, 34, 4):                 # thickness, like a cut-out plate
-        logo.paste(ink, (0, drop), outline)
-    for word, points, y, fill in lines:
-        draw = ImageDraw.Draw(logo)
-        shade = tuple(int(v * .66) for v in fill[:3]) + (255,)
-        draw.text((wide / 2, y + 14), word, font=font(points), fill=shade, anchor="mm")
-        draw.text((wide / 2, y), word, font=font(points), fill=fill, anchor="mm")
-    plate = logo.getchannel("A")
-    crack = [(1120, 440), (1172, 540), (1118, 610), (1190, 700), (1138, 778), (1200, 930)]
-    draw = ImageDraw.Draw(logo)
-    for (a, b), (c, e), w in zip(crack, crack[1:], (10, 18, 24, 30, 36)):
-        draw.line((a, b, c, e), fill=ink, width=w)
-        draw.ellipse((c - w / 2, e - w / 2, c + w / 2, e + w / 2), fill=ink)
-    for (x, y), (dx, dy) in (((1172, 540), (74, -34)), ((1118, 610), (-86, 22)), ((1190, 700), (92, 26)), ((1138, 778), (-78, 44))):
-        draw.polygon([(x, y - 9), (x + dx, y + dy), (x, y + 9)], fill=ink)
-    logo.putalpha(plate)      # the crack stays inside the lettering
-    logo.rotate(3, Image.BICUBIC, expand=False).resize((1024, 512), Image.LANCZOS).save(folder / "T_UI_Logo.png")
+    face = Image.new("RGBA", (wide, high), (0, 0, 0, 0))
+    solid = Image.new("L", (wide, high), 0)
+
+    def letters(word, points, middle, colors, tilts, drops, tight):
+        f = font(points)
+        widths = [f.getlength(c) * tight for c in word]
+        x = wide / 2 - sum(widths) / 2
+        for c, w, tilt, drop in zip(word, widths, tilts, drops):
+            box = int(points * 1.7)
+            mask = Image.new("L", (box, box), 0)
+            ImageDraw.Draw(mask).text((box / 2, box / 2), c, font=f, fill=255, anchor="mm")
+            mask = mask.rotate(tilt, Image.BICUBIC)
+            at = (int(x + w / 2 - box / 2), int(middle + drop - box / 2))
+            x += w
+            m = np.asarray(mask, dtype=float) / 255
+            ramp = np.linspace(0, 1, box)[:, None] * np.ones((1, box))
+            ramp = np.clip((ramp - .29) / .42, 0, 1)
+            low, top = np.array(colors[1], float), np.array(colors[0], float)
+            rgb = top * (1 - ramp[..., None]) + low * ramp[..., None]
+            cut = np.where(ramp > .56, 1.0, 0)[..., None]                    # a hard step of light, as on painted metal
+            rgb = rgb * (1 - .10 * cut)
+            up = np.roll(m, 16, axis=0)
+            lit = np.clip(m - up, 0, 1)[..., None]                            # upper edge
+            rgb = rgb * (1 - .75 * lit) + np.array([255, 255, 255.]) * .75 * lit
+            plate = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), m * 255]).astype("uint8"))
+            face.alpha_composite(plate, at)
+            solid.paste(255, at, mask)
+
+    letters("ROAD", 800, 600, ((255, 250, 236), (246, 222, 180)), (1.5, -1, 1, -1.5), (8, -6, 4, -6), .97)
+    letters("CRASH", 860, 1370, ((255, 214, 64), (255, 158, 20)), (4, -3, 0, 5, -5), (-14, 22, -6, 26, -10), .955)
+
+    # The crack: from the gap between the rows down through CRASH, with splinters.
+    crack = [(2170, 960), (2290, 1120), (2150, 1250), (2330, 1420), (2200, 1580), (2370, 1840)]
+    gap = Image.new("L", (wide, high), 0)
+    draw = ImageDraw.Draw(gap)
+    left, right = [], []
+    for (x, y), w in zip(crack, (10, 26, 34, 44, 56, 84)):
+        left.append((x - w, y)), right.append((x + w, y))
+    draw.polygon(left + right[::-1], fill=255)
+    for (x, y), (dx, dy) in ((crack[1], (230, -70)), (crack[2], (-260, 60)), (crack[3], (260, 60)), (crack[4], (-220, 110))):
+        draw.polygon([(x, y - 26), (x + dx, y + dy), (x, y + 30)], fill=255)
+    whole = solid.copy()
+    face.putalpha(Image.fromarray((np.asarray(face.getchannel("A"), float) * (1 - np.asarray(gap, float) / 255)).astype("uint8")))
+
+    outline = whole.filter(ImageFilter.GaussianBlur(34)).point(lambda v: 255 if v > 22 else 0).filter(ImageFilter.GaussianBlur(6))
+    out = Image.new("RGBA", (wide, high), ink + (0,))
+    for down in range(0, 92, 6):                 # the thickness of the sign
+        out.paste(ink + (255,), (0, down), outline)
+    rim = outline.filter(ImageFilter.MinFilter(9))
+    side = Image.new("RGBA", (wide, high), (0, 0, 0, 0))
+    deep = Image.new("L", (wide, high), 0)
+    for down in range(8, 46, 4):                 # dark sides of the letters
+        deep.paste(255, (0, down), solid)
+    deep = Image.fromarray(np.minimum(np.asarray(deep), 255 - np.asarray(gap)).astype("uint8"))
+    side.paste((150, 78, 22, 255), mask=deep)
+    top_half = Image.new("L", (wide, high), 0)
+    ImageDraw.Draw(top_half).rectangle((0, 0, wide, 985), fill=255)
+    pale = Image.new("RGBA", (wide, high), (0, 0, 0, 0))
+    pale.paste((166, 148, 122, 255), mask=Image.fromarray(np.minimum(np.asarray(deep), np.asarray(top_half)).astype("uint8")))
+    out.alpha_composite(side), out.alpha_composite(pale), out.alpha_composite(face)
+    # Chunks that the drill has knocked out
+    pick = np.random.default_rng(4)
+    draw = ImageDraw.Draw(out)
+    for x, y, r, c in ((2560, 985, 52, (255, 200, 50)), (2010, 1010, 40, (255, 200, 50)), (2450, 1880, 66, (240, 150, 24)), (2210, 1895, 46, (255, 200, 50)), (2660, 1930, 34, (240, 150, 24)), (2090, 1905, 28, (166, 148, 122))):
+        ring = [(x + r * pick.uniform(.7, 1.2) * math.cos(math.tau * i / 5), y + r * pick.uniform(.7, 1.2) * math.sin(math.tau * i / 5)) for i in range(5)]
+        for grow, fill in ((1.75, ink), (1, c)):
+            draw.polygon([(x + (a - x) * grow, y + (b - y) * grow) for a, b in ring], fill=fill + (255,))
+    out = out.rotate(3, Image.BICUBIC)
+    box = out.getbbox()
+    out = out.crop(box)
+    scale = min(1000 / out.width, 496 / out.height)
+    small = out.resize((int(out.width * scale), int(out.height * scale)), Image.LANCZOS)
+    page = Image.new("RGBA", (1024, 512), ink + (0,))
+    page.alpha_composite(small, ((1024 - small.width) // 2, (512 - small.height) // 2))
+    page.save(folder / "T_UI_Logo.png")
+    out.resize((out.width // 2, out.height // 2), Image.LANCZOS).save(ROOT / "SourceArt" / "Branding" / "Logo.png")
+
+
+def puffs():
+    """Four painted clouds of dust. R: how much light falls on it. G: how long it lasts while the cloud wears away."""
+    size = 256
+    page = np.zeros((size * 2, size * 2, 3))
+    y, x = (np.mgrid[0:size, 0:size] / size * 2 - 1) * .74
+    for cell in range(4):
+        pick = np.random.default_rng(40 + cell)
+        height, thick = np.full((size, size), -1.), np.zeros((size, size))
+        balls = [(0, .08, .42)] + [(pick.uniform(.22, .44) * math.cos(a + pick.uniform(-.3, .3)), .72 * pick.uniform(.22, .44) * math.sin(a), pick.uniform(.19, .33)) for a in np.linspace(0, math.tau, 9)[:-1]]
+        for bx, by, r in balls:
+            d = np.hypot(x - bx, y - by)
+            inside = np.sqrt(np.clip(r * r - d * d, 0, None)) + r * .3
+            height = np.maximum(height, np.where(d < r, inside, -1))
+            thick = np.maximum(thick, np.clip(1 - (d / r) ** 2, 0, 1) * (.55 + r))
+        body = height > 0
+        smooth = np.asarray(Image.fromarray((np.clip(height, 0, 1) * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(3)), float) / 255
+        gy, gx = np.gradient(smooth * size / 2)
+        light = np.clip(.52 + .42 * gy + .16 * gx, 0, 1)          # from above, a little from the left
+        light = .45 * light + .55 * (np.clip((light - .34) * 4, 0, 1) * .5 + np.clip((light - .58) * 5, 0, 1) * .3 + .2)
+        noise = tiling_noise(size, 14, 60 + cell)
+        last = np.clip(thick * (.75 + .5 * noise), 0, 1)
+        last = np.asarray(Image.fromarray((last * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(4)), float) / 255
+        last *= np.clip((.73 - np.maximum(abs(x), abs(y))) * 9, 0, 1)
+        light = np.asarray(Image.fromarray((np.clip(light, 0, 1) * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(5)), float) / 255
+        r, c = divmod(cell, 2)
+        page[r * size:(r + 1) * size, c * size:(c + 1) * size] = np.dstack([light, last, body])
+    Image.fromarray((np.clip(page, 0, 1) * 255).astype("uint8")).resize((256, 256), Image.LANCZOS).save(ROOT / "SourceArt" / "Materials" / "T_Puffs.png")
 
 
 def tiling_noise(size, cells, seed):
@@ -348,6 +415,95 @@ def tiling_noise(size, cells, seed):
     a, b = i % cells, (i + 1) % cells
     rows = grid[:, a] * (1 - f) + grid[:, b] * f
     return rows[a] * (1 - f)[:, None] + rows[b] * f[:, None]
+
+
+def patterns():
+    """The painted pattern of every skin, one small grey picture each, that repeats without a seam. White is where the
+    second colour goes. Named after the skin's material; see PATTERN in Scripts/unreal/build_assets.py."""
+    folder = ROOT / "SourceArt" / "Materials" / "Patterns"
+    folder.mkdir(parents=True, exist_ok=True)
+    size, big = 256, 768
+    v, u = np.mgrid[0:big, 0:big] / big
+
+    def cells(n, seed, wild=.75, aspect=1):
+        """Distance to the nearest and to the second point of a scattered grid, and a number for each cell."""
+        rnd = np.random.default_rng(seed)
+        at = [((i + .5 + wild * (rnd.random() - .5)) / n, (j + .5 + wild * (rnd.random() - .5)) / n) for i in range(n) for j in range(n)]
+        first, second, own = np.full(u.shape, 9.), np.full(u.shape, 9.), np.zeros(u.shape)
+        for k, (x, y) in enumerate(at):
+            d = np.hypot((u - x + .5) % 1 - .5, ((v - y + .5) % 1 - .5) * aspect)
+            near = d < first
+            second = np.where(near, first, np.minimum(second, d))
+            own = np.where(near, k, own)
+            first = np.where(near, d, first)
+        return first, second, rnd.random(n * n)[own.astype(int)]
+
+    def around(points, draw):
+        """Largest value of a shape drawn round every point. draw gets the way from the point."""
+        out = np.zeros(u.shape)
+        for x, y, turn, large in points:
+            dx, dy = (u - x + .5) % 1 - .5, (v - y + .5) % 1 - .5
+            c, s = np.cos(turn), np.sin(turn)
+            out = np.maximum(out, draw((dx * c + dy * s) / large, (dy * c - dx * s) / large))
+        return out
+    hard = lambda q: np.clip(q * big / 2.5 + .5, 0, 1)                      # a clean edge at zero
+    offset = [(.25, .25, .2, 1), (.75, .75, 1.1, 1)]
+    leafy = [(.18, .22, .5, 1), (.68, .16, 2.4, .85), (.42, .58, 4.2, 1.05), (.90, .60, 1.2, .9), (.15, .84, 3.4, .9), (.64, .88, 5.4, .8)]
+    first, second, own = cells(5, 4)
+    wide_a, wide_b, wide_own = cells(4, 9)
+    lava_a, lava_b, _ = cells(4, 21, .9)
+    small_a, small_b, small_own = cells(4, 33, .55)
+
+    def flower(x, y):
+        r, a = np.hypot(x, y), np.arctan2(y, x)
+        petal = hard(.15 + .055 * np.cos(8 * a) - r)
+        return petal * (1 - .75 * hard(.075 - r))
+
+    def clover(x, y):
+        leaf = np.zeros(u.shape)
+        for k in range(3):
+            a = 2 * np.pi * k / 3
+            for side in (-.38, .38):
+                leaf = np.maximum(leaf, hard(.062 - np.hypot(x - .10 * np.cos(a + side), y - .10 * np.sin(a + side))))
+        return np.maximum(leaf, hard(.012 - np.abs(x - .03)) * (y > 0) * (y < .2) * hard(.2 - y))
+
+    def lemon(x, y):
+        r, a = np.hypot(x, y), np.arctan2(y, x)
+        ring = hard(.175 - r) * (1 - hard(.150 - r))
+        parts = hard(.132 - r) * hard(r * np.abs(np.sin(4 * a)) - .012) * hard(r - .016)
+        return np.maximum(ring, parts)
+
+    def leaf(x, y):
+        body = hard(.075 * np.clip(1 - (x / .19) ** 2, 0, 1) - np.abs(y))
+        rib = hard(.006 - np.abs(y)) + hard(.005 - np.abs(np.abs(y) - (x * .7 + .02) % .055)) * (np.abs(y) < .06)
+        return body * (1 - .8 * np.clip(rib, 0, 1))
+
+    def wave(x):
+        return .5 + .5 * np.cos(2 * np.pi * x)
+    row = np.floor(v * 4)
+    brick = np.minimum(np.abs(((u * 3 + .5 * (row % 2)) % 1) - .5) * -1 + .5, (np.abs((v * 4) % 1 - .5) * -1 + .5) * .75)
+    diamond = np.abs((u * 2 + .5) % 1 - .5) + np.abs((v * 2 + .5) % 1 - .5)
+    zigzag = np.abs((u * 6) % 1 - .5) * .09
+    band = (v + zigzag) % .5
+    made = {
+        "MI_Badger": around([(.25, .25, .1, 1.1), (.75, .75, .5, 1.1), (.78, .24, .3, .55), (.24, .78, .7, .55)], flower),
+        "MI_Badger_Polar": hard(.5 * (second - first) - .008) * np.where(own > .62, .85, np.where(own > .35, .30, 0)),
+        "MI_Badger_NightShift": np.maximum(hard(.05 - np.abs((v * 1 + np.abs(((u * 2) % 1) - .5) * .5) % .5 - .25)), .55 * hard(.010 - np.abs((v + np.abs(((u * 2) % 1) - .5) * .5) % .5 - .36))),
+        "MI_Jackrabbit": around([(.24, .26, .3, 1.05), (.74, .74, 2.6, 1.05), (.76, .22, 4.4, .62), (.26, .76, 1.4, .62)], clover),
+        "MI_Jackrabbit_Bubblegum": np.maximum(around(offset, lambda x, y: hard(.135 - np.hypot(x, y))), around([(.75, .25, 0, 1), (.25, .75, 0, 1)], lambda x, y: hard(.07 - np.hypot(x, y)))),
+        "MI_Jackrabbit_Lemonade": around([(.25, .25, .2, 1.05), (.75, .75, .5, 1.05), (.76, .24, .1, .6), (.24, .76, .9, .6)], lemon),
+        "MI_Mammoth": np.where(wide_own > .66, 1, np.where(wide_own > .33, .45, 0)) * hard(.5 * (wide_b - wide_a) - .007),
+        "MI_Mammoth_Jungle": np.maximum(around(leafy, leaf), .35 * hard(tiling_noise(big, 5, 3) - .56)),
+        "MI_Mammoth_Glacier": np.maximum(hard(.011 - .5 * (wide_b - wide_a)), .45 * hard(.005 - .5 * (second - first))),
+        "MI_Camel": np.maximum(hard(.028 - np.abs((v + .035 * np.sin(4 * np.pi * u)) % .25 - .125)), .5 * hard(.006 - np.abs((v + .035 * np.sin(4 * np.pi * u)) % .25 - .19))),
+        "MI_Camel_Oasis": np.maximum(hard(.12 - np.abs(diamond - .5) * 1.0) * (1 - hard(.05 - np.abs(diamond - .5))), hard(.14 - diamond)),
+        "MI_Camel_Caravan": np.maximum.reduce([hard(.022 - np.abs(band - .08)), hard(.012 - np.abs(band - .15)), hard(.055 - np.abs((v + .10) % .5 - .25) - np.abs((u * 6) % 1 - .5) * .16)]),
+        "MI_Rhino": np.maximum(hard(.055 - brick) * .9, hard(.05 - np.hypot(((u * 3 + .5 * (row % 2)) % 1) - .12, ((v * 4) % 1 - .16) * .75))),
+        "MI_Rhino_Volcano": hard(.004 - .5 * (lava_b - lava_a) + .012 * tiling_noise(big, 9, 5)),
+        "MI_Rhino_Savanna": hard(.5 * (small_b - small_a) - .017 + .006 * wave(u * 9)) * (.75 + .25 * small_own),
+    }
+    for name, picture in made.items():
+        Image.fromarray((np.clip(picture, 0, 1) * 255).astype("uint8")).resize((size, size), Image.LANCZOS).save(folder / f"T_Pattern_{name[3:]}.png")
 
 
 def textures():
@@ -380,8 +536,12 @@ def textures():
 
 
 if __name__ == "__main__":
-    sounds()
     icons()
+    (ROOT / "SourceArt" / "Branding").mkdir(exist_ok=True)
     branding()
     textures()
-    print("Sounds, icons and textures written to SourceArt/")
+    puffs()
+    patterns()
+    if (ROOT / "SourceArt" / "Branding" / "Machine_Icon.png").exists():
+        android()
+    print("Icons and textures written to SourceArt/")

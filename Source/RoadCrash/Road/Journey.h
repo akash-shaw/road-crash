@@ -31,6 +31,20 @@ struct FJourney
 	double NextChange() const { return (Stage + 1) * StageLength; }
 	/** The change of environment that is closest to this place. */
 	double NearestChange(double Distance) const { return FMath::Max(1.0, FMath::RoundToDouble(Distance / StageLength)) * StageLength; }
+	/** Half of the length of the tunnel, in cm. */
+	static constexpr double HalfTunnel = 3000.0;
+	/** 0 in the open, 1 deep in the tunnel. The light follows it. */
+	float Inside(double Distance) const
+	{
+		constexpr double Ramp = 1200.0;
+		return IsOn() ? static_cast<float>(FMath::Clamp((HalfTunnel + 0.5 * Ramp - FMath::Abs(Distance - NearestChange(Distance))) / Ramp, 0.0, 1.0)) : 0.f;
+	}
+	/** The glare of the open air at the far end, which hides how the next environment takes its place. 0 once the way out is near. */
+	float Glare(double Distance) const
+	{
+		const double Before = NearestChange(Distance) - Distance;
+		return IsOn() ? static_cast<float>(FMath::Clamp((Before + 0.35 * HalfTunnel) / (0.5 * HalfTunnel), 0.0, 1.0)) : 0.f;
+	}
 	bool IsInTunnel(int64 Segment, double SegmentLength) const
 	{
 		const double Middle = (Segment + 0.5) * SegmentLength;

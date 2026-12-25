@@ -21,19 +21,23 @@ ADrillMachine::ADrillMachine()
 	Chassis = CreateDefaultSubobject<USceneComponent>(TEXT("Chassis"));
 	Chassis->SetupAttachment(Ground);
 
-	Impact = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Impact"));
-	Impact->SetupAttachment(Ground);
-	Impact->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Impact->SetGenerateOverlapEvents(false);
-	Impact->SetCastShadow(false);
-	Impact->SetVisibility(false);
-
-	Headlights = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Headlights"));
-	Headlights->SetupAttachment(Ground);
-	Headlights->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Headlights->SetGenerateOverlapEvents(false);
-	Headlights->SetCastShadow(false);
-	Headlights->SetVisibility(false);
+	auto AddHidden = [this](const TCHAR* Name, USceneComponent* Parent)
+	{
+		UStaticMeshComponent* Component = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Component->SetupAttachment(Parent);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetGenerateOverlapEvents(false);
+		Component->SetCastShadow(false);
+		Component->SetVisibility(false);
+		return Component;
+	};
+	Impact = AddHidden(TEXT("Impact"), Ground);
+	Headlights = AddHidden(TEXT("Headlights"), Ground);
+	Workshop = AddHidden(TEXT("Workshop"), RootComponent);
+	Turntable = AddHidden(TEXT("Turntable"), Ground);
+	Guard = AddHidden(TEXT("Guard"), Ground);
+	Magnet = AddHidden(TEXT("Magnet"), Chassis);
+	Jet = AddHidden(TEXT("Jet"), Ground);
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
@@ -112,6 +116,13 @@ void ADrillMachine::ShowMachine(const UMachineDefinition* NewMachine, int32 NewS
 		MoveBelt();
 	}
 	Impact->SetRelativeLocation(FVector(Machine->DrillTip.X, 0.0, 0.0));
+	Jet->SetRelativeLocation(FVector(Machine->DrillTip.X, 0.0, 0.0));
+	Roof = 0.0;
+	for (const FMachinePart& Part : Machine->Parts)
+	{
+		// The highest point behind the drills, which the body reaches with its cabin.
+		if (Part.Mesh && Part.Type != EMachinePart::Drill && Part.Type != EMachinePart::Hammer) { Roof = FMath::Max(Roof, Part.Location.Z + Part.Scale * Part.Mesh->GetBoundingBox().Max.Z); }
+	}
 	ShownFlash = 0.f;
 	OnQualityChanged();
 }
@@ -128,6 +139,33 @@ TArray<UStaticMeshComponent*> ADrillMachine::GetPieces() const
 		All.Add(Belt);
 	}
 	return All;
+}
+
+void ADrillMachine::SetShowcase(bool bOn)
+{
+	bShowcase = bOn;
+	GarageBlend = bOn ? 1.f : 0.f;      // a curtain covers the way
+	GarageClock = 0.0;
+	Workshop->SetVisibility(bOn && Workshop->GetStaticMesh());
+	Turntable->SetVisibility(bOn && Turntable->GetStaticMesh());
+}
+
+bool ADrillMachine::IsInGarage() const
+{
+	return bShowcase && GameMode.IsValid() && GameMode->GetRun().GetState() == ERunState::Menu;
+}
+
+void ADrillMachine::Land()
+{
+	Heave.Speed = -170.f;
+	Pitch.Speed = 30.f * (Machine ? Machine->Liveliness : 1.f);
+	GarageClock = 0.0;
+}
+
+void ADrillMachine::Celebrate()
+{
+	HopsLeft = 3;
+	NextHop = 0.f;
 }
 
 void ADrillMachine::OnQualityChanged()
@@ -167,6 +205,16 @@ void ADrillMachine::OnRunEvent(const FRunEvent& Event)
 		Pitch.Speed -= 50.f * Lively;
 		Heave.Speed += 60.f * Lively;
 	}
+	else if (Event.Type == ERunEvent::Repaired)
+	{
+		Broken = 0.8f;                   // it was down, and jumps up again
+		Pitch.Speed += 120.f * Lively;
+		Heave.Speed += 230.f * Lively;
+	}
+	else if (Event.Type == ERunEvent::PowerUpCollected || Event.Type == ERunEvent::ToolboxCollected)
+	{
+		Heave.Speed += 70.f * Lively;
+	}
 }
 
 void ADrillMachine::OnRunStateChanged(ERunState State)
@@ -197,7 +245,7 @@ void ADrillMachine::OnRunStateChanged(ERunState State)
 	}
 	else if (State == ERunState::Completed)
 	{
-		HopsLeft = 3;
+		Celebrate();
 		NextHop = 0.15f;
 	}
 }
@@ -220,6 +268,7 @@ void ADrillMachine::Tick(float DeltaSeconds)
 			MoveBody(DeltaSeconds);
 			MoveParts(DeltaSeconds);
 			ShowFlash();
+			MovePowerUps(DeltaSeconds);
 		}
 	}
 	MoveCamera(DeltaSeconds);
@@ -245,6 +294,7 @@ void ADrillMachine::MoveBody(float DeltaSeconds)
 		NextHop = 0.42f;
 		Heave.Speed = 190.f * Lively;
 		Pitch.Speed = 60.f * Lively;
+		OnHop.Broadcast(GetActorLocation() + FVector(0.0, Run.GetOffset(), Roof + 20.0));
 	}
 	Pitch.Move(DeltaSeconds, 9.f);
 	Heave.Move(DeltaSeconds, 12.f);
@@ -255,7 +305,8 @@ void ADrillMachine::MoveBody(float DeltaSeconds)
 
 	// The wheels take half of the lean, so the body never touches them.
 	const float Lean = -Turn * LeanInLane * Lively;
-	const bool bTurning = bShowcase && Run.GetState() == ERunState::Menu;
+	const bool bTurning = IsInGarage();
+	GarageClock += DeltaSeconds;
 	GarageTurn = bTurning ? FMath::Fmod(GarageTurn + GarageTurnPerSecond * DeltaSeconds, 360.0) : 0.0;
 	Ground->SetRelativeLocationAndRotation(FVector(0.0, Run.GetOffset(), 0.0), FRotator(0.f, Turn * TurnIntoLane + GarageTurn, 0.5f * Lean));
 	Chassis->SetRelativeLocationAndRotation(
@@ -267,7 +318,8 @@ void ADrillMachine::MoveParts(float DeltaSeconds)
 {
 	const FRunSimulation& Run = GameMode->GetRun();
 	const bool bRunning = Run.GetState() == ERunState::Running;
-	Power = FMath::FInterpConstantTo(Power, bRunning ? 1.f : 0.f, DeltaSeconds, bRunning ? 6.f : 1.8f);
+	const bool bShow = IsInGarage() && FMath::Fmod(GarageClock, static_cast<double>(SecondsBetweenShows)) > SecondsBetweenShows - ShowSeconds;
+	Power = FMath::FInterpConstantTo(Power, bRunning ? 1.f : bShow ? 0.55f : 0.f, DeltaSeconds, bRunning ? 6.f : 1.8f);
 	DrillAngle = FMath::Fmod(DrillAngle + 360.0 * Machine->TurnsPerSecond * Power * DeltaSeconds, 360.0);
 	if (bRunning)
 	{
@@ -335,6 +387,45 @@ void ADrillMachine::MoveParts(float DeltaSeconds)
 	}
 }
 
+void ADrillMachine::MovePowerUps(float DeltaSeconds)
+{
+	const FRunSimulation& Run = GameMode->GetRun();
+	const bool bRunning = Run.GetState() == ERunState::Running;
+	UStaticMeshComponent* Shown[] = {Guard, Magnet, Jet};
+	constexpr ETrackItem Kinds[] = {ETrackItem::Bumper, ETrackItem::Magnet, ETrackItem::WaterJet};
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const double Left = bRunning ? Run.GetPowerUp(Kinds[Index]) : 0.0;
+		float& Size = PowerUpSizes[Index];
+		if (Left <= 0.0 && Size <= 0.f)
+		{
+			continue;
+		}
+		Size = FMath::FInterpConstantTo(Size, Left > 0.0 ? 1.f : 0.f, DeltaSeconds, 5.f);
+		Shown[Index]->SetVisibility(Size > 0.f && Shown[Index]->GetStaticMesh());
+		// It blinks in the last second and a half. The bumper has no time limit.
+		const bool bEnding = Index != 0 && Left > 0.0 && Left < 1.5 && FMath::Fmod(Clock, 0.24) < 0.1;
+		const double Big = bEnding ? 0.55 * Size : Size;
+		if (Index == 0)
+		{
+			Guard->SetRelativeRotation(FRotator(0.0, FMath::Fmod(Clock * 80.0, 360.0), 0.0));
+			Guard->SetRelativeLocation(FVector(-10.0, 0.0, 88.0 + 6.0 * FMath::Sin(Clock * 3.0)));
+			Guard->SetRelativeScale3D(FVector(FMath::Max(Big, 0.01)));
+		}
+		else if (Index == 1)
+		{
+			Magnet->SetRelativeLocation(FVector(-10.0, 0.0, Roof + 34.0 + 6.0 * FMath::Sin(Clock * 5.0)));
+			Magnet->SetRelativeRotation(FRotator(0.0, 24.0 * FMath::Sin(Clock * 3.0), 0.0));
+			Magnet->SetRelativeScale3D(FVector(FMath::Max(Big * (0.80 + 0.06 * FMath::Sin(Clock * 16.0)), 0.01)));
+		}
+		else
+		{
+			const double Flow = Size * (0.94 + 0.09 * FMath::Sin(Clock * 31.0));
+			Jet->SetRelativeScale3D(FVector(FMath::Max(Flow, 0.01), FMath::Max(Big, 0.01), FMath::Max(Size * (0.94 + 0.10 * FMath::Sin(Clock * 23.0)), 0.01)));
+		}
+	}
+}
+
 void ADrillMachine::MoveBelt()
 {
 	const FMachineBelt& Path = Machine->Belt;
@@ -370,7 +461,7 @@ void ADrillMachine::MoveCamera(float DeltaSeconds)
 {
 	const ERunState State = GameMode.IsValid() ? GameMode->GetRun().GetState() : ERunState::Menu;
 	CameraBlend = NextCameraBlend(CameraBlend, State, DeltaSeconds, CameraBlendTime);
-	GarageBlend = State == ERunState::Menu ? FMath::FInterpTo(GarageBlend, bShowcase ? 1.f : 0.f, DeltaSeconds, 9.f) : 0.f;
+	GarageBlend = IsInGarage() ? 1.f : 0.f;
 	const float Blend = FMath::InterpEaseInOut(0.f, 1.f, CameraBlend, 2.5f);
 
 	float SpeedPart = 0.f;

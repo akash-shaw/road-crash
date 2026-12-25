@@ -37,9 +37,14 @@ void URoadCrashSave::Upgrade(FName FirstLevelId)
 		FLevelRecord& Record = Progress.Levels.FindOrAdd(FirstLevelId);
 		Record.BestScore = FMath::Max(Record.BestScore, BestLevelScore);
 	}
+	if (Version < 3)
+	{
+		MusicStep = VolumeStep;   // who had switched the sound off does not want music now
+	}
 	Progress.Clean();
 	Quality = FMath::Clamp(Quality, -1, 2);
 	VolumeStep = FMath::Clamp(VolumeStep, 0, URoadCrashSettings::MaxVolumeStep);
+	MusicStep = FMath::Clamp(MusicStep, 0, URoadCrashSettings::MaxVolumeStep);
 	// A file from a newer version keeps its number, so that version does not upgrade it again.
 	Version = FMath::Max(Version, CurrentVersion);
 }
@@ -137,6 +142,18 @@ void URoadCrashSettings::SetVolumeStep(int32 Step)
 float URoadCrashSettings::GetVolume() const
 {
 	return FMath::Square(static_cast<float>(Save->VolumeStep) / MaxVolumeStep);
+}
+
+void URoadCrashSettings::SetMusicStep(int32 Step)
+{
+	Save->MusicStep = FMath::Clamp(Step, 0, MaxVolumeStep);
+	Store();
+	OnChanged.Broadcast();
+}
+
+float URoadCrashSettings::GetMusicVolume() const
+{
+	return FMath::Square(static_cast<float>(Save->MusicStep) / MaxVolumeStep);
 }
 
 void URoadCrashSettings::SetVibration(bool bEnabled)

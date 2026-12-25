@@ -90,12 +90,17 @@ public:
 	int32 GetSkin() const { return Skin; }
 	/** Ends the current run and returns to the menu with this machine. Does not ask whether the player owns it. */
 	void ChooseMachine(int32 Index, int32 NewSkin);
+	/** The garage is open. The road and the weather make room for the workshop around the machine. */
+	void SetShowcase(bool bOn) { bShowcase = bOn; }
+	bool IsShowcase() const { return bShowcase && Run.GetState() == ERunState::Menu; }
 	/** Changes with every new run and every return to the menu. */
 	int32 GetRunNumber() const { return RunNumber; }
 
 	FOnRunEvent OnRunEvent;
 	/** Also sent when a new run starts straight after another. */
 	FOnRunStateChanged OnRunStateChanged;
+	/** The soundscape hears the thunder, and the sky shows its lightning. */
+	FSimpleMulticastDelegate OnLightning;
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Road Crash")
@@ -154,6 +159,7 @@ private:
 	FRunSimulation Run;
 	int32 Machine = 0;
 	int32 Skin = 0;
+	bool bShowcase = false;
 	ERunState SentState = ERunState::Menu;
 	int32 RunNumber = 0;
 	FDelegateHandle BackgroundHandle;

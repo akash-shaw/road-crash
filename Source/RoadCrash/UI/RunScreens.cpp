@@ -201,11 +201,22 @@ void URunScreens::Update(bool bAtOnce)
 			Screens[Index]->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
+	if (bInGarage != (Front == EScreen::Garage))
+	{
+		bInGarage = !bInGarage;
+		DropCurtain();
+	}
+	if (bAtOnce)
+	{
+		CurtainLeft = 0.f;
+		Curtain->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	UGameScreen* Shown = Stack.IsEmpty() ? nullptr : Find(Front);
+	Waiting = Shown && !bAtOnce ? Shown->Wait() : 0.f;
 	if (Shown)
 	{
 		// The menu lets touches through between its buttons. Everything else catches them.
-		Shown->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		Shown->SetVisibility(Waiting > 0.f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::SelfHitTestInvisible);
 		Shown->OnShown();
 		Shown->Refresh();
 		Arrival = bAtOnce ? 1.f : 0.f;
@@ -235,7 +246,12 @@ void URunScreens::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 		Curtain->SetRenderOpacity(FMath::Clamp(1.4f * CurtainLeft / CurtainTime, 0.f, 1.f));
 		if (CurtainLeft <= 0.f) { Curtain->SetVisibility(ESlateVisibility::Collapsed); }
 	}
-	if (Arrival < 1.f && !Stack.IsEmpty())
+	if (Waiting > 0.f && !Stack.IsEmpty())
+	{
+		Waiting -= FMath::Min(DeltaSeconds, 0.05f);
+		if (Waiting <= 0.f) { Find(Stack.Last())->SetVisibility(ESlateVisibility::SelfHitTestInvisible); }
+	}
+	else if (Arrival < 1.f && !Stack.IsEmpty())
 	{
 		Arrival = FMath::Min(1.f, Arrival + FMath::Min(DeltaSeconds, 0.05f) / ArrivalTime);
 		const float Eased = 1.f - FMath::Square(1.f - Arrival);

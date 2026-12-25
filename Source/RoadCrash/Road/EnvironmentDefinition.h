@@ -4,6 +4,7 @@
 #include "Run/RunTypes.h"
 #include "EnvironmentDefinition.generated.h"
 
+class USoundBase;
 class UStaticMesh;
 class UWeatherDefinition;
 
@@ -115,6 +116,14 @@ public:
 	/** The small clouds beside the track. */
 	UPROPERTY(EditAnywhere, Category = "Road")
 	FLinearColor PuffColor = FLinearColor(0.62f, 0.43f, 0.25f);
+
+	/** What is heard here: birds, waves, traffic. A loop. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> Air;
+
+	/** Music of the runs. Several environments may share one. Empty: the music of the menu. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> Music;
 
 	/** For endless mode, one for each run in turn. Empty: those of the campaign. */
 	UPROPERTY(EditAnywhere, Category = "Environment")

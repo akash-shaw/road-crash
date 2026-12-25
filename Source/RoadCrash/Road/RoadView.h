@@ -5,7 +5,9 @@
 #include "RoadView.generated.h"
 
 class ARoadCrashGameMode;
+struct FTrackItem;
 class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UEnvironmentDefinition;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -163,6 +165,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Road")
 	TObjectPtr<UStaticMesh> TunnelMesh;
 
+	/** Upright plane of 100 cm at the end of the tunnel, with the scalar Glare and the vector Color. */
+	UPROPERTY(EditDefaultsOnly, Category = "Road")
+	TObjectPtr<UStaticMesh> GlareMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Road")
+	FVector2D GlareSize = FVector2D(1120.0, 860.0);
+
 private:
 	UInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, int32 Count, bool bShadow, int32 CustomData = 0);
 	void OnRunStateChanged(ERunState State);
@@ -186,6 +195,12 @@ private:
 	void PlaceDamage(const FVector2D& Position, double Slope, double Curve);
 	void ShowItems(bool bChanged);
 	void ShowVariants(ETrackItem Item) const;
+	/** Obstacles that stand beyond the next change, in the look of the next environment. */
+	void ShowNextItems();
+	/** The obstacle belongs to the environment that comes next, and is drawn by ShowNextItems. */
+	bool IsBeyond(const FTrackItem& Item) const;
+	UStaticMesh* MeshOf(ETrackItem Item, const UEnvironmentDefinition* Environment) const;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Damage() { return bOtherDamage ? OtherDamage : DamageInstances; }
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 
@@ -207,6 +222,24 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> DamageInstances;
+
+	/** The same again. A journey changes from one to the other, so that the track behind the machine keeps its look. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> OtherDamage;
+	bool bOtherDamage = false;
+
+	/** Obstacles beyond the next change. Made for the first journey. */
+	UPROPERTY(Transient)
+	TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>> NextItems;
+	/** From here on items are drawn by NextItems, in cm. */
+	double BeyondFrom = TNumericLimits<double>::Max();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Glare;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> GlarePaint;
+	float ShownGlare = -1.f;
 
 	UPROPERTY(Transient)
 	TMap<ETrackItem, TObjectPtr<UInstancedStaticMeshComponent>> NearItems;

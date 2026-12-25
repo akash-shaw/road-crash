@@ -44,6 +44,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Pictures")
 	TObjectPtr<UTexture2D> Logo;
 
+	/** A wide picture of each environment by its Id, and "Journey". */
+	UPROPERTY(EditAnywhere, Category = "Pictures")
+	TMap<FName, TObjectPtr<UTexture2D>> Postcards;
+
+	/** Quiet asphalt that repeats, behind full screens. */
+	UPROPERTY(EditAnywhere, Category = "Pictures")
+	TObjectPtr<UTexture2D> Backdrop;
+
+	/** A strip of road from the side of a map, with a dashed line. It repeats sideways. */
+	UPROPERTY(EditAnywhere, Category = "Pictures")
+	TObjectPtr<UTexture2D> RoadStrip;
+
 	/** Diagonal warning stripes that repeat sideways. */
 	UPROPERTY(EditAnywhere, Category = "Pictures")
 	TObjectPtr<UTexture2D> Stripes;
@@ -56,7 +68,24 @@ public:
 	TObjectPtr<USoundBase> ClickSound;
 
 	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> BackSound;
+
+	UPROPERTY(EditAnywhere, Category = "Sound")
 	TObjectPtr<USoundBase> UnlockSound;
+
+	/** A star of a result lands. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> StampSound;
+
+	/** A number counts up. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> TickSound;
+
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> CrownSound;
+
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	TObjectPtr<USoundBase> NewBestSound;
 
 	/** Outlines, and the darkest areas. */
 	UPROPERTY(EditAnywhere, Category = "Colour")
@@ -94,6 +123,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Colour")
 	FLinearColor Red = FLinearColor(FColor(232, 65, 60));
 
+	/** Something that is not there yet: a star not earned, a mission not done. Icons are multiplied with it. */
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FLinearColor Dim = FLinearColor(0.09f, 0.11f, 0.17f, 0.9f);
+
+	/** The plate of something locked. */
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FLinearColor Locked = FLinearColor(FColor(41, 48, 66));
+
 	static constexpr float Edge = 44.f;          // from the side of the screen
 	static constexpr float Gap = 24.f;           // between things that belong together
 	static constexpr float ButtonHeight = 148.f;
@@ -111,6 +148,8 @@ public:
 	void SetColor(const FLinearColor& Color);
 	/** Off: grey, flat and without an effect. */
 	void SetAvailable(bool bAvailable);
+	/** Another sound than the usual click. */
+	void SetSound(USoundBase* Sound) { OwnSound = Sound; }
 
 private:
 	UFUNCTION() void OnButtonClicked();
@@ -123,6 +162,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> Face;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> OwnSound;
 
 	TFunction<void()> Action;
 	FLinearColor FaceColor = FLinearColor::Black;
@@ -143,11 +185,17 @@ struct ROADCRASH_API FScreenBuilder
 	UTextBlock* Paragraph(const FText& Content, int32 Size, const FLinearColor& Color, float Width) const;
 	UImage* Icon(FName Name, float Size, const FLinearColor& Tint = FLinearColor::White) const;
 	UImage* Picture(UTexture2D* Texture, FVector2D Size) const;
+	/** A photograph with rounded corners and an ink line round it. */
+	UImage* Photo(UTexture2D* Texture, FVector2D Size, float Corner = UScreenStyle::Corner) const;
+	/** Repeats sideways, and downwards if bBoth. Tile is the size of one repeat. */
+	UImage* Tiled(UTexture2D* Texture, FVector2D Tile, bool bBoth) const;
+	/** Opaque ground of a full screen, which also catches touches. */
+	UWidget* Backdrop() const;
 	UProgressBar* Bar(const FLinearColor& Color) const;
 	USizeBox* Sized(UWidget* Child, float Width, float Height) const;   // 0 leaves a side free
 	UBorder* Plate(UWidget* Child, const FLinearColor& Color, const FMargin& Padding, float Corner = UScreenStyle::Corner, float Line = 0.f, const FLinearColor& LineColor = FLinearColor::Black) const;
-	/** Any content on a button. */
-	UGameButton* Button(UWidget* Content, const FLinearColor& Color, TFunction<void()> Action) const;
+	/** Any content on a button. With a frame of 0 or more it fills the plate up to that edge, which suits pictures. */
+	UGameButton* Button(UWidget* Content, const FLinearColor& Color, TFunction<void()> Action, float Frame = -1.f) const;
 	/** Icon and text in the middle. Either may be missing. */
 	UGameButton* Button(FName IconName, const FText& Label, int32 Size, const FLinearColor& Color, TFunction<void()> Action, UTextBlock** OutText = nullptr) const;
 	/** A band of warning stripes across the screen. */
@@ -157,6 +205,7 @@ struct ROADCRASH_API FScreenBuilder
 	UHorizontalBox* Row() const;
 	UOverlay* Layers() const;
 
+	static ESlateVisibility ShownIf(bool bShown) { return bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed; }
 	static void Add(UVerticalBox* Box, UWidget* Child, float Above = 0.f, EHorizontalAlignment Align = HAlign_Fill, bool bFill = false);
 	static void Add(UHorizontalBox* Box, UWidget* Child, float Before = 0.f, bool bFill = false, EVerticalAlignment Align = VAlign_Center);
 	static void Add(UOverlay* Box, UWidget* Child, EHorizontalAlignment Horizontal = HAlign_Fill, EVerticalAlignment Vertical = VAlign_Fill, const FMargin& Padding = FMargin(0.f));

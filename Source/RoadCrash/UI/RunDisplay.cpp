@@ -1,6 +1,7 @@
 #include "UI/RunDisplay.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
@@ -10,6 +11,8 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Game/RoadCrashGameMode.h"
+#include "Game/RoadCrashSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Progress/Campaign.h"
 #include "Road/EnvironmentDefinition.h"
@@ -25,6 +28,7 @@
 namespace
 {
 	constexpr ETrackItem PowerUps[] = {ETrackItem::WaterJet, ETrackItem::Bumper, ETrackItem::Magnet};
+	constexpr float SignTime = 2.6f;
 	const FName PowerUpIcons[] = {TEXT("Jet"), TEXT("Bumper"), TEXT("Magnet")};
 }
 
@@ -120,6 +124,15 @@ TSharedRef<SWidget> URunDisplay::RebuildWidget()
 	B.Add(Middle, DistanceText, 4.f, HAlign_Center);
 	B.Add(Layers, Middle, HAlign_Center, VAlign_Top, FMargin(0.f, 330.f, 0.f, 0.f));
 
+	UVerticalBox* Lines = B.Column();
+	SignSmall = B.Text(FText::GetEmpty(), 30, Style.Paper);
+	SignLarge = B.Title(FText::GetEmpty(), 44, Style.Paper);
+	B.Add(Lines, SignSmall, 0.f, HAlign_Center);
+	B.Add(Lines, SignLarge, -6.f, HAlign_Center);
+	Sign = B.Plate(B.Plate(Lines, Style.Teal, FMargin(40.f, 12.f, 40.f, 16.f), 18.f, 6.f, Style.Paper), Style.Ink, FMargin(7.f), 24.f);
+	Sign->SetVisibility(ESlateVisibility::Collapsed);
+	B.Add(Layers, Sign, HAlign_Center, VAlign_Top, FMargin(0.f, 580.f, 0.f, 0.f));
+
 	MessageText = B.Title(FText::GetEmpty(), 54, Style.Yellow, 9);
 	MessageText->SetRenderOpacity(0.f);
 	B.Add(Layers, MessageText, HAlign_Center, VAlign_Top, FMargin(0.f, 470.f, 0.f, 0.f));
@@ -151,10 +164,49 @@ void URunDisplay::BeginRun()
 		const UWeatherDefinition* Weather = Screens->GetGameMode()->GetWeather();
 		DustInstance->SetScalarParameterValue(TEXT("Light"), Weather ? Weather->DustBrightness : 1.f);
 	}
+	const ARoadCrashGameMode& Mode = *Screens->GetGameMode();
+	const ULevelDefinition* Level = Mode.GetLevel();
+	const URoadCrashSettings* Settings = Screens->GetSettings();
+	BestToBeat = !Settings ? 0 : Level ? Settings->GetProgress().GetLevel(Level->Id).BestScore : Settings->GetBestEndlessScore(Mode.GetJourney().IsOn());
+	CrownPulse[0] = CrownPulse[1] = 0.f;
 	ShowNumbers(true);
 	ShowPowerUps(true);
 	ShowMissions(true);
 	ShowMessage(LOCTEXT("Go", "DRILL!"), Screens->GetStyle().Yellow, 1.1f);
+	ShownPlace = Mode.GetEnvironment();
+	if (Level && Mode.GetCampaign())
+	{
+		ShowSign(FText::Format(LOCTEXT("LevelNumber", "LEVEL {0}"), Mode.GetCampaign()->NumberOf(Level->Id)), Level->Name.ToUpper());
+	}
+	else
+	{
+		ShownPlace = nullptr;
+		ShowPlace();
+	}
+}
+
+void URunDisplay::ShowPlace()
+{
+	const ARoadCrashGameMode& Mode = *Screens->GetGameMode();
+	const UEnvironmentDefinition* Here = Mode.GetEnvironment();
+	if (Here == ShownPlace || !Mode.GetCampaign()) { return; }
+	ShownPlace = Here;
+	for (const FCampaignEnvironment& Environment : Mode.GetCampaign()->Environments)
+	{
+		if (Here && Environment.Environment.Get() == Here)
+		{
+			ShowSign(Mode.GetJourney().IsOn() ? LOCTEXT("Welcome", "WELCOME TO") : LOCTEXT("EndlessSign", "ENDLESS"), Environment.Name.ToUpper());
+		}
+	}
+}
+
+void URunDisplay::ShowSign(const FText& Small, const FText& Large)
+{
+	SignSmall->SetText(Small);
+	SignLarge->SetText(Large);
+	SignAge = 0.f;
+	Sign->SetRenderOpacity(0.f);
+	Sign->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void URunDisplay::OnRunEvent(const FRunEvent& Event)
@@ -207,6 +259,7 @@ void URunDisplay::ShowMessage(const FText& Text, const FLinearColor& Color, floa
 	MessageText->SetText(Text);
 	MessageText->SetColorAndOpacity(FSlateColor(Color));
 	MessageLeft = Seconds;
+	MessageAge = 0.f;
 }
 
 void URunDisplay::ShowNumbers(bool bForce)
@@ -216,6 +269,16 @@ void URunDisplay::ShowNumbers(bool bForce)
 	{
 		ShownScore = Run.GetScore();
 		ScoreText->SetText(FText::AsNumber(ShownScore));
+		if (!bForce && BestToBeat > 0 && ShownScore > BestToBeat)
+		{
+			BestToBeat = 0;
+			ShowMessage(LOCTEXT("NewBest", "NEW BEST!"), Screens->GetStyle().Yellow, 1.5f);
+			const URoadCrashSettings* Settings = Screens->GetSettings();
+			if (Settings && Settings->GetVolume() > 0.f && Screens->GetStyle().NewBestSound)
+			{
+				UGameplayStatics::PlaySound2D(this, Screens->GetStyle().NewBestSound, 0.6f * Settings->GetVolume());
+			}
+		}
 	}
 	if (bForce || Run.GetStars() != ShownStars)
 	{
@@ -223,6 +286,7 @@ void URunDisplay::ShowNumbers(bool bForce)
 		const UCampaign* Campaign = Screens->GetGameMode()->GetCampaign();
 		const int32 Needed = Campaign && Screens->GetGameMode()->GetLevel() ? Campaign->StarsNeeded(Run.GetSummary().StarsInLevel) : 0;
 		// Until the goal is reached the player sees how many it takes.
+		if (!bForce && Needed > 0 && ShownStars == Needed) { ShowMessage(LOCTEXT("StarGoal", "STAR GOAL!"), Screens->GetStyle().Yellow, 1.4f); }
 		StarText->SetText(ShownStars < Needed ? FText::Format(LOCTEXT("StarsOf", "{0}/{1}"), ShownStars, Needed) : FText::AsNumber(ShownStars));
 	}
 	const bool bLevel = Run.GetMode() == ERunMode::Level;
@@ -271,6 +335,11 @@ void URunDisplay::ShowMissions(bool bForce)
 		const int32 State = Level && Level->Missions.IsValidIndex(Index) ? static_cast<int32>(Level->Missions[Index].Judge(Summary)) : -1;
 		if (bForce || State != ShownMissions[Index])
 		{
+			if (!bForce && State >= 0)
+			{
+				CrownPulse[Index] = 1.f;
+				if (State == static_cast<int32>(EMissionState::Done)) { ShowMessage(LOCTEXT("MissionDone", "MISSION DONE!"), Screens->GetStyle().Yellow, 1.4f); }
+			}
 			ShownMissions[Index] = State;
 			MissionMarks[Index]->SetVisibility(State < 0 ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 			MissionMarks[Index]->SetColorAndOpacity(State == static_cast<int32>(EMissionState::Missed) ? FLinearColor(0.12f, 0.13f, 0.17f, 0.8f) : FLinearColor::White);
@@ -342,11 +411,36 @@ void URunDisplay::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 	Pulse(StarPulse, false, StarImage);
 	Pulse(HealthPulse, bLowHealth, HealthImage);
 	Pulse(WaterPulse, bLowWater, WaterImage);
+	for (int32 Index = 0; Index < MissionMarks.Num(); ++Index)
+	{
+		if (CrownPulse[Index] > 0.f) { Pulse(CrownPulse[Index], false, MissionMarks[Index]); }
+	}
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		// About to end: it blinks, as the machine's own sign of it does.
+		const bool bEnding = Chips[Index].bShown && PowerUps[Index] != ETrackItem::Bumper && Chips[Index].Bar->GetPercent() < 0.25f;
+		const float Opacity = bEnding && FMath::Fmod(Clock, 0.24f) < 0.1f ? 0.35f : 1.f;
+		if (Chips[Index].Widget->GetRenderOpacity() != Opacity) { Chips[Index].Widget->SetRenderOpacity(Opacity); }
+	}
 
 	if (MessageLeft > 0.f)
 	{
 		MessageLeft = FMath::Max(0.f, MessageLeft - DeltaSeconds);
-		MessageText->SetRenderOpacity(FMath::Min(1.f, MessageLeft * 4.f));
+		MessageAge += DeltaSeconds;
+		// It lands with a little weight and fades.
+		const float Fall = FMath::Clamp(MessageAge / 0.13f, 0.f, 1.f);
+		MessageText->SetRenderScale(FVector2D(1.f + 0.55f * FMath::Square(1.f - Fall)));
+		MessageText->SetRenderOpacity(FMath::Min(Fall, MessageLeft * 4.f));
+	}
+	ShowPlace();
+	if (SignAge < SignTime)
+	{
+		SignAge += DeltaSeconds;
+		const float In = FMath::Clamp(SignAge / 0.22f, 0.f, 1.f);
+		const float Out = FMath::Clamp((SignTime - SignAge) / 0.25f, 0.f, 1.f);
+		Sign->SetRenderTranslation(FVector2D(0.0, -90.0 * FMath::Square(1.f - In) - 60.0 * FMath::Square(1.f - Out)));
+		Sign->SetRenderOpacity(FMath::Min(In, Out));
+		if (SignAge >= SignTime) { Sign->SetVisibility(ESlateVisibility::Collapsed); }
 	}
 }
 

@@ -43,6 +43,21 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Light")
 	TObjectPtr<UMaterialParameterCollection> Parameters;
 
+	/** The light of the workshop in the garage. */
+	UPROPERTY(EditDefaultsOnly, Category = "Light")
+	TObjectPtr<UWeatherDefinition> WorkshopLight;
+
+	/** Parts of the sunlight and of the light from the sky that are missing deep in a tunnel. */
+	UPROPERTY(EditDefaultsOnly, Category = "Light")
+	FVector2D TunnelShade = FVector2D(0.72, 0.30);
+
+	/** How much brighter the sky and its light become for a moment when lightning strikes. */
+	UPROPERTY(EditDefaultsOnly, Category = "Light", meta = (ClampMin = 0))
+	float LightningStrength = 1.6f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Light", meta = (Units = "s", ClampMin = 0.1))
+	float LightningSeconds = 0.6f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Sky")
 	TObjectPtr<UStaticMesh> SkyMesh;
 
@@ -74,6 +89,10 @@ private:
 	void Change(float Seconds);
 	void Show(const UWeatherDefinition& Weather);
 	void ShowRain();
+	/** The weather of the run, or the light of the workshop. */
+	const UWeatherDefinition* Wanted() const;
+	void ShowLightning(float DeltaSeconds);
+	void ShowTunnel(bool bForce);
 
 	TWeakObjectPtr<ARoadCrashGameMode> GameMode;
 
@@ -102,4 +121,9 @@ private:
 	const void* ShownEnvironment = nullptr;
 
 	float ShownDust = -1.f;
+	float ShownInside = 0.f;
+	/** Seconds of the lightning that are left. */
+	float LightningLeft = 0.f;
+	float SunIntensity = 0.f;
+	float AmbientIntensity = 0.f;
 };
