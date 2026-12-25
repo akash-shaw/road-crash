@@ -392,6 +392,16 @@ def tunnel():
             k.box((1.9, .06, .46), (x, s * (side_ - .03), 4.0), "#3A4150", bevel=0, ao=False)
     for s in (1, -1):           # a strip of tiles
         k.box((2 * half, .05, .7), (0, s * (side_ - .03), 1.5), "#D9A94A", bevel=0, ao=False)
+        # a walkway, high enough to hide the verge of every environment, also the bank of snow
+        walk = [(4.50, -.30), (4.58, .62), (side_ + .02, .88)]
+        bm = bmesh.new()
+        ends = [[bm.verts.new((x, s * y, z)) for y, z in walk + [(side_ + .02, -.30)]] for x in (.3 - half, half - .3)]
+        for face in [(ends[0][j], ends[0][j + 1], ends[1][j + 1], ends[1][j]) for j in range(2)] + ends:
+            f = bm.faces.new(face)
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - Vector((0, s * 5.2, .1))) < 0:
+                f.normal_flip()
+        k.add(bm, lambda co, nn, f: mix("#7C8496", "#A9AFBC", smoothstep(.2, .9, nn.z)), flat=True, outward=False, ao=False)
     # the hill, a skin of rock that comes down on both sides
     ys = [-74, -58, -44, -32, -22, -14, -8.6]
     ys = ys + [-y for y in reversed(ys)]

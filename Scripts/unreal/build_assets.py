@@ -471,7 +471,12 @@ def drifting(name, way, speed, sway):
     along = g.node("Multiply", {"A": g.node("Constant3Vector", constant=unreal.LinearColor(*way, 0)), "B": g.node("Subtract", {"A": at}, const_b=.5)})
     swing = g.node("Sine", {"": g.plus(g.node("Multiply", {"A": own}, const_b=7), g.node("Multiply", {"A": g.node("Time")}, const_b=.35))}, period=1)
     aside = g.node("Multiply", {"A": g.node("Constant3Vector", constant=unreal.LinearColor(0, sway, 0, 0)), "B": swing})
-    g.out(g.plus(along, aside), "WORLD_POSITION_OFFSET")
+    # A piece shrinks to nothing within a few metres of the camera, where it would be a bar across the picture.
+    place = g.plus(along, aside)
+    gap = g.node("Distance", {"A": g.plus(g.node("WorldPosition"), place), "B": g.node("CameraPositionWS")})
+    near = g.node("OneMinus", {"": g.node("Saturate", {"": g.node("Multiply", {"A": g.node("Subtract", {"A": gap}, const_b=350)}, const_b=.005)})})
+    shrink = g.times(g.node("Multiply", {"A": g.node("PreSkinnedPosition")}, const_b=-1), near)
+    g.out(g.plus(place, shrink), "WORLD_POSITION_OFFSET")
     # As bright as the clouds of this weather, so that flakes do not glow at night.
     light = g.node("ComponentMask", {"": g.weather("Clouds")}, r=True, g=True, b=True, a=False)
     g.out(g.times(g.node("Power", {"Base": g.node("VertexColor")}, const_exponent=2.2), g.node("Add", {"A": light}, const_b=.10)), "EMISSIVE_COLOR")

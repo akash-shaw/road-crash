@@ -140,13 +140,14 @@ def palmyra():
     k.tube([(0, 0, SINK - .1), (0, 0, .5), (.05, 0, 4), (.12, .05, 7.6)], [.40, .27, .20, .22], 7, lambda co, nn, f: "#6E5A4C" if int(co.z * 1.7) % 2 else "#8F7662", caps=False)
     top = Vector((.12, .05, 7.7))
     rnd = random.Random(6)
+    k.blob((.42, .42, .50), top, "#6F7F45", ao=False)       # the heart, so that no leaf seems to float
     for i in range(16):
         a, up = i * 2.4, (-.45, .10, .55, 1.0)[i % 4]
         d = Vector((math.cos(a) * math.cos(up), math.sin(a) * math.cos(up), math.sin(up)))
         s = Vector((-math.sin(a), math.cos(a), 0))
         n = s.cross(d)
-        o, L = top + d * .75, rnd.uniform(.95, 1.2)
-        k.tube([top, o], .035, 3, "#8DA050", caps=False, ao=False)
+        o, L = top + d * .42, rnd.uniform(1.05, 1.3)
+        k.tube([top - d * .1, o], .075, 4, "#8DA050", caps=False, ao=False)
         fan = [o + (d * math.cos(t) + s * math.sin(t)) * L * (1 if j % 2 == 0 else .72) + n * (.12 if j % 2 else 0) for j, t in enumerate([-1.5 + 3.0 * j / 8 for j in range(9)])]
         for j in range(8):
             c = lambda co, nn, f, j=j: mix("#456E38", "#9DB95C", .35 + .5 * smoothstep(-.4, 1.2, co.z - top.z) + (.12 if j % 2 else 0))
