@@ -26,6 +26,8 @@ The checklist of the branch `feat/final-content-polish`, so that a new session c
 
 Where the sources are: [PROJECT_MAP.md](PROJECT_MAP.md). How to rebuild them: [ASSET_PIPELINE.md](ASSET_PIPELINE.md#rebuilding-the-assets). Licences: [THIRD_PARTY.md](THIRD_PARTY.md); only the two fonts come from outside.
 
+The build is `Saved/Builds/final-content/Android_Multi/RoadCrash-arm64.apk`. The local tag is `checkpoint/final-content`. Results of the checks are in [PROGRESS.md](PROGRESS.md#final-content-on-2026-12-25).
+
 ## Balance, for the owner to judge
 
 Nothing was changed. While making pictures, these points stood out:
